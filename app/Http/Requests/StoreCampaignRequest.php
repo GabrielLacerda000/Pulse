@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Concerns\CampaignValidationRules;
+use App\Models\Campaign;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreCampaignRequest extends FormRequest
@@ -14,7 +15,7 @@ class StoreCampaignRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()->can('create', Campaign::class);
     }
 
     /**

@@ -68,6 +68,8 @@ class LeadController extends Controller
      */
     public function show(Lead $lead, RenderMessageTemplateAction $action): Response
     {
+        $this->authorize('view', $lead);
+
         return Inertia::render('leads/Show', [
             'lead' => $lead,
             'messageTemplates' => $action->executeAllFor($lead, MessageTemplate::all()),
@@ -79,6 +81,8 @@ class LeadController extends Controller
      */
     public function edit(Lead $lead): Response
     {
+        $this->authorize('update', $lead);
+
         return Inertia::render('leads/Edit', [
             'lead' => $lead,
         ]);
@@ -89,6 +93,8 @@ class LeadController extends Controller
      */
     public function update(UpdateLeadRequest $request, Lead $lead): RedirectResponse
     {
+        $this->authorize('update', $lead);
+
         $lead->update($request->validated());
 
         return to_route('leads.show', $lead);
@@ -99,6 +105,8 @@ class LeadController extends Controller
      */
     public function updateNotes(UpdateLeadNotesRequest $request, Lead $lead): RedirectResponse
     {
+        $this->authorize('update', $lead);
+
         $lead->update($request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Notes updated.')]);
@@ -111,6 +119,8 @@ class LeadController extends Controller
      */
     public function updateStatus(UpdateLeadStatusRequest $request, Lead $lead, UpdateLeadStatusAction $action): RedirectResponse
     {
+        $this->authorize('update', $lead);
+
         $action->execute($lead, LeadStatus::from($request->validated('status')));
 
         return back();
@@ -121,6 +131,8 @@ class LeadController extends Controller
      */
     public function destroy(Lead $lead): RedirectResponse
     {
+        $this->authorize('delete', $lead);
+
         $lead->delete();
 
         return to_route('leads.index');
@@ -131,7 +143,10 @@ class LeadController extends Controller
      */
     public function bulkDestroy(BulkDestroyLeadRequest $request): RedirectResponse
     {
-        $count = Lead::query()->whereIn('id', $request->validated('ids'))->delete();
+        $leads = Lead::query()->whereIn('id', $request->validated('ids'))->get();
+        $leads->each(fn (Lead $lead) => $this->authorize('delete', $lead));
+
+        $count = Lead::query()->whereKey($leads->modelKeys())->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':count leads excluídos.', ['count' => $count])]);
 

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Concerns\LeadValidationRules;
+use App\Models\Lead;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreLeadRequest extends FormRequest
@@ -14,7 +15,7 @@ class StoreLeadRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()->can('create', Lead::class);
     }
 
     /**

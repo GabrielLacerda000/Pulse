@@ -3,15 +3,19 @@
 namespace App\Jobs;
 
 use App\Actions\RenderMessageTemplateAction;
+use App\Actions\UpdateLeadStatusAction;
 use App\Concerns\LogsStructuredEvents;
+use App\Concerns\RunsAsOwner;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\CampaignStatus;
+use App\Enums\LeadStatus;
 use App\Enums\PulseWppErrorCode;
 use App\Exceptions\PulseWppException;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Lead;
 use App\Services\PulseWppClient;
+use Closure;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\QueryException;
@@ -30,8 +34,8 @@ use Throwable;
  * same job to exist without racing to send to (and record) the same
  * recipient.
  *
- * On success, the recipient moves processing -> sent. On a non-auth
- * failure, processing -> failed. A WHATSAPP_AUTH_REQUIRED error aborts the
+ * On success, the recipient moves processing -> sent, and its Lead, if still
+ * `new`, moves to `contacted`. On a non-auth failure, processing -> failed. A WHATSAPP_AUTH_REQUIRED error aborts the
  * whole run instead: it marks every still-pending (or currently claimed)
  * recipient failed with that error code and leaves the campaign FAILED,
  * without setting completed_at.
@@ -60,7 +64,7 @@ use Throwable;
  */
 final class SendCampaignRecipientJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, LogsStructuredEvents, Queueable, SerializesModels;
+    use Dispatchable, InteractsWithQueue, LogsStructuredEvents, Queueable, RunsAsOwner, SerializesModels;
 
     public int $tries = 1;
 
@@ -68,9 +72,9 @@ final class SendCampaignRecipientJob implements ShouldQueue
 
     private const MAX_REQUEUES = 3;
 
-    private const RECIPIENT_UPDATE_ATTEMPTS = 3;
+    private const LOCK_RETRY_ATTEMPTS = 3;
 
-    private const RECIPIENT_UPDATE_RETRY_DELAY_MS = 200;
+    private const LOCK_RETRY_DELAY_MS = 200;
 
     /**
      * Not promoted: jobs already queued without this property must keep the
@@ -84,6 +88,21 @@ final class SendCampaignRecipientJob implements ShouldQueue
     }
 
     public function handle(PulseWppClient $client, RenderMessageTemplateAction $renderer): void
+    {
+        $this->runAsOwner($this->ownerId(), fn () => $this->send($client, $renderer));
+    }
+
+    /**
+     * Read without the owner scope, since it is what decides who to run as.
+     */
+    private function ownerId(): int
+    {
+        return (int) $this->retryOnDatabaseLock(fn () => Campaign::withoutGlobalScopes()
+            ->whereKey($this->recipient->campaign_id)
+            ->value('user_id'));
+    }
+
+    private function send(PulseWppClient $client, RenderMessageTemplateAction $renderer): void
     {
         $claimed = CampaignRecipient::query()
             ->whereKey($this->recipient->id)
@@ -127,6 +146,8 @@ final class SendCampaignRecipientJob implements ShouldQueue
                 ...$this->recipientLogContext(),
                 'campaign_message_id' => $message->id,
             ]);
+
+            $this->markLeadAsContacted();
         } else {
             $this->logEvent('campaign.recipient.failed', [
                 ...$this->recipientLogContext(),
@@ -164,14 +185,32 @@ final class SendCampaignRecipientJob implements ShouldQueue
     private function recordOutcome(array $attributes): void
     {
         try {
-            retry(
-                self::RECIPIENT_UPDATE_ATTEMPTS,
-                fn () => $this->recipient->update($attributes),
-                self::RECIPIENT_UPDATE_RETRY_DELAY_MS,
-                fn (Throwable $exception) => $this->isDatabaseLockException($exception),
-            );
+            $this->retryOnDatabaseLock(fn () => $this->recipient->update($attributes));
         } catch (Throwable $exception) {
             $this->logEvent('campaign.recipient.outcome_write_failed', [
+                ...$this->recipientLogContext(),
+                'exception' => $exception,
+            ], 'error');
+        }
+    }
+
+    /**
+     * Only a `new` Lead advances, so one further along the pipeline is never
+     * moved back. A failed write is logged and swallowed: the message already
+     * went out, and the rest of the run must still be dispatched.
+     */
+    private function markLeadAsContacted(): void
+    {
+        try {
+            $this->retryOnDatabaseLock(function (): void {
+                $lead = $this->recipient->lead()->first();
+
+                if ($lead?->status === LeadStatus::NEW) {
+                    (new UpdateLeadStatusAction)->execute($lead, LeadStatus::CONTACTED);
+                }
+            });
+        } catch (Throwable $exception) {
+            $this->logEvent('campaign.recipient.lead_status_write_failed', [
                 ...$this->recipientLogContext(),
                 'exception' => $exception,
             ], 'error');
@@ -202,13 +241,29 @@ final class SendCampaignRecipientJob implements ShouldQueue
         self::dispatch($next)->delay($this->randomDelaySeconds($campaign));
     }
 
-    private function isDatabaseLockException(Throwable $exception): bool
+    /**
+     * @template TReturn
+     *
+     * @param  Closure(): TReturn  $callback
+     * @return TReturn
+     */
+    private function retryOnDatabaseLock(Closure $callback): mixed
     {
-        return $exception instanceof QueryException
-            && str_contains($exception->getMessage(), 'database is locked');
+        return retry(
+            self::LOCK_RETRY_ATTEMPTS,
+            $callback,
+            self::LOCK_RETRY_DELAY_MS,
+            fn (Throwable $exception) => $exception instanceof QueryException
+                && str_contains($exception->getMessage(), 'database is locked'),
+        );
     }
 
     public function failed(?Throwable $exception): void
+    {
+        $this->runAsOwner($this->ownerId(), fn () => $this->resolveFailure($exception));
+    }
+
+    private function resolveFailure(?Throwable $exception): void
     {
         $this->logEvent('campaign.job_failed', [
             ...$this->recipientLogContext(),
@@ -258,16 +313,11 @@ final class SendCampaignRecipientJob implements ShouldQueue
         $requeueCount = $this->requeueCount + 1;
 
         try {
-            retry(
-                self::RECIPIENT_UPDATE_ATTEMPTS,
-                // Block body on purpose: the PendingDispatch must be destructed
-                // (and so written to the queue) inside the retried callback.
-                function () use ($campaign, $requeueCount): void {
-                    self::dispatch($this->recipient, $requeueCount)->delay($this->randomDelaySeconds($campaign));
-                },
-                self::RECIPIENT_UPDATE_RETRY_DELAY_MS,
-                fn (Throwable $exception) => $this->isDatabaseLockException($exception),
-            );
+            // Block body on purpose: the PendingDispatch must be destructed
+            // (and so written to the queue) inside the retried callback.
+            $this->retryOnDatabaseLock(function () use ($campaign, $requeueCount): void {
+                self::dispatch($this->recipient, $requeueCount)->delay($this->randomDelaySeconds($campaign));
+            });
         } catch (Throwable $exception) {
             $this->logEvent('campaign.recipient.requeue_failed', [
                 ...$this->recipientLogContext(),
