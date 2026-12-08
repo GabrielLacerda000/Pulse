@@ -204,6 +204,8 @@ export type ResponseMode = 'automatic' | 'suggestion' | 'manual';
 export type AgentSettings = {
     provider: string | null;
     model: string | null;
+    base_url: string | null;
+    region: string | null;
     name: string | null;
     tone: string | null;
     instructions: string | null;
@@ -213,6 +215,8 @@ export type AgentSettings = {
 export type AiProviderOption = {
     value: string;
     label: string;
+    requiresBaseUrl: boolean;
+    requiresRegion: boolean;
 };
 
 export type MessageDirection = 'inbound' | 'outbound';

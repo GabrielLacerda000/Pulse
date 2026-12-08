@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
@@ -18,14 +19,21 @@ import {
     RESPONSE_MODE_LABELS,
     RESPONSE_MODE_ORDER,
 } from '@/constants/responseMode';
-import { edit, update } from '@/routes/agent';
+import { edit, test, update } from '@/routes/agent';
 import type { AgentSettings, AiProviderOption } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     settings: AgentSettings;
     hasApiKey: boolean;
+    canTest: boolean;
     providers: AiProviderOption[];
 }>();
+
+const providerValue = ref(props.settings.provider ?? undefined);
+
+const selectedProvider = computed(() =>
+    props.providers.find((provider) => provider.value === providerValue.value),
+);
 
 defineOptions({
     layout: {
@@ -55,10 +63,7 @@ defineOptions({
         >
             <div class="grid gap-2">
                 <Label for="provider">Provedor de IA</Label>
-                <Select
-                    name="provider"
-                    :default-value="settings.provider ?? undefined"
-                >
+                <Select v-model="providerValue" name="provider">
                     <SelectTrigger id="provider" class="w-full">
                         <SelectValue placeholder="Selecione um provedor" />
                     </SelectTrigger>
@@ -73,6 +78,37 @@ defineOptions({
                     </SelectContent>
                 </Select>
                 <InputError :message="errors.provider" />
+            </div>
+
+            <div v-if="selectedProvider?.requiresBaseUrl" class="grid gap-2">
+                <Label for="base_url">URL do provedor</Label>
+                <Input
+                    id="base_url"
+                    name="base_url"
+                    type="url"
+                    :default-value="settings.base_url ?? ''"
+                    placeholder="https://seu-recurso.exemplo.com/v1"
+                />
+                <p class="text-sm text-muted-foreground">
+                    Precisa ser um endereço https público. No Azure, use o
+                    endpoint do recurso e informe o nome da implantação como
+                    modelo. Trocar a URL descarta a chave salva.
+                </p>
+                <InputError :message="errors.base_url" />
+            </div>
+
+            <div v-if="selectedProvider?.requiresRegion" class="grid gap-2">
+                <Label for="region">Região da AWS</Label>
+                <Input
+                    id="region"
+                    name="region"
+                    :default-value="settings.region ?? ''"
+                    placeholder="us-east-1"
+                />
+                <p class="text-sm text-muted-foreground">
+                    Use uma chave de API do Amazon Bedrock.
+                </p>
+                <InputError :message="errors.region" />
             </div>
 
             <div class="grid gap-2">
@@ -163,6 +199,24 @@ defineOptions({
             </div>
 
             <Button type="submit" :disabled="processing">Salvar</Button>
+        </Form>
+
+        <Form
+            v-bind="test.form()"
+            :options="{ preserveScroll: true }"
+            class="space-y-2 border-t pt-6"
+            v-slot="{ processing }"
+        >
+            <Button
+                type="submit"
+                variant="outline"
+                :disabled="processing || !canTest"
+            >
+                {{ processing ? 'Testando…' : 'Testar chave' }}
+            </Button>
+            <p class="text-sm text-muted-foreground">
+                O teste usa as configurações salvas: salve antes de testar.
+            </p>
         </Form>
     </div>
 </template>

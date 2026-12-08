@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\AgentKeyTestController;
 use App\Http\Controllers\Settings\AgentSettingController;
 use App\Http\Controllers\Settings\AutomaticFollowUpController;
 use App\Http\Controllers\Settings\CadenceController;
@@ -30,6 +31,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('settings/agent', [AgentSettingController::class, 'edit'])->name('agent.edit');
     Route::put('settings/agent', [AgentSettingController::class, 'update'])->name('agent.update');
+    Route::post('settings/agent/test', [AgentKeyTestController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('agent.test');
 
     Route::get('settings/cadence', [CadenceController::class, 'edit'])->name('cadence.edit');
     Route::put('settings/cadence', [CadenceController::class, 'update'])->name('cadence.update');

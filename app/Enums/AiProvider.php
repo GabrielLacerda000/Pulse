@@ -3,8 +3,8 @@
 namespace App\Enums;
 
 /**
- * AI providers the Agent can be powered by. Values are Laravel AI SDK driver names.
- * Only providers that need nothing beyond an API key and a model are offered.
+ * AI providers the Agent can be powered by: every provider of the Laravel AI SDK
+ * that generates text. Values are the SDK's driver names (its Lab enum).
  */
 enum AiProvider: string
 {
@@ -16,8 +16,10 @@ enum AiProvider: string
     case DEEPSEEK = 'deepseek';
     case MISTRAL = 'mistral';
     case OPENROUTER = 'openrouter';
-    case COHERE = 'cohere';
     case OLLAMA = 'ollama';
+    case AZURE = 'azure';
+    case BEDROCK = 'bedrock';
+    case OPENAI_COMPATIBLE = 'openai-compatible';
 
     public function label(): string
     {
@@ -30,13 +32,28 @@ enum AiProvider: string
             self::DEEPSEEK => 'DeepSeek',
             self::MISTRAL => 'Mistral',
             self::OPENROUTER => 'OpenRouter',
-            self::COHERE => 'Cohere',
             self::OLLAMA => 'Ollama',
+            self::AZURE => 'Azure OpenAI',
+            self::BEDROCK => 'AWS Bedrock',
+            self::OPENAI_COMPATIBLE => 'Compatível com OpenAI',
         };
     }
 
     public function requiresApiKey(): bool
     {
-        return $this !== self::OLLAMA;
+        return ! in_array($this, [self::OLLAMA, self::OPENAI_COMPATIBLE], true);
+    }
+
+    /**
+     * Whether the User has to say where the provider lives.
+     */
+    public function requiresBaseUrl(): bool
+    {
+        return in_array($this, [self::AZURE, self::OPENAI_COMPATIBLE], true);
+    }
+
+    public function requiresRegion(): bool
+    {
+        return $this === self::BEDROCK;
     }
 }

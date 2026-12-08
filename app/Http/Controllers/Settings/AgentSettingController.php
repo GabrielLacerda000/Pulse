@@ -23,14 +23,22 @@ class AgentSettingController extends Controller
             'settings' => [
                 'provider' => $setting->provider,
                 'model' => $setting->model,
+                'base_url' => $setting->base_url,
+                'region' => $setting->region,
                 'name' => $setting->name,
                 'tone' => $setting->tone,
                 'instructions' => $setting->instructions,
                 'default_response_mode' => $setting->default_response_mode,
             ],
             'hasApiKey' => $setting->getRawOriginal('api_key') !== null,
+            'canTest' => $setting->isConfigured(),
             'providers' => array_map(
-                fn (AiProvider $provider): array => ['value' => $provider->value, 'label' => $provider->label()],
+                fn (AiProvider $provider): array => [
+                    'value' => $provider->value,
+                    'label' => $provider->label(),
+                    'requiresBaseUrl' => $provider->requiresBaseUrl(),
+                    'requiresRegion' => $provider->requiresRegion(),
+                ],
                 AiProvider::cases(),
             ),
         ]);
@@ -38,7 +46,7 @@ class AgentSettingController extends Controller
 
     /**
      * Save the Agent settings. A blank API key keeps the stored one, unless
-     * the provider changed, in which case the old key is discarded.
+     * the provider or its URL changed, in which case the old key is discarded.
      */
     public function update(AgentSettingUpdateRequest $request): RedirectResponse
     {
@@ -46,7 +54,7 @@ class AgentSettingController extends Controller
 
         $setting->fill($request->safe()->except('api_key'));
 
-        if ($setting->isDirty('provider') || $request->filled('api_key')) {
+        if ($setting->isDirty(['provider', 'base_url']) || $request->filled('api_key')) {
             $setting->api_key = $request->validated('api_key');
         }
 
