@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CampaignController;
+use App\Http\Controllers\ConversationAttentionController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\ConversationLeadController;
 use App\Http\Controllers\ConversationMessageController;
@@ -61,6 +62,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('conversations', ConversationController::class)->only(['index', 'show']);
     Route::post('conversations/{conversation}/messages', [ConversationMessageController::class, 'store'])->name('conversations.messages.store');
     Route::put('conversations/{conversation}/response-mode', [ConversationResponseModeController::class, 'update'])->name('conversations.response-mode.update');
+    Route::delete('conversations/{conversation}/attention', [ConversationAttentionController::class, 'destroy'])->name('conversations.attention.destroy');
     Route::get('conversations/{conversation}/lead/create', [ConversationLeadController::class, 'create'])->name('conversations.lead.create');
     Route::post('conversations/{conversation}/lead', [ConversationLeadController::class, 'store'])->name('conversations.lead.store');
 

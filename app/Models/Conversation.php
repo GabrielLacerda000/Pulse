@@ -3,11 +3,14 @@
 namespace App\Models;
 
 use App\Enums\MessageAuthor;
+use App\Enums\MessageStatus;
 use App\Enums\ResponseMode;
 use App\Models\Scopes\ConversationOwnerScope;
 use Carbon\CarbonImmutable;
 use Database\Factories\ConversationFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +27,9 @@ use Illuminate\Support\Facades\Auth;
  * @property ResponseMode|null $response_mode
  * @property int|null $handed_back_message_id
  * @property int|null $agent_handled_message_id
+ * @property CarbonImmutable|null $attention_requested_at
+ * @property string|null $attention_reason
+ * @property int|null $attention_message_id
  */
 #[ScopedBy([ConversationOwnerScope::class])]
 class Conversation extends Model
@@ -49,6 +55,19 @@ class Conversation extends Model
         'response_mode',
         'handed_back_message_id',
         'agent_handled_message_id',
+        'attention_requested_at',
+        'attention_reason',
+        'attention_message_id',
+    ];
+
+    /**
+     * An answered request stays in these columns, so pages read the
+     * `attentionRequest` relation instead.
+     */
+    protected $hidden = [
+        'attention_requested_at',
+        'attention_reason',
+        'attention_message_id',
     ];
 
     protected function casts(): array
@@ -56,6 +75,7 @@ class Conversation extends Model
         return [
             'last_message_at' => 'datetime',
             'response_mode' => ResponseMode::class,
+            'attention_requested_at' => 'datetime',
         ];
     }
 
@@ -86,10 +106,73 @@ class Conversation extends Model
      */
     public function changeResponseMode(?ResponseMode $mode): void
     {
+        $this->resolveAttention();
+
         $this->update([
             'response_mode' => $mode,
             'handed_back_message_id' => $this->messages()->max('id'),
         ]);
+    }
+
+    public function requestAttention(string $reason): void
+    {
+        $this->update([
+            'attention_requested_at' => now(),
+            'attention_reason' => $reason,
+            'attention_message_id' => $this->messages()->max('id') ?? 0,
+        ]);
+    }
+
+    /**
+     * What the Lead wrote while the request was open was for the User, so the
+     * Agent will not go back to it.
+     */
+    public function resolveAttention(): void
+    {
+        if (! $this->attentionRequest()->exists()) {
+            return;
+        }
+
+        $latestMessageId = $this->messages()->max('id');
+
+        $this->update([
+            'attention_requested_at' => null,
+            'attention_reason' => null,
+            'attention_message_id' => null,
+            'agent_handled_message_id' => $latestMessageId,
+        ]);
+
+        // Nor when a draft still pending is superseded later.
+        $this->suggestion()->update(['previous_handled_message_id' => $latestMessageId]);
+    }
+
+    /**
+     * Conversations with an open Attention request. A reply by the User that
+     * went out answers it. Read from the messages for the same reason as
+     * {@see self::isTakenOver()}.
+     *
+     * @param  Builder<Conversation>  $query
+     */
+    #[Scope]
+    protected function needingAttention(Builder $query): void
+    {
+        $query->whereNotNull('conversations.attention_requested_at')
+            ->whereDoesntHave('messages', fn (Builder $query) => $query
+                ->where('author', MessageAuthor::USER)
+                ->where('status', MessageStatus::SENT)
+                ->whereColumn('messages.id', '>', 'conversations.attention_message_id'));
+    }
+
+    /**
+     * The open Attention request, if any, as its `reason`.
+     *
+     * @return HasOne<Conversation, $this>
+     */
+    public function attentionRequest(): HasOne
+    {
+        return $this->hasOne(self::class, 'id', 'id')
+            ->needingAttention()
+            ->select(['conversations.id', 'conversations.attention_reason as reason']);
     }
 
     /**

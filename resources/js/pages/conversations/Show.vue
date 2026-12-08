@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, usePoll } from '@inertiajs/vue3';
 import { onMounted, useTemplateRef, watch } from 'vue';
+import ConversationAttentionAlert from '@/components/conversations/ConversationAttentionAlert.vue';
 import ConversationLeadPanel from '@/components/conversations/ConversationLeadPanel.vue';
 import ConversationMessageBubble from '@/components/conversations/ConversationMessageBubble.vue';
 import ConversationReplyForm from '@/components/conversations/ConversationReplyForm.vue';
@@ -58,6 +59,12 @@ watch(() => props.messages.length, scrollToLatest, { flush: 'post' });
         <Heading
             :title="conversationTitle(props.conversation)"
             :description="formatPhoneDisplay(props.conversation.phone)"
+        />
+
+        <ConversationAttentionAlert
+            v-if="props.conversation.attention_request"
+            :conversation-id="props.conversation.id"
+            :attention-request="props.conversation.attention_request"
         />
 
         <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">

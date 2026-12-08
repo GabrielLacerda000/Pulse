@@ -70,7 +70,7 @@ _Avoid_: bot, assistant, SDR
 Who answers a Conversation: `automatic` (the Agent sends), `suggestion` (the Agent drafts and the User approves) or `manual` (the User writes). A User-wide default applies unless the Conversation overrides it. A reply written by the User puts the Conversation in `manual` until handed back.
 
 **Attention request**:
-The Agent's signal that a Conversation needs the User, with the reason. Shown to the User as "precisa de você".
+The Agent's signal that a Conversation needs the User, with the reason. Shown to the User as "precisa de você". While it is open the Agent does not answer; a reply by the User, marking it resolved or changing the Response mode closes it.
 _Avoid_: handoff, escalation, ticket
 
 **Company knowledge**:

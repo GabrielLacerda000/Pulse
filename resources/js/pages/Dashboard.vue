@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, usePoll } from '@inertiajs/vue3';
+import DashboardAttentionRequests from '@/components/dashboard/DashboardAttentionRequests.vue';
 import DashboardFailedFollowUps from '@/components/dashboard/DashboardFailedFollowUps.vue';
 import DashboardFollowUps from '@/components/dashboard/DashboardFollowUps.vue';
 import DashboardPendingSuggestions from '@/components/dashboard/DashboardPendingSuggestions.vue';
@@ -18,6 +19,7 @@ import type {
 } from '@/types';
 
 defineProps<{
+    attentionRequests: ConversationListItem[];
     suggestions: PendingSuggestion[];
     followUps: DueFollowUp[];
     failedFollowUps: FailedFollowUp[];
@@ -39,6 +41,7 @@ defineOptions({
 
 usePoll(10000, {
     only: [
+        'attentionRequests',
         'suggestions',
         'followUps',
         'failedFollowUps',
@@ -61,6 +64,7 @@ usePoll(10000, {
         </div>
 
         <div class="grid items-start gap-4 lg:grid-cols-2">
+            <DashboardAttentionRequests :conversations="attentionRequests" />
             <DashboardPendingSuggestions :suggestions="suggestions" />
             <DashboardFollowUps :follow-ups="followUps" />
             <DashboardFailedFollowUps :follow-ups="failedFollowUps" />

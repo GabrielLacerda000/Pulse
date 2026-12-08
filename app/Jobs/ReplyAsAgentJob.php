@@ -4,9 +4,13 @@ namespace App\Jobs;
 
 use App\Actions\HandleAgentOutcomeAction;
 use App\Actions\PromptAgentAction;
+use App\Actions\RequestAttentionAction;
 use App\Concerns\LogsStructuredEvents;
 use App\Concerns\RunsAsOwner;
+use App\Enums\AttentionTrigger;
+use App\Enums\MessageAuthor;
 use App\Enums\MessageDirection;
+use App\Enums\MessageStatus;
 use App\Enums\MessageType;
 use App\Enums\ResponseMode;
 use App\Exceptions\AgentProviderException;
@@ -31,24 +35,33 @@ class ReplyAsAgentJob implements ShouldQueue
     /** Below the queue's retry_after. */
     public int $timeout = 120;
 
+    /** Agent replies a Conversation may get within an hour, against bot loops. */
+    private const int HOURLY_REPLY_LIMIT = 10;
+
     public function __construct(
         public readonly int $conversationId,
         public readonly int $messageId,
     ) {}
 
-    public function handle(PromptAgentAction $promptAgent, HandleAgentOutcomeAction $handleOutcome): void
-    {
+    public function handle(
+        PromptAgentAction $promptAgent,
+        HandleAgentOutcomeAction $handleOutcome,
+        RequestAttentionAction $requestAttention,
+    ): void {
         $userId = Conversation::query()->withoutGlobalScopes()->whereKey($this->conversationId)->value('user_id');
 
         if ($userId === null) {
             return;
         }
 
-        $this->runAsOwner((int) $userId, fn () => $this->answer($promptAgent, $handleOutcome));
+        $this->runAsOwner((int) $userId, fn () => $this->answer($promptAgent, $handleOutcome, $requestAttention));
     }
 
-    private function answer(PromptAgentAction $promptAgent, HandleAgentOutcomeAction $handleOutcome): void
-    {
+    private function answer(
+        PromptAgentAction $promptAgent,
+        HandleAgentOutcomeAction $handleOutcome,
+        RequestAttentionAction $requestAttention,
+    ): void {
         $conversation = Conversation::query()->findOrFail($this->conversationId);
         $setting = $conversation->user()->firstOrFail()->agentSetting()->firstOrNew();
 
@@ -58,7 +71,17 @@ class ReplyAsAgentJob implements ShouldQueue
 
         $pending = $this->pendingMessages($conversation);
 
-        if (! $this->canBeRead($pending)) {
+        $trigger = $this->systemTrigger($conversation, $pending);
+
+        if ($trigger !== null) {
+            if ($this->takeTurn($conversation, $setting)) {
+                $requestAttention->execute($conversation, $trigger->reason(), $trigger);
+            }
+
+            return;
+        }
+
+        if ($pending->isEmpty()) {
             return;
         }
 
@@ -71,14 +94,18 @@ class ReplyAsAgentJob implements ShouldQueue
                 'error' => $exception->getMessage(),
             ], 'warning');
 
+            if ($this->takeTurn($conversation, $setting)) {
+                $trigger = $setting->isConfigured() ? AttentionTrigger::AI_FAILURE : AttentionTrigger::NOT_CONFIGURED;
+                // The exception's text is Pulse's own, safe to show.
+                $detail = $trigger === AttentionTrigger::AI_FAILURE ? ' '.$exception->getMessage() : '';
+
+                $requestAttention->execute($conversation, $trigger->reason().$detail, $trigger);
+            }
+
             return;
         }
 
-        // The provider takes a while: the Lead may have written again, or the
-        // User taken over.
-        $conversation->refresh();
-
-        if (! $this->isStillAwaited($conversation, $setting) || ! $this->claim($conversation)) {
+        if (! $this->takeTurn($conversation, $setting)) {
             return;
         }
 
@@ -92,8 +119,19 @@ class ReplyAsAgentJob implements ShouldQueue
     }
 
     /**
+     * Claims the right to act. Checked again right before acting: the provider
+     * takes a while, and the Lead may have written again or the User taken over.
+     */
+    private function takeTurn(Conversation $conversation, AgentSetting $setting): bool
+    {
+        $conversation->refresh();
+
+        return $this->isStillAwaited($conversation, $setting) && $this->claim($conversation);
+    }
+
+    /**
      * Whether this job still speaks for the Conversation. One without a Lead is
-     * never answered.
+     * never answered, and the Agent stops while the User is needed.
      */
     private function isStillAwaited(Conversation $conversation, AgentSetting $setting): bool
     {
@@ -104,7 +142,8 @@ class ReplyAsAgentJob implements ShouldQueue
 
         return ! $hasNewerMessage
             && $conversation->lead()->exists()
-            && $this->modeOf($conversation, $setting) !== ResponseMode::MANUAL;
+            && $this->modeOf($conversation, $setting) !== ResponseMode::MANUAL
+            && ! $conversation->attentionRequest()->exists();
     }
 
     private function modeOf(Conversation $conversation, AgentSetting $setting): ResponseMode
@@ -133,14 +172,51 @@ class ReplyAsAgentJob implements ShouldQueue
     }
 
     /**
-     * Audio and images are for the User, and so is a batch with no text at all.
+     * Why the Agent must not even be asked. Audio and images are for the User,
+     * and so is a batch with no text at all.
      *
      * @param  Collection<int, Message>  $pending
      */
-    private function canBeRead(Collection $pending): bool
+    private function systemTrigger(Conversation $conversation, Collection $pending): ?AttentionTrigger
     {
-        return $pending->doesntContain(fn (Message $message): bool => in_array($message->type, [MessageType::AUDIO, MessageType::IMAGE], true))
-            && $pending->contains(fn (Message $message): bool => filled($message->content));
+        if ($this->hasLateDelivery($conversation, $pending)) {
+            return AttentionTrigger::LATE_DELIVERY;
+        }
+
+        if ($pending->isEmpty()) {
+            return null;
+        }
+
+        return match (true) {
+            $pending->contains('type', MessageType::AUDIO) => AttentionTrigger::AUDIO,
+            $pending->contains('type', MessageType::IMAGE) => AttentionTrigger::IMAGE,
+            $pending->doesntContain(fn (Message $message): bool => filled($message->content)) => AttentionTrigger::UNREADABLE,
+            $this->reachedReplyLimit($conversation) => AttentionTrigger::LOOP_LIMIT,
+            default => null,
+        };
+    }
+
+    /**
+     * Whether a message reached Pulse more than an hour after it was written.
+     * This job's own is checked too: arriving late, it may be older than what
+     * was sent meanwhile, and so not pending.
+     *
+     * @param  Collection<int, Message>  $pending
+     */
+    private function hasLateDelivery(Conversation $conversation, Collection $pending): bool
+    {
+        return $pending
+            ->concat($conversation->messages()->whereKey($this->messageId)->get())
+            ->contains(fn (Message $message): bool => $message->created_at->greaterThan($message->sent_at->addHour()));
+    }
+
+    private function reachedReplyLimit(Conversation $conversation): bool
+    {
+        return $conversation->messages()
+            ->where('author', MessageAuthor::AGENT)
+            ->where('status', MessageStatus::SENT)
+            ->where('sent_at', '>', now()->subHour())
+            ->count() >= self::HOURLY_REPLY_LIMIT;
     }
 
     /**
