@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Actions;
+
+use App\Concerns\LogsStructuredEvents;
+use App\Data\PulseWppMessageData;
+use App\Enums\MessageAuthor;
+use App\Enums\MessageDirection;
+use App\Models\Conversation;
+use App\Models\Message;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Files one reported message into its Conversation, once. Must run as the
+ * gateway's owner.
+ */
+final class ReceivePulseWppMessageAction
+{
+    use LogsStructuredEvents;
+
+    public function __construct(
+        private readonly FindOrCreateConversationAction $findOrCreateConversation,
+        private readonly RecordMessageAction $recordMessage,
+        private readonly MatchLeadByPhoneAction $matchLead,
+    ) {}
+
+    public function execute(PulseWppMessageData $data): void
+    {
+        $isKnown = Message::query()
+            ->where(fn ($query) => $query
+                ->where('whatsapp_message_id', $data->messageId)
+                ->orWhere('webhook_event_id', $data->eventId))
+            ->exists();
+
+        if ($isKnown) {
+            $this->logEvent('whatsapp.webhook.duplicate', ['event_id' => $data->eventId]);
+
+            return;
+        }
+
+        [$conversation, $message] = DB::transaction(function () use ($data): array {
+            $conversation = $this->findOrCreateConversation->execute($data->phone);
+
+            $this->linkLead($conversation, $data->phone);
+
+            return [$conversation, $this->recordMessage->execute($conversation, [
+                'whatsapp_message_id' => $data->messageId,
+                'webhook_event_id' => $data->eventId,
+                'direction' => $data->direction,
+                'author' => $this->authorOf($data),
+                'type' => $data->type,
+                'content' => $data->text,
+                'sent_at' => $data->timestamp,
+            ])];
+        });
+
+        $this->logEvent('whatsapp.webhook.message_recorded', [
+            'user_id' => $conversation->user_id,
+            'conversation_id' => $conversation->id,
+            'message_id' => $message->id,
+            'direction' => $data->direction->value,
+            'type' => $data->type->value,
+        ]);
+    }
+
+    private function linkLead(Conversation $conversation, string $phone): void
+    {
+        $lead = $this->matchLead->execute($phone, $conversation->lead_id);
+
+        if ($lead !== null) {
+            $conversation->update(['lead_id' => $lead->id]);
+        }
+    }
+
+    /**
+     * An outbound message typed on the phone is the user's own. One sent
+     * through the gateway API is Pulse's echo, whose author is for the
+     * sending code to set.
+     */
+    private function authorOf(PulseWppMessageData $data): ?MessageAuthor
+    {
+        if ($data->direction === MessageDirection::OUTBOUND && $data->origin === 'phone') {
+            return MessageAuthor::USER;
+        }
+
+        return null;
+    }
+}

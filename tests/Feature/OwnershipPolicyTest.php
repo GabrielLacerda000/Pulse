@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Campaign;
+use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\MessageTemplate;
 use App\Models\User;
@@ -17,7 +18,7 @@ use Illuminate\Support\Facades\Route;
 beforeEach(function () {
     $this->actingAs(User::factory()->create());
 
-    foreach (['lead' => Lead::class, 'campaign' => Campaign::class, 'message_template' => MessageTemplate::class] as $parameter => $model) {
+    foreach (['lead' => Lead::class, 'campaign' => Campaign::class, 'message_template' => MessageTemplate::class, 'conversation' => Conversation::class] as $parameter => $model) {
         Route::bind($parameter, fn (string $id) => $model::withoutGlobalScopes()->findOrFail($id));
     }
 });
@@ -66,6 +67,12 @@ test('another user\'s message template is forbidden even when the owner scope is
     ['put', 'message-templates.update'],
     ['delete', 'message-templates.destroy'],
 ]);
+
+test('another user\'s conversation is forbidden even when the owner scope is skipped', function () {
+    $conversation = Conversation::factory()->create(['user_id' => User::factory()->create()->id]);
+
+    $this->get(route('conversations.show', $conversation))->assertForbidden();
+});
 
 test('bulk delete is forbidden when the owner scope is skipped and another user\'s lead is included', function () {
     $ownLead = Lead::factory()->create();

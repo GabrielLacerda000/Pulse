@@ -182,3 +182,30 @@ export type AiProviderOption = {
     value: string;
     label: string;
 };
+
+export type MessageDirection = 'inbound' | 'outbound';
+
+export type MessageType = 'text' | 'audio' | 'image' | 'other';
+
+export type MessageAuthor = 'user' | 'agent' | 'campaign' | 'follow_up';
+
+export type Message = {
+    id: number;
+    direction: MessageDirection;
+    author: MessageAuthor | null;
+    type: MessageType;
+    content: string | null;
+    media_label: string | null;
+    sent_at: string;
+};
+
+export type Conversation = {
+    id: number;
+    phone: string;
+    lead: Pick<Lead, 'id' | 'company_name'> | null;
+    last_message_at: string | null;
+};
+
+export type ConversationListItem = Conversation & {
+    latest_message: Message | null;
+};

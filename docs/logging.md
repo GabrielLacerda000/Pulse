@@ -38,6 +38,12 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `campaign.recipient.requeue_exhausted` | error | `SendCampaignRecipientJob::failed()`, when the requeue limit is reached; the run is stalled | `campaign_id`, `user_id`, `campaign_recipient_id`, `requeue_count` |
 | `campaign.recipient.requeue_failed` | error | `SendCampaignRecipientJob::failed()`, when the requeue cannot be written after the lock retry; the run is stalled | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
 | `whatsapp.api.request_failed` | warning | `PulseWppClient::authenticated()`, whenever a `PulseWppException` is caught around an HTTP call (`sendMessage`, `status`, `qr`, `connect`, `disconnect`) | `endpoint`, `error_code`, `error.message` |
+| `whatsapp.webhook.signature_rejected` | warning | `VerifyPulseWppSignature` | `secret_configured` |
+| `whatsapp.webhook.ignored` | notice | `PulseWppWebhookRequest`, an unusable event (group, status, malformed) is acknowledged and dropped | `invalid_fields` |
+| `whatsapp.webhook.owner_missing` | error | `PulseWppWebhookController`, no existing User configured; answers 503 so the gateway retries | `user_id` |
+| `whatsapp.webhook.write_failed` | error | `PulseWppWebhookController`, database error; answers 503. The exception itself is not logged: it carries message content | `user_id`, `event_id`, `sql_state` |
+| `whatsapp.webhook.duplicate` | info | `ReceivePulseWppMessageAction`, event id or WhatsApp message id already stored | `event_id` |
+| `whatsapp.webhook.message_recorded` | info | `ReceivePulseWppMessageAction` | `user_id`, `conversation_id`, `message_id`, `direction`, `type` |
 
 `health()` on `PulseWppClient` intentionally bypasses logging — it's an infrastructure check, not a WhatsApp API call.
 
