@@ -6,6 +6,7 @@ use App\Enums\CampaignStatus;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageDirection;
 use App\Enums\MessageStatus;
+use App\Enums\PulseWppErrorCode;
 use App\Jobs\SendCampaignRecipientJob;
 use App\Models\Campaign;
 use App\Models\CampaignMessage;
@@ -85,6 +86,39 @@ test('a rejected Campaign send adds nothing to the history', function () {
 
     expect(Conversation::count())->toBe(0)
         ->and(Message::count())->toBe(0);
+});
+
+test('a rejected Campaign send shows as failed in an existing Conversation', function (string $code) {
+    Queue::fake();
+    Http::fake(['pulse-wpp.test/messages' => Http::response(['success' => false, 'error' => ['code' => $code, 'message' => 'no']], 502)]);
+    $conversation = Conversation::factory()->create(['phone' => '558299998888']);
+    $lead = Lead::factory()->create(['company_name' => 'Padaria Central']);
+
+    runCampaignJob(campaignRecipientFor($lead));
+
+    $message = $conversation->messages()->sole();
+
+    expect($message->status)->toBe(MessageStatus::FAILED)
+        ->and($message->error_code->value)->toBe($code)
+        ->and($message->author)->toBe(MessageAuthor::CAMPAIGN)
+        ->and($message->content)->toBe('Olá Padaria Central!')
+        ->and($lead->fresh()->status)->toBe($lead->status);
+})->with(['MESSAGE_SEND_FAILED', 'WHATSAPP_AUTH_REQUIRED']);
+
+test('a Campaign job that dies mid-send shows as failed in an existing Conversation', function () {
+    Queue::fake();
+    Http::fake(['pulse-wpp.test/messages' => fn () => throw new RuntimeException('timeout')]);
+    $conversation = Conversation::factory()->create(['phone' => '5582999998888']);
+    $recipient = campaignRecipientFor(Lead::factory()->create(['company_name' => 'Padaria Central']));
+
+    rescue(fn () => runCampaignJob($recipient), report: false);
+    (new SendCampaignRecipientJob($recipient->fresh()))->failed(new RuntimeException('timeout'));
+
+    $message = $conversation->messages()->sole();
+
+    expect($message->status)->toBe(MessageStatus::FAILED)
+        ->and($message->error_code)->toBe(PulseWppErrorCode::INTERNAL_ERROR)
+        ->and($message->content)->toBe('Olá Padaria Central!');
 });
 
 test('a history write that fails does not stop the campaign chain nor log the message', function () {

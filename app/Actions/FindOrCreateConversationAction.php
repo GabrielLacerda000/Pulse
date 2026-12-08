@@ -18,16 +18,22 @@ final class FindOrCreateConversationAction
      */
     public function execute(string $phone, string $channel = 'whatsapp'): Conversation
     {
-        $existing = Conversation::query()
-            ->where('channel', $channel)
-            ->whereIn('phone', $this->phoneVariants->execute($phone))
-            ->oldest('id')
-            ->first();
-
-        return $existing ?? Conversation::query()->createOrFirst([
+        return $this->find($phone, $channel) ?? Conversation::query()->createOrFirst([
             'user_id' => Auth::id(),
             'channel' => $channel,
             'phone' => $phone,
         ]);
+    }
+
+    /**
+     * @param  string  $phone  Digits only, with country code.
+     */
+    public function find(string $phone, string $channel = 'whatsapp'): ?Conversation
+    {
+        return Conversation::query()
+            ->where('channel', $channel)
+            ->whereIn('phone', $this->phoneVariants->execute($phone))
+            ->oldest('id')
+            ->first();
     }
 }
