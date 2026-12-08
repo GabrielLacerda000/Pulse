@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\AgentSettingController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -24,6 +25,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
+
+    Route::get('settings/agent', [AgentSettingController::class, 'edit'])->name('agent.edit');
+    Route::put('settings/agent', [AgentSettingController::class, 'update'])->name('agent.update');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

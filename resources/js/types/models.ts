@@ -166,3 +166,19 @@ export type WhatsAppConnection = {
     phone: string | null;
     qr: string | null;
 };
+
+export type ResponseMode = 'automatic' | 'suggestion' | 'manual';
+
+export type AgentSettings = {
+    provider: string | null;
+    model: string | null;
+    name: string | null;
+    tone: string | null;
+    instructions: string | null;
+    default_response_mode: ResponseMode;
+};
+
+export type AiProviderOption = {
+    value: string;
+    label: string;
+};
