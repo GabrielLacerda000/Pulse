@@ -19,6 +19,7 @@ use App\Exceptions\AgentProviderException;
 use App\Models\AgentSetting;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Services\PulseWppClient;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Queue\Queueable;
@@ -315,11 +316,12 @@ class ReplyAsAgentJob implements ShouldQueue
     }
 
     /**
-     * The Agent stops where the User answers or is needed.
+     * The Agent stops where the User answers or is needed, or cannot send.
      */
     private function mayAnswer(Conversation $conversation, AgentSetting $setting): bool
     {
-        return $this->modeOf($conversation, $setting) !== ResponseMode::MANUAL
+        return app(PulseWppClient::class)->maySend($conversation->user_id)
+            && $this->modeOf($conversation, $setting) !== ResponseMode::MANUAL
             && ! $conversation->attentionRequest()->exists();
     }
 

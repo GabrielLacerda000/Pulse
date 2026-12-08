@@ -23,7 +23,7 @@ class FollowUpController extends Controller
         return Inertia::render('follow-ups/Index', [
             'followUps' => $listDueFollowUps->execute($userId),
             'dailyLimit' => FollowUpSetting::forUser($userId)->daily_limit,
-            'blockedReason' => $guard->running($userId)?->blockedMessage(),
+            'blockedReason' => $guard->blockedReason($userId),
             'runningBatch' => FollowUpBatch::query()->where('status', FollowUpBatchStatus::RUNNING)->first()?->progressCounts(),
         ]);
     }

@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests;
 
+use App\Concerns\RequiresGatewayOwnership;
 use App\Models\Suggestion;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ApproveSuggestionRequest extends FormRequest
 {
+    use RequiresGatewayOwnership;
+
     /**
      * Determine if the user is authorized to make this request.
      */

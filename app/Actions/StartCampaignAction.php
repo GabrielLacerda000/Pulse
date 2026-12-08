@@ -40,6 +40,15 @@ final class StartCampaignAction
     public function execute(Campaign $campaign): void
     {
         $this->guard->exclusively($campaign->user_id, function () use ($campaign): void {
+            if (! $this->client->maySend($campaign->user_id)) {
+                $this->logEvent('campaign.start_blocked', [
+                    ...$this->campaignLogContext($campaign),
+                    'reason' => 'not_gateway_owner',
+                ], 'notice');
+
+                throw new CampaignStartBlockedException(__(PulseWppClient::NOT_OWNER_MESSAGE));
+            }
+
             $running = $this->guard->running($campaign->user_id);
 
             if ($running !== null) {

@@ -31,7 +31,7 @@ final class StartAutomaticFollowUpsAction
         $userId = (int) Auth::id();
         $setting = FollowUpSetting::forUser($userId);
 
-        if (! $setting->isWindowOpen(now()->toImmutable()) || $this->guard->running($userId) !== null) {
+        if (! $setting->isWindowOpen(now()->toImmutable()) || $this->guard->blockedReason($userId) !== null) {
             return;
         }
 

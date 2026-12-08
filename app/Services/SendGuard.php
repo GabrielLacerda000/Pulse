@@ -17,6 +17,20 @@ use Illuminate\Support\Facades\Cache;
  */
 final class SendGuard
 {
+    public function __construct(private readonly PulseWppClient $client) {}
+
+    /**
+     * Why this User cannot start a bulk send now, shown to them, or null.
+     */
+    public function blockedReason(int $userId): ?string
+    {
+        if (! $this->client->maySend($userId)) {
+            return __(PulseWppClient::NOT_OWNER_MESSAGE);
+        }
+
+        return $this->running($userId)?->blockedMessage();
+    }
+
     public function running(int $userId): ?RunningSend
     {
         if (Campaign::query()->where('user_id', $userId)->where('status', CampaignStatus::RUNNING)->exists()) {

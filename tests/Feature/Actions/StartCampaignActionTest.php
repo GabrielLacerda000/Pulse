@@ -32,7 +32,7 @@ test('starting a campaign logs campaign.started at info with campaign_id and use
     $campaign = Campaign::factory()->create(['status' => CampaignStatus::DRAFT]);
     CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'status' => CampaignRecipientStatus::PENDING]);
 
-    (new StartCampaignAction($this->client, new SendGuard))->execute($campaign);
+    (new StartCampaignAction($this->client, app(SendGuard::class)))->execute($campaign);
 
     $this->channel->shouldHaveReceived('info')->once()->withArgs(
         fn (string $event, array $context) => $event === 'campaign.started'
@@ -45,7 +45,7 @@ test('a blocked start due to a concurrent run logs campaign.start_blocked at not
     Campaign::factory()->create(['status' => CampaignStatus::RUNNING]);
     $campaign = Campaign::factory()->create(['status' => CampaignStatus::DRAFT]);
 
-    expect(fn () => (new StartCampaignAction($this->client, new SendGuard))->execute($campaign))
+    expect(fn () => (new StartCampaignAction($this->client, app(SendGuard::class)))->execute($campaign))
         ->toThrow(CampaignStartBlockedException::class);
 
     $this->channel->shouldHaveReceived('notice')->once()->withArgs(
@@ -61,7 +61,7 @@ test('a blocked start due to WhatsApp being disconnected logs campaign.start_blo
 
     $campaign = Campaign::factory()->create(['status' => CampaignStatus::DRAFT]);
 
-    expect(fn () => (new StartCampaignAction($this->client, new SendGuard))->execute($campaign))
+    expect(fn () => (new StartCampaignAction($this->client, app(SendGuard::class)))->execute($campaign))
         ->toThrow(CampaignStartBlockedException::class);
 
     $this->channel->shouldHaveReceived('notice')->once()->withArgs(

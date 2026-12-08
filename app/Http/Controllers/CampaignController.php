@@ -42,7 +42,7 @@ class CampaignController extends Controller
                 ->latest()
                 ->paginate(15),
             'filters' => $filters,
-            'startBlockedReason' => $guard->running((int) Auth::id())?->blockedMessage(),
+            'startBlockedReason' => $guard->blockedReason((int) Auth::id()),
         ]);
     }
 

@@ -25,7 +25,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | Event | Level | Emitted from | Minimum context |
 |---|---|---|---|
 | `campaign.started` | info | `StartCampaignAction::execute()`, after marking `RUNNING` | `campaign_id`, `user_id` |
-| `campaign.start_blocked` | notice | `StartCampaignAction::execute()`, both `CampaignStartBlockedException` branches | `campaign_id`, `user_id`, `reason` (`concurrent_run` \| `follow_up_batch_running` \| `whatsapp_disconnected`) |
+| `campaign.start_blocked` | notice | `StartCampaignAction::execute()`, both `CampaignStartBlockedException` branches | `campaign_id`, `user_id`, `reason` (`concurrent_run` \| `follow_up_batch_running` \| `whatsapp_disconnected` \| `not_gateway_owner`) |
 | `campaign.recipient.claim_missed` | info | `SendCampaignRecipientJob::send()`, when the conditional `pending -> processing` claim affects 0 rows | `campaign_id`, `user_id`, `campaign_recipient_id` |
 | `campaign.recipient.sent` | info | `SendCampaignRecipientJob::send()`, success path | `campaign_id`, `user_id`, `campaign_recipient_id`, `campaign_message_id` |
 | `campaign.recipient.failed` | warning | `SendCampaignRecipientJob::send()`, non-auth failure path | `campaign_id`, `user_id`, `campaign_recipient_id`, `error_code` |
@@ -56,7 +56,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `opt_out.undone` | info | `UndoOptOutAction`, undone by hand | `user_id`, `opt_out_id` |
 | `follow_up.batch.automatic_stopped` | info | `SendFollowUpJob`, an automatic batch reached the end of its window or its daily limit; the rest stays due | `follow_up_batch_id`, `user_id`, `reason` (`window_closed` \| `daily_limit`) |
 | `follow_up.batch.started` | info | `StartFollowUpBatchAction` | `follow_up_batch_id`, `user_id`, `total` |
-| `follow_up.batch.start_blocked` | notice | `StartFollowUpBatchAction` | `user_id`, `reason` (`concurrent_run` \| `whatsapp_disconnected` \| `nothing_due`) |
+| `follow_up.batch.start_blocked` | notice | `StartFollowUpBatchAction` | `user_id`, `reason` (`concurrent_run` \| `whatsapp_disconnected` \| `nothing_due` \| `not_gateway_owner`) |
 | `follow_up.sent` | info | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id` |
 | `follow_up.failed` | warning | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `error_code` |
 | `follow_up.skipped` | info | `SendFollowUpJob`, the Lead is no longer due by its turn, or its number opted out | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id` |

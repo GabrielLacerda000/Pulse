@@ -119,6 +119,7 @@ export type PulseWppErrorCode =
     | 'MESSAGE_SEND_FAILED'
     | 'PROVIDER_UNAVAILABLE'
     | 'PROVIDER_UNREACHABLE'
+    | 'NOT_GATEWAY_OWNER'
     | 'INTERNAL_ERROR';
 
 export type CampaignRecipient = {
