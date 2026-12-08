@@ -204,6 +204,25 @@ defineOptions({
                 <InputError :message="errors.default_response_mode" />
             </div>
 
+            <div class="grid gap-2">
+                <Label for="reply_delay_seconds">
+                    Espera antes de responder (segundos)
+                </Label>
+                <Input
+                    id="reply_delay_seconds"
+                    name="reply_delay_seconds"
+                    type="number"
+                    min="1"
+                    max="300"
+                    :default-value="settings.reply_delay_seconds"
+                />
+                <p class="text-sm text-muted-foreground">
+                    A contagem recomeça a cada nova mensagem, para o agente
+                    responder tudo de uma vez.
+                </p>
+                <InputError :message="errors.reply_delay_seconds" />
+            </div>
+
             <Button type="submit" :disabled="processing">Salvar</Button>
         </Form>
 

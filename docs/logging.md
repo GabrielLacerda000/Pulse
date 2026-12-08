@@ -67,6 +67,8 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `follow_up.requeue_exhausted` | error | `SendFollowUpJob::failed()`; the run is stalled | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `requeue_count` |
 | `follow_up.requeue_failed` | error | `SendFollowUpJob::failed()`; the run is stalled | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception` |
 | `agent.provider.request_failed` | warning | `AgentProvider::run()`, the AI provider could not be used. Neither the exception nor its message is logged: provider errors may quote the API key | `user_id`, `provider`, `status`, `exception_class` |
+| `agent.reply.decided` | info | `ReplyAsAgentJob`, the Agent's outcome is about to be acted on | `user_id`, `conversation_id`, `outcome` |
+| `agent.reply.failed` | warning | `ReplyAsAgentJob`, no usable answer: no provider configured, the request failed or the output was off-format. `error` is Pulse's own text, never the provider's | `user_id`, `conversation_id`, `error` |
 | `agent.knowledge.pdf_unreadable` | warning | `CompanyKnowledgeDocumentController::store()`, an uploaded PDF could not be parsed. Neither the file name nor the exception message is logged | `user_id`, `exception_class` |
 
 `health()` on `PulseWppClient` intentionally bypasses logging — it's an infrastructure check, not a WhatsApp API call.

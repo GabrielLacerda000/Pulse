@@ -1,0 +1,39 @@
+<?php
+
+namespace App\Actions;
+
+use App\Data\AgentOutcomeData;
+use App\Enums\AgentOutcome;
+use App\Enums\MessageAuthor;
+use App\Enums\ResponseMode;
+use App\Models\Conversation;
+
+/**
+ * The one place that acts on what the Agent decided. Must run as the
+ * Conversation's owner.
+ */
+final class HandleAgentOutcomeAction
+{
+    public function __construct(private readonly SendConversationMessageAction $sendMessage) {}
+
+    public function execute(Conversation $conversation, AgentOutcomeData $outcome, ResponseMode $mode): void
+    {
+        match ($outcome->outcome) {
+            AgentOutcome::REPLY => $this->reply($conversation, (string) $outcome->reply, $mode),
+            // Not acted on yet: nothing is sent.
+            AgentOutcome::NEEDS_ATTENTION,
+            AgentOutcome::AUTOMATED_GREETING,
+            AgentOutcome::OPT_OUT_REQUEST => null,
+        };
+    }
+
+    private function reply(Conversation $conversation, string $reply, ResponseMode $mode): void
+    {
+        // Suggestion mode sends nothing without the User's approval.
+        if ($mode !== ResponseMode::AUTOMATIC) {
+            return;
+        }
+
+        $this->sendMessage->execute($conversation, $reply, MessageAuthor::AGENT);
+    }
+}

@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Auth;
  * @property string|null $tone
  * @property string|null $instructions
  * @property ResponseMode $default_response_mode
+ * @property int $reply_delay_seconds
  */
 #[ScopedBy([AgentSettingOwnerScope::class])]
 class AgentSetting extends Model
@@ -41,6 +42,7 @@ class AgentSetting extends Model
         'tone',
         'instructions',
         'default_response_mode',
+        'reply_delay_seconds',
     ];
 
     protected $hidden = [
@@ -49,6 +51,7 @@ class AgentSetting extends Model
 
     protected $attributes = [
         'default_response_mode' => ResponseMode::AUTOMATIC->value,
+        'reply_delay_seconds' => 15,
     ];
 
     /**
@@ -92,6 +95,7 @@ class AgentSetting extends Model
             'provider' => AiProvider::class,
             'api_key' => 'encrypted',
             'default_response_mode' => ResponseMode::class,
+            'reply_delay_seconds' => 'integer',
         ];
     }
 }

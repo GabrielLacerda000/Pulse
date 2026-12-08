@@ -77,6 +77,7 @@ test('another user\'s conversation is forbidden even when the owner scope is ski
 
     $this->get(route('conversations.show', $conversation))->assertForbidden();
     $this->post(route('conversations.messages.store', $conversation), ['content' => 'Oi'])->assertForbidden();
+    $this->put(route('conversations.response-mode.update', $conversation), ['response_mode' => 'manual'])->assertForbidden();
 
     expect($conversation->messages()->withoutGlobalScopes()->count())->toBe(0);
 });

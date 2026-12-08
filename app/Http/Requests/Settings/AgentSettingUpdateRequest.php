@@ -46,6 +46,7 @@ class AgentSettingUpdateRequest extends FormRequest
             'tone' => ['nullable', 'string', 'max:255'],
             'instructions' => ['nullable', 'string', 'max:5000'],
             'default_response_mode' => ['required', Rule::enum(ResponseMode::class)],
+            'reply_delay_seconds' => ['sometimes', 'required', 'integer', 'between:1,300'],
         ];
     }
 
@@ -60,6 +61,9 @@ class AgentSettingUpdateRequest extends FormRequest
             'base_url.required' => 'Informe a URL deste provedor.',
             'region.required' => 'Informe a região da AWS.',
             'region.regex' => 'Informe uma região da AWS, como us-east-1.',
+            'reply_delay_seconds.required' => 'Informe o tempo de espera.',
+            'reply_delay_seconds.integer' => 'Informe o tempo de espera em segundos.',
+            'reply_delay_seconds.between' => 'A espera deve ficar entre 1 e 300 segundos.',
         ];
     }
 

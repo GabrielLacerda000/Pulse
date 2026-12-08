@@ -4,15 +4,21 @@ import { onMounted, useTemplateRef, watch } from 'vue';
 import ConversationLeadPanel from '@/components/conversations/ConversationLeadPanel.vue';
 import ConversationMessageBubble from '@/components/conversations/ConversationMessageBubble.vue';
 import ConversationReplyForm from '@/components/conversations/ConversationReplyForm.vue';
+import ConversationResponseModeSelect from '@/components/conversations/ConversationResponseModeSelect.vue';
 import Heading from '@/components/Heading.vue';
 import { useConversationDisplay } from '@/composables/useConversationDisplay';
 import { dashboard } from '@/routes';
 import { index } from '@/routes/conversations';
-import type { ConversationDetail, Message } from '@/types';
+import type {
+    ConversationDetail,
+    ConversationResponseMode,
+    Message,
+} from '@/types';
 
 const props = defineProps<{
     conversation: ConversationDetail;
     messages: Message[];
+    responseMode: ConversationResponseMode;
 }>();
 
 defineOptions({
@@ -27,7 +33,7 @@ defineOptions({
 
 const { conversationTitle, formatPhoneDisplay } = useConversationDisplay();
 
-usePoll(5000, { only: ['conversation', 'messages'] });
+usePoll(5000, { only: ['conversation', 'messages', 'responseMode'] });
 
 const history = useTemplateRef<HTMLDivElement>('history');
 
@@ -68,7 +74,15 @@ watch(() => props.messages.length, scrollToLatest, { flush: 'post' });
                 />
             </div>
 
-            <ConversationLeadPanel :conversation="props.conversation" />
+            <div class="flex flex-col gap-6">
+                <ConversationResponseModeSelect
+                    :key="props.conversation.id"
+                    :conversation="props.conversation"
+                    :response-mode="props.responseMode"
+                />
+
+                <ConversationLeadPanel :conversation="props.conversation" />
+            </div>
         </div>
     </div>
 </template>

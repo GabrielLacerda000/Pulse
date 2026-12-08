@@ -6,6 +6,7 @@ use App\Concerns\LogsStructuredEvents;
 use App\Data\PulseWppMessageData;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageDirection;
+use App\Jobs\ReplyAsAgentJob;
 use App\Models\Conversation;
 use App\Models\Message;
 use Illuminate\Support\Facades\DB;
@@ -56,6 +57,7 @@ final class ReceivePulseWppMessageAction
             ]);
 
             $this->updateCadence($conversation, $message);
+            $this->queueAgentReply($conversation, $message);
 
             return [$conversation, $message];
         });
@@ -67,6 +69,21 @@ final class ReceivePulseWppMessageAction
             'direction' => $data->direction->value,
             'type' => $data->type->value,
         ]);
+    }
+
+    /**
+     * The Agent is never called inside the webhook request. Each message queues
+     * a job, and only the latest one's acts.
+     */
+    private function queueAgentReply(Conversation $conversation, Message $message): void
+    {
+        if ($message->direction !== MessageDirection::INBOUND || ! $message->wasRecentlyCreated) {
+            return;
+        }
+
+        $setting = $conversation->user()->firstOrFail()->agentSetting()->firstOrNew();
+
+        ReplyAsAgentJob::dispatch($conversation->id, $message->id)->delay($setting->reply_delay_seconds);
     }
 
     private function linkLead(Conversation $conversation, string $phone): void

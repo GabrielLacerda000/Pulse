@@ -31,6 +31,7 @@ class AgentSettingController extends Controller
                 'tone' => $setting->tone,
                 'instructions' => $setting->instructions,
                 'default_response_mode' => $setting->default_response_mode,
+                'reply_delay_seconds' => $setting->reply_delay_seconds,
             ],
             'hasApiKey' => $setting->getRawOriginal('api_key') !== null,
             'canTest' => $setting->isConfigured(),
