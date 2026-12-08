@@ -33,3 +33,37 @@ _Avoid_: template (a CampaignMessage is not a MessageTemplate and isn't reusable
 **CampaignRecipient**:
 The record of one Lead's outcome within a Campaign: which CampaignMessage was drawn for them (with Variables already substituted, i.e. the exact text that was — or would be — sent), and a status: `pending` (not yet attempted), `sent`, or `failed` (with the pulse-wpp error code, if the send was attempted and rejected). `processing` is an internal, non-user-facing state a recipient briefly holds while a send-job dispatch has claimed it — it exists only to make that claim atomic and prevent double-sends, and is folded into "pending" everywhere user-facing (progress count, summary, UI). One CampaignRecipient per Lead in the Lead snapshot. Drives both the live progress count and the final success/failure summary.
 _Avoid_: CampaignLead (drop the underlying Lead concept once it's in the campaign — call it a Recipient), send, delivery
+
+**Cadence**:
+A User's follow-up schedule: an ordered set of Cadence steps counted from the first message sent to a Lead (day 1). Each User has exactly one. A Lead enters it when it receives its first message through Pulse and leaves it for good when it replies; an automated greeting from the Lead's business does not count as a reply.
+_Avoid_: sequence, funnel, drip
+
+**Cadence step**:
+One position in the Cadence: the day it falls on and the fixed text, with Variables, to be sent. Defaults are days 3, 5, 9 and 14.
+
+**Follow-up**:
+A Cadence step due for one specific Lead on a specific date. By default the User starts the sending; automatic daily sending can be turned on for all Leads or for individual ones. A Lead never has two Follow-ups pending: when one is sent late, the next keeps its interval from the actual send date.
+_Avoid_: reminder, task
+
+**Opt-out**:
+A Lead's request to stop being messaged. Follow-ups and Campaigns skip that phone number until the User undoes it.
+_Avoid_: unsubscribe, block
+
+**Conversation**:
+The exchange of messages with one phone number. It may belong to a Lead; one that doesn't is never answered by the Agent.
+_Avoid_: chat (fine as the name of the page), thread, ticket
+
+**Agent**:
+The AI that replies to a Lead inside a Conversation, using the Company knowledge. It replies and asks for the User's attention; it does not move Leads through the pipeline.
+_Avoid_: bot, assistant, SDR
+
+**Response mode**:
+Who answers a Conversation: `automatic` (the Agent sends), `suggestion` (the Agent drafts and the User approves) or `manual` (the User writes). A User-wide default applies unless the Conversation overrides it. A reply written by the User puts the Conversation in `manual` until handed back.
+
+**Attention request**:
+The Agent's signal that a Conversation needs the User, with the reason. Shown to the User as "precisa de você".
+_Avoid_: handoff, escalation, ticket
+
+**Company knowledge**:
+The User-provided text and documents about the business that the Agent answers from.
+_Avoid_: knowledge base, training data

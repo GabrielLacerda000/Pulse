@@ -17,10 +17,10 @@ import LeadMessageTemplateSelector from '@/components/leads/LeadMessageTemplateS
 import LeadNotesForm from '@/components/leads/LeadNotesForm.vue';
 import LeadStatusBadge from '@/components/leads/LeadStatusBadge.vue';
 import { Button } from '@/components/ui/button';
+import { usePhoneMask } from '@/composables/usePhoneMask';
 import { dashboard } from '@/routes';
 import { edit as editLead, index } from '@/routes/leads';
 import type { Lead, RenderedMessageTemplate } from '@/types';
-import { usePhoneMask } from '@/composables/usePhoneMask';
 
 const props = defineProps<{
     lead: Lead;
@@ -45,7 +45,6 @@ const location = computed(() => {
 });
 
 const { formatPhoneDisplay } = usePhoneMask();
-
 </script>
 
 <template>
