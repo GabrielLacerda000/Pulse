@@ -7,6 +7,7 @@ use App\Http\Controllers\ConversationMessageController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FollowUpBatchController;
 use App\Http\Controllers\FollowUpController;
+use App\Http\Controllers\LeadAutomaticFollowUpController;
 use App\Http\Controllers\LeadCadenceController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\LeadImportController;
@@ -42,6 +43,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('leads/{lead}/status', [LeadController::class, 'updateStatus'])->name('leads.status.update');
     Route::post('leads/{lead}/cadence', [LeadCadenceController::class, 'store'])->name('leads.cadence.store');
     Route::delete('leads/{lead}/cadence', [LeadCadenceController::class, 'destroy'])->name('leads.cadence.destroy');
+    Route::put('leads/{lead}/cadence/automatic', [LeadAutomaticFollowUpController::class, 'update'])->name('leads.cadence.automatic.update');
 
     Route::resource('message-templates', MessageTemplateController::class)->except('show');
 

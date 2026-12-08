@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Settings\AgentSettingController;
+use App\Http\Controllers\Settings\AutomaticFollowUpController;
 use App\Http\Controllers\Settings\CadenceController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -32,6 +33,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('settings/cadence', [CadenceController::class, 'edit'])->name('cadence.edit');
     Route::put('settings/cadence', [CadenceController::class, 'update'])->name('cadence.update');
+    Route::put('settings/cadence/automation', [AutomaticFollowUpController::class, 'update'])->name('cadence.automation.update');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

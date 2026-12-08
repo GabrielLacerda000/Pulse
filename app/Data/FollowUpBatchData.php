@@ -13,5 +13,6 @@ final class FollowUpBatchData extends Data
         public readonly array $lead_ids,
         public readonly int $delay_min_seconds,
         public readonly int $delay_max_seconds,
+        public readonly bool $is_automatic = false,
     ) {}
 }

@@ -61,6 +61,7 @@ final class StartFollowUpBatchAction
                     'status' => FollowUpBatchStatus::RUNNING,
                     'delay_min_seconds' => $data->delay_min_seconds,
                     'delay_max_seconds' => $data->delay_max_seconds,
+                    'is_automatic' => $data->is_automatic,
                 ]);
 
                 $batch->followUps()->createMany($due->map(fn (DueFollowUpData $followUp): array => [

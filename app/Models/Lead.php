@@ -6,6 +6,7 @@ use App\Actions\EndCadenceAction;
 use App\Actions\NormalizePhoneAction;
 use App\Enums\CadenceStatus;
 use App\Enums\LeadStatus;
+use App\Enums\LostReason;
 use App\Models\Scopes\LeadOwnerScope;
 use Database\Factories\LeadFactory;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Auth;
 /**
  * @property int $user_id
  * @property LeadStatus $status
+ * @property LostReason|null $lost_reason
  * @property-read string|null $whatsapp_phone
  */
 #[ScopedBy([LeadOwnerScope::class])]
@@ -37,6 +39,12 @@ class Lead extends Model
         });
 
         // Here so that every way of moving a Lead through the pipeline counts.
+        static::updating(function (Lead $lead): void {
+            if ($lead->isDirty('status') && $lead->status !== LeadStatus::LOST) {
+                $lead->lost_reason = null;
+            }
+        });
+
         static::updated(function (Lead $lead): void {
             if ($lead->wasChanged('status') && $lead->status->isClosed()) {
                 app(EndCadenceAction::class)->execute([$lead->id], CadenceStatus::CLOSED);
@@ -70,6 +78,7 @@ class Lead extends Model
         'city',
         'state',
         'status',
+        'lost_reason',
         'type',
         'responsible',
         'score',
@@ -86,6 +95,7 @@ class Lead extends Model
     {
         return [
             'status' => LeadStatus::class,
+            'lost_reason' => LostReason::class,
             'has_website' => 'boolean',
             'has_instagram' => 'boolean',
             'likely_whatsapp' => 'boolean',
