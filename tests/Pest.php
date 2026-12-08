@@ -1,5 +1,6 @@
 <?php
 
+use App\Ai\Agents\ConversationAgent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -16,6 +17,8 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
+    // The queue runs inline in tests, so no test may reach a real provider.
+    ->beforeEach(fn () => ConversationAgent::fake()->preventStrayPrompts())
     ->in('Feature');
 
 /*

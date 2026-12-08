@@ -37,6 +37,11 @@ class AgentProviderException extends RuntimeException
         return new self('O endereço do provedor não é permitido. Use uma URL https pública.');
     }
 
+    public static function unusableAnswer(): self
+    {
+        return new self('O provedor não respondeu no formato esperado.');
+    }
+
     public static function fromThrowable(Throwable $exception): self
     {
         $status = self::statusOf($exception);

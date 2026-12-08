@@ -4,6 +4,7 @@ use App\Http\Controllers\CampaignController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\ConversationLeadController;
 use App\Http\Controllers\ConversationMessageController;
+use App\Http\Controllers\ConversationResponseModeController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FollowUpBatchController;
 use App\Http\Controllers\FollowUpController;
@@ -56,6 +57,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('conversations', ConversationController::class)->only(['index', 'show']);
     Route::post('conversations/{conversation}/messages', [ConversationMessageController::class, 'store'])->name('conversations.messages.store');
+    Route::put('conversations/{conversation}/response-mode', [ConversationResponseModeController::class, 'update'])->name('conversations.response-mode.update');
     Route::get('conversations/{conversation}/lead/create', [ConversationLeadController::class, 'create'])->name('conversations.lead.create');
     Route::post('conversations/{conversation}/lead', [ConversationLeadController::class, 'store'])->name('conversations.lead.store');
 

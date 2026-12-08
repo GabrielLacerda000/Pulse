@@ -154,3 +154,19 @@ test('an unsupported provider is rejected', function () {
         ])
         ->assertSessionHasErrors('provider');
 });
+
+test('the user sets how long the agent waits before replying', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->get(route('agent.edit'))
+        ->assertInertia(fn ($page) => $page->where('settings.reply_delay_seconds', 15));
+
+    $this->put(route('agent.update'), ['default_response_mode' => 'automatic', 'reply_delay_seconds' => 30])
+        ->assertSessionHasNoErrors();
+
+    $this->get(route('agent.edit'))
+        ->assertInertia(fn ($page) => $page->where('settings.reply_delay_seconds', 30));
+
+    $this->put(route('agent.update'), ['default_response_mode' => 'automatic', 'reply_delay_seconds' => 301])
+        ->assertSessionHasErrors('reply_delay_seconds');
+});

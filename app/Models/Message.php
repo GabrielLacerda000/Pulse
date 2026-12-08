@@ -10,7 +10,9 @@ use App\Enums\PulseWppErrorCode;
 use App\Models\Scopes\MessageOwnerScope;
 use Carbon\CarbonImmutable;
 use Database\Factories\MessageFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -72,6 +74,21 @@ class Message extends Model
             'status' => MessageStatus::class,
             'error_code' => PulseWppErrorCode::class,
         ];
+    }
+
+    /**
+     * Outbound messages that reached the other side and were not the Agent's.
+     *
+     * @param  Builder<Message>  $query
+     */
+    #[Scope]
+    protected function sentByOthersThanTheAgent(Builder $query): void
+    {
+        $query->where('direction', MessageDirection::OUTBOUND)
+            ->where('status', MessageStatus::SENT)
+            ->where(fn (Builder $query) => $query
+                ->whereNull('author')
+                ->orWhere('author', '!=', MessageAuthor::AGENT));
     }
 
     /**

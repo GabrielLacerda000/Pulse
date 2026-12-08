@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\MessageAuthor;
+use App\Enums\ResponseMode;
 use App\Exceptions\PulseWppException;
 use App\Models\Conversation;
 use App\Models\Message;
@@ -29,6 +30,11 @@ final class SendConversationMessageAction
         $whatsappMessageId = null;
         $errorCode = null;
 
+        // Before sending, so an Agent answer in the making is dropped.
+        if ($author === MessageAuthor::USER) {
+            $conversation->update(['response_mode' => ResponseMode::MANUAL]);
+        }
+
         try {
             $whatsappMessageId = $this->client->sendMessage($conversation->phone, $content)->messageId;
         } catch (PulseWppException $exception) {
@@ -37,7 +43,8 @@ final class SendConversationMessageAction
 
         $message = $this->recordOutboundMessage->execute($conversation, $content, $author, $whatsappMessageId, $lead, $errorCode);
 
-        if ($lead !== null && $errorCode === null) {
+        // The Agent never moves Leads through the pipeline.
+        if ($lead !== null && $errorCode === null && $author !== MessageAuthor::AGENT) {
             $this->markLeadAsContacted->execute($lead);
         }
 

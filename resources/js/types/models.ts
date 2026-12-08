@@ -210,6 +210,13 @@ export type AgentSettings = {
     tone: string | null;
     instructions: string | null;
     default_response_mode: ResponseMode;
+    reply_delay_seconds: number;
+};
+
+export type ConversationResponseMode = {
+    /** Null while the Conversation follows the default. */
+    selected: ResponseMode | null;
+    default: ResponseMode;
 };
 
 export type AiProviderOption = {
