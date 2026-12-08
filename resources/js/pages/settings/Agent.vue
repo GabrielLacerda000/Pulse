@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import CompanyKnowledgeSection from '@/components/agent/CompanyKnowledgeSection.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
@@ -20,13 +21,18 @@ import {
     RESPONSE_MODE_ORDER,
 } from '@/constants/responseMode';
 import { edit, test, update } from '@/routes/agent';
-import type { AgentSettings, AiProviderOption } from '@/types';
+import type {
+    AgentSettings,
+    AiProviderOption,
+    CompanyKnowledge,
+} from '@/types';
 
 const props = defineProps<{
     settings: AgentSettings;
     hasApiKey: boolean;
     canTest: boolean;
     providers: AiProviderOption[];
+    knowledge: CompanyKnowledge;
 }>();
 
 const providerValue = ref(props.settings.provider ?? undefined);
@@ -218,5 +224,7 @@ defineOptions({
                 O teste usa as configurações salvas: salve antes de testar.
             </p>
         </Form>
+
+        <CompanyKnowledgeSection :knowledge="knowledge" />
     </div>
 </template>

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Settings;
 use App\Enums\AiProvider;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\AgentSettingUpdateRequest;
+use App\Models\CompanyKnowledge;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -41,6 +43,7 @@ class AgentSettingController extends Controller
                 ],
                 AiProvider::cases(),
             ),
+            'knowledge' => $this->companyKnowledge($request->user()),
         ]);
     }
 
@@ -63,5 +66,34 @@ class AgentSettingController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Configurações do agente salvas.')]);
 
         return to_route('agent.edit');
+    }
+
+    /**
+     * @return array{
+     *     text: string|null,
+     *     documents: list<array{id: int, file_name: string, content: string}>,
+     *     characters: int,
+     *     maxCharacters: int,
+     *     maxPdfKilobytes: int,
+     * }
+     */
+    private function companyKnowledge(User $user): array
+    {
+        $pieces = $user->companyKnowledge()->orderBy('id')->get();
+
+        return [
+            'text' => $pieces->firstWhere('file_name', null)?->content,
+            'documents' => array_values($pieces
+                ->whereNotNull('file_name')
+                ->map(fn (CompanyKnowledge $document): array => [
+                    'id' => $document->id,
+                    'file_name' => (string) $document->file_name,
+                    'content' => $document->content,
+                ])
+                ->all()),
+            'characters' => (int) $pieces->sum(fn (CompanyKnowledge $piece): int => mb_strlen($piece->content)),
+            'maxCharacters' => CompanyKnowledge::MAX_CHARACTERS,
+            'maxPdfKilobytes' => CompanyKnowledge::MAX_PDF_KILOBYTES,
+        ];
     }
 }

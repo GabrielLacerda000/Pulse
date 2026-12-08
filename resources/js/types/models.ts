@@ -293,3 +293,17 @@ export type RunningSend = {
     pending: number;
     total: number;
 };
+
+export type CompanyKnowledgeDocument = {
+    id: number;
+    file_name: string;
+    content: string;
+};
+
+export type CompanyKnowledge = {
+    text: string | null;
+    documents: CompanyKnowledgeDocument[];
+    characters: number;
+    maxCharacters: number;
+    maxPdfKilobytes: number;
+};

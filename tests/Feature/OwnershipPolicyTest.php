@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Campaign;
+use App\Models\CompanyKnowledge;
 use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\MessageTemplate;
@@ -18,7 +19,7 @@ use Illuminate\Support\Facades\Route;
 beforeEach(function () {
     $this->actingAs(User::factory()->create());
 
-    foreach (['lead' => Lead::class, 'campaign' => Campaign::class, 'message_template' => MessageTemplate::class, 'conversation' => Conversation::class] as $parameter => $model) {
+    foreach (['lead' => Lead::class, 'campaign' => Campaign::class, 'message_template' => MessageTemplate::class, 'conversation' => Conversation::class, 'company_knowledge' => CompanyKnowledge::class] as $parameter => $model) {
         Route::bind($parameter, fn (string $id) => $model::withoutGlobalScopes()->findOrFail($id));
     }
 });
@@ -90,6 +91,14 @@ test('creating a lead on another user\'s conversation is forbidden even when the
     ['get', 'conversations.lead.create'],
     ['post', 'conversations.lead.store'],
 ]);
+
+test('removing another user\'s company knowledge is forbidden even when the owner scope is skipped', function () {
+    $document = CompanyKnowledge::factory()->pdf()->create(['user_id' => User::factory()->create()->id]);
+
+    $this->delete(route('agent.knowledge.documents.destroy', $document))->assertForbidden();
+
+    expect(CompanyKnowledge::withoutGlobalScopes()->find($document->id))->not->toBeNull();
+});
 
 test('bulk delete is forbidden when the owner scope is skipped and another user\'s lead is included', function () {
     $ownLead = Lead::factory()->create();

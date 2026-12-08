@@ -4,6 +4,8 @@ use App\Http\Controllers\Settings\AgentKeyTestController;
 use App\Http\Controllers\Settings\AgentSettingController;
 use App\Http\Controllers\Settings\AutomaticFollowUpController;
 use App\Http\Controllers\Settings\CadenceController;
+use App\Http\Controllers\Settings\CompanyKnowledgeController;
+use App\Http\Controllers\Settings\CompanyKnowledgeDocumentController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -34,6 +36,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('settings/agent/test', [AgentKeyTestController::class, 'store'])
         ->middleware('throttle:6,1')
         ->name('agent.test');
+    Route::put('settings/agent/knowledge', [CompanyKnowledgeController::class, 'update'])->name('agent.knowledge.update');
+    Route::post('settings/agent/knowledge/documents', [CompanyKnowledgeDocumentController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('agent.knowledge.documents.store');
+    Route::delete('settings/agent/knowledge/documents/{company_knowledge}', [CompanyKnowledgeDocumentController::class, 'destroy'])
+        ->name('agent.knowledge.documents.destroy');
 
     Route::get('settings/cadence', [CadenceController::class, 'edit'])->name('cadence.edit');
     Route::put('settings/cadence', [CadenceController::class, 'update'])->name('cadence.update');
