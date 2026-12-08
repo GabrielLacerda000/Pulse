@@ -4,6 +4,7 @@ use App\Http\Controllers\CampaignController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\ConversationLeadController;
 use App\Http\Controllers\ConversationMessageController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FollowUpBatchController;
 use App\Http\Controllers\FollowUpController;
 use App\Http\Controllers\LeadAutomaticFollowUpController;
@@ -26,7 +27,7 @@ Route::post('webhooks/pulse-wpp', PulseWppWebhookController::class)
     ->name('webhooks.pulse-wpp');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'Dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
 
     Route::get('pipeline', [PipelineController::class, 'index'])->name('pipeline.index');
 

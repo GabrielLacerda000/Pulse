@@ -17,7 +17,7 @@ function formatInstant(value: string | null): string {
 }
 
 /** A calendar day, so it is not shifted by any time zone. */
-function formatDay(value: string | null): string {
+export function formatDay(value: string | null): string {
     return value ? value.split('-').reverse().join('/') : '—';
 }
 
