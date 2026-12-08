@@ -255,3 +255,23 @@ export type FollowUpBatchProgress = {
     pending: number;
     total: number;
 };
+
+export type WhatsAppStatus = Pick<WhatsAppConnection, 'status' | 'phone'>;
+
+export type FailedFollowUp = {
+    id: number;
+    lead_id: number;
+    company_name: string;
+    step_number: number;
+    error_code: PulseWppErrorCode | null;
+};
+
+export type RunningSend = {
+    type: 'campaign' | 'follow_up_batch';
+    campaign_id: number | null;
+    campaign_name: string | null;
+    sent: number;
+    failed: number;
+    pending: number;
+    total: number;
+};
