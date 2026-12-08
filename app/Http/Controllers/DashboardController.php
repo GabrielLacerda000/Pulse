@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\DescribeRunningSendAction;
+use App\Actions\ListConversationsNeedingAttentionAction;
 use App\Actions\ListDueFollowUpsAction;
 use App\Actions\ListFailedFollowUpsAction;
 use App\Actions\ListStalledConversationsAction;
@@ -19,6 +20,7 @@ class DashboardController extends Controller
      * Display what the User has to do now. Each prop feeds its own section.
      */
     public function __invoke(
+        ListConversationsNeedingAttentionAction $listNeedingAttention,
         ListDueFollowUpsAction $listDueFollowUps,
         ListFailedFollowUpsAction $listFailedFollowUps,
         ListStalledConversationsAction $listStalledConversations,
@@ -28,6 +30,7 @@ class DashboardController extends Controller
         $userId = (int) Auth::id();
 
         return Inertia::render('Dashboard', [
+            'attentionRequests' => fn () => $listNeedingAttention->execute($userId),
             'followUps' => fn () => $listDueFollowUps->execute($userId),
             'failedFollowUps' => fn () => $listFailedFollowUps->execute($userId),
             'stalledConversations' => fn () => $listStalledConversations->execute($userId),

@@ -246,11 +246,17 @@ export type Message = {
     sent_at: string;
 };
 
+/** Why the Conversation needs the User. */
+export type AttentionRequest = {
+    reason: string;
+};
+
 export type Conversation = {
     id: number;
     phone: string;
     lead: Pick<Lead, 'id' | 'company_name'> | null;
     last_message_at: string | null;
+    attention_request?: AttentionRequest | null;
 };
 
 export type ConversationDetail = Omit<Conversation, 'lead'> & {

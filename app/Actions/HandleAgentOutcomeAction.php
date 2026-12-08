@@ -14,17 +14,31 @@ use App\Models\Conversation;
  */
 final class HandleAgentOutcomeAction
 {
-    public function __construct(private readonly SendConversationMessageAction $sendMessage) {}
+    /** For the Lead, when the Agent hands over without saying so itself. */
+    private const string HANDOVER_MESSAGE = 'Vou chamar uma pessoa para continuar o seu atendimento.';
+
+    public function __construct(
+        private readonly SendConversationMessageAction $sendMessage,
+        private readonly RequestAttentionAction $requestAttention,
+    ) {}
 
     public function execute(Conversation $conversation, AgentOutcomeData $outcome, ResponseMode $mode): void
     {
         match ($outcome->outcome) {
             AgentOutcome::REPLY => $this->reply($conversation, (string) $outcome->reply, $mode),
+            AgentOutcome::NEEDS_ATTENTION => $this->handOver($conversation, $outcome, $mode),
             // Not acted on yet: nothing is sent.
-            AgentOutcome::NEEDS_ATTENTION,
             AgentOutcome::AUTOMATED_GREETING,
             AgentOutcome::OPT_OUT_REQUEST => null,
         };
+    }
+
+    private function handOver(Conversation $conversation, AgentOutcomeData $outcome, ResponseMode $mode): void
+    {
+        // First, so the User is told even if the send breaks.
+        $this->requestAttention->execute($conversation, $outcome->reason ?? 'O Agente pediu a sua ajuda.');
+
+        $this->reply($conversation, $outcome->reply ?? self::HANDOVER_MESSAGE, $mode);
     }
 
     private function reply(Conversation $conversation, string $reply, ResponseMode $mode): void

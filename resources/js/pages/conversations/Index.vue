@@ -2,6 +2,7 @@
 import { Head, Link, router, usePoll } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import LeadsPagination from '@/components/LeadsPagination.vue';
+import { Button } from '@/components/ui/button';
 import { useConversationDisplay } from '@/composables/useConversationDisplay';
 import { dashboard } from '@/routes';
 import { index, show } from '@/routes/conversations';
@@ -9,6 +10,7 @@ import type { ConversationListItem, Paginated } from '@/types';
 
 const props = defineProps<{
     conversations: Paginated<ConversationListItem>;
+    filters: { attention: boolean };
 }>();
 
 defineOptions({
@@ -24,12 +26,16 @@ const { conversationTitle, formatMessageTime } = useConversationDisplay();
 
 usePoll(5000, { only: ['conversations'] });
 
-function goToPage(page: number) {
+function visit(attention: boolean, page = 1) {
     router.get(
         index.url(),
-        { page },
+        { page, ...(attention ? { attention: 1 } : {}) },
         { preserveState: true, preserveScroll: true, replace: true },
     );
+}
+
+function goToPage(page: number) {
+    visit(props.filters.attention, page);
 }
 </script>
 
@@ -42,12 +48,35 @@ function goToPage(page: number) {
             description="Mensagens trocadas pelo WhatsApp"
         />
 
+        <div class="flex gap-2">
+            <Button
+                size="sm"
+                :variant="props.filters.attention ? 'outline' : 'default'"
+                :aria-pressed="!props.filters.attention"
+                @click="visit(false)"
+            >
+                Todas
+            </Button>
+            <Button
+                size="sm"
+                :variant="props.filters.attention ? 'default' : 'outline'"
+                :aria-pressed="props.filters.attention"
+                @click="visit(true)"
+            >
+                Precisam de você
+            </Button>
+        </div>
+
         <div class="overflow-hidden rounded-xl border border-border">
             <p
                 v-if="props.conversations.data.length === 0"
                 class="px-4 py-8 text-center text-sm text-muted-foreground"
             >
-                Nenhuma conversa ainda.
+                {{
+                    props.filters.attention
+                        ? 'Nenhuma conversa precisa de você.'
+                        : 'Nenhuma conversa ainda.'
+                }}
             </p>
             <ul v-else class="divide-y divide-border/60">
                 <li
@@ -84,6 +113,13 @@ function goToPage(page: number) {
                                     conversation.latest_message?.media_label ??
                                     conversation.latest_message?.content
                                 }}
+                            </p>
+                            <p
+                                v-if="conversation.attention_request"
+                                class="truncate text-xs font-medium text-destructive"
+                            >
+                                Precisa de você:
+                                {{ conversation.attention_request.reason }}
                             </p>
                         </div>
                         <span class="shrink-0 text-xs text-muted-foreground">

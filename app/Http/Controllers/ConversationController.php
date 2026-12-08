@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\ResponseMode;
 use App\Models\Conversation;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -11,18 +12,23 @@ use Inertia\Response;
 class ConversationController extends Controller
 {
     /**
-     * Display the Conversations, latest activity first.
+     * Display the Conversations, latest activity first, or only those that need
+     * the User.
      */
-    public function index(): Response
+    public function index(Request $request): Response
     {
         $this->authorize('viewAny', Conversation::class);
 
+        $onlyAttention = $request->boolean('attention');
+
         return Inertia::render('conversations/Index', [
             'conversations' => Conversation::query()
-                ->with(['lead:id,company_name', 'latestMessage'])
+                ->when($onlyAttention, fn (Builder $query) => $query->needingAttention())
+                ->with(['lead:id,company_name', 'latestMessage', 'attentionRequest'])
                 ->latest('last_message_at')
                 ->latest('id')
                 ->paginate(15),
+            'filters' => ['attention' => $onlyAttention],
         ]);
     }
 
@@ -34,7 +40,7 @@ class ConversationController extends Controller
         $this->authorize('view', $conversation);
 
         return Inertia::render('conversations/Show', [
-            'conversation' => $conversation->load('lead'),
+            'conversation' => $conversation->load(['lead', 'attentionRequest']),
             'messages' => $conversation->messages()->orderBy('sent_at')->orderBy('id')->get(),
             'responseMode' => [
                 // Null while the Conversation follows the default.

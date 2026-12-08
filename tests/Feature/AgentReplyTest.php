@@ -244,7 +244,7 @@ describe('reply', function () {
         runAgentJob();
 
         expect(messagesSentToGateway())->toBe([]);
-    })->with(['needs_attention', 'automated_greeting', 'opt_out_request']);
+    })->with(['automated_greeting', 'opt_out_request']);
 
     test('a provider failure or an unusable answer sends nothing and is logged', function (array $outcome) {
         Log::shouldReceive('channel')->with('campaigns')->andReturn($log = Mockery::spy());
@@ -388,4 +388,246 @@ describe('response mode', function () {
             ->put(route('conversations.response-mode.update', theConversation()), ['response_mode' => 'loud'])
             ->assertSessionHasErrors('response_mode');
     });
+});
+
+/**
+ * The reason the Conversation page shows, or null when it does not need the User.
+ */
+function attentionReason(): ?string
+{
+    $reason = null;
+
+    test()->actingAs(test()->owner)
+        ->get(route('conversations.show', theConversation()))
+        ->assertInertia(function ($page) use (&$reason) {
+            $reason = $page->toArray()['props']['conversation']['attention_request']['reason'] ?? null;
+        });
+
+    return $reason;
+}
+
+describe('Attention request raised by the Agent', function () {
+    test('the reason is kept and the Lead is told a person will continue', function () {
+        fakeAgentOutcomes(['outcome' => 'needs_attention', 'reply' => 'Uma pessoa vai continuar.', 'reason' => 'Quer negociar o preço']);
+        reportToAgent();
+
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toBe(['Uma pessoa vai continuar.'])
+            ->and(attentionReason())->toBe('Quer negociar o preço');
+    });
+
+    test('the Lead is told and a reason is shown even when the Agent leaves them blank', function () {
+        fakeAgentOutcomes(['outcome' => 'needs_attention', 'reply' => '', 'reason' => '']);
+        reportToAgent();
+
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toBe(['Vou chamar uma pessoa para continuar o seu atendimento.'])
+            ->and(attentionReason())->toBe('O Agente pediu a sua ajuda.');
+    });
+
+    test('suggestion mode raises it without sending anything', function () {
+        fakeAgentOutcomes(['outcome' => 'needs_attention', 'reason' => 'Pediu uma pessoa']);
+        $this->setting->update(['default_response_mode' => ResponseMode::SUGGESTION]);
+        reportToAgent();
+
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toBe([])
+            ->and(attentionReason())->toBe('Pediu uma pessoa');
+    });
+
+    test('the Agent stops while the request is open', function () {
+        fakeAgentOutcomes(['outcome' => 'needs_attention', 'reply' => 'Já chamo alguém.'], []);
+        reportToAgent();
+        runAgentJob();
+
+        $this->travel(1)->minutes();
+        reportToAgent(['text' => 'Oi?']);
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toBe(['Já chamo alguém.']);
+    });
+
+    test('a reply by the User answers the request', function (string $from) {
+        fakeAgentOutcomes(['outcome' => 'needs_attention', 'reason' => 'Pediu uma pessoa']);
+        reportToAgent();
+        runAgentJob();
+
+        if ($from === 'pulse') {
+            $this->actingAs($this->owner)
+                ->post(route('conversations.messages.store', theConversation()), ['content' => 'Sou eu']);
+        } else {
+            reportToAgent(['direction' => 'outbound', 'text' => 'Sou eu']);
+        }
+
+        expect(attentionReason())->toBeNull();
+    })->with(['pulse', 'phone']);
+
+    test('a rejected reply by the User does not', function () {
+        fakeAgentOutcomes(['outcome' => 'needs_attention', 'reason' => 'Pediu uma pessoa']);
+        reportToAgent();
+        runAgentJob();
+        Http::swap(new Factory);
+        Http::fake(['pulse-wpp.test/messages' => Http::response(['success' => false, 'error' => ['code' => 'MESSAGE_SEND_FAILED', 'message' => 'x']], 502)]);
+
+        $this->actingAs($this->owner)
+            ->post(route('conversations.messages.store', theConversation()), ['content' => 'Sou eu']);
+
+        expect(attentionReason())->toBe('Pediu uma pessoa');
+    });
+
+    test('the echo of the handover message arriving first, as typed on the phone, does not either', function () {
+        fakeAgentOutcomes(['outcome' => 'needs_attention', 'reason' => 'Pediu uma pessoa']);
+        Http::swap(new Factory);
+        Http::fake(['pulse-wpp.test/messages' => function ($request) {
+            reportToAgent(['messageId' => 'ECHO1', 'direction' => 'outbound', 'text' => $request['message']]);
+
+            return Http::response(['success' => true, 'messageId' => 'ECHO1']);
+        }]);
+        reportToAgent();
+
+        runAgentJob();
+
+        expect(attentionReason())->toBe('Pediu uma pessoa');
+    });
+});
+
+describe('Attention request raised by Pulse, sending nothing', function () {
+    test('for media the Agent cannot read', function (string $type, string $reason) {
+        reportToAgent(['type' => $type, 'text' => null]);
+
+        runAgentJob();
+
+        ConversationAgent::assertNeverPrompted();
+        expect(messagesSentToGateway())->toBe([])
+            ->and(attentionReason())->toBe($reason);
+    })->with([
+        ['audio', 'O Lead enviou um áudio.'],
+        ['image', 'O Lead enviou uma imagem.'],
+        ['other', 'O Lead enviou um anexo sem texto.'],
+    ]);
+
+    test('when the AI call fails', function () {
+        fakeAgentOutcomes(['outcome' => 'move_to_won']);
+        reportToAgent();
+
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toBe([])
+            ->and(attentionReason())->toBe('A IA não conseguiu responder. O provedor não respondeu no formato esperado.');
+    });
+
+    test('when there is no key', function () {
+        $this->setting->delete();
+        reportToAgent();
+
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toBe([])
+            ->and(attentionReason())->toBe('O Agente não está configurado: salve o provedor, o modelo e a chave.');
+    });
+
+    test('after 10 replies within an hour', function () {
+        fakeAgentOutcomes(...array_fill(0, 12, []));
+
+        foreach (range(1, 11) as $ignored) {
+            $this->travel(1)->minutes();
+            reportToAgent();
+            runAgentJob();
+        }
+
+        expect(messagesSentToGateway())->toHaveCount(10)
+            ->and(attentionReason())->toBe('O Agente respondeu 10 vezes nesta conversa em menos de 1 hora.');
+    });
+
+    test('replies older than an hour do not count towards the limit', function () {
+        fakeAgentOutcomes(...array_fill(0, 11, []));
+
+        foreach (range(1, 11) as $ignored) {
+            $this->travel(7)->minutes();
+            reportToAgent();
+            runAgentJob();
+        }
+
+        expect(messagesSentToGateway())->toHaveCount(11)
+            ->and(attentionReason())->toBeNull();
+    });
+
+    test('for a message delivered more than 1 hour late', function () {
+        reportToAgent(['timestamp' => now()->subMinutes(61)->toIso8601ZuluString('millisecond')]);
+
+        runAgentJob();
+
+        ConversationAgent::assertNeverPrompted();
+        expect(messagesSentToGateway())->toBe([])
+            ->and(attentionReason())->toBe('Uma mensagem do Lead chegou com mais de 1 hora de atraso.');
+    });
+
+    test('also when the late message is older than what Pulse sent in the meantime', function () {
+        $conversation = Conversation::factory()->create(['user_id' => $this->owner->id, 'lead_id' => $this->lead->id, 'phone' => LEAD_PHONE]);
+        Message::factory()->create(['conversation_id' => $conversation->id, 'direction' => 'outbound', 'author' => MessageAuthor::CAMPAIGN, 'sent_at' => now()->subHour()]);
+        reportToAgent(['timestamp' => now()->subHours(2)->toIso8601ZuluString('millisecond')]);
+
+        runAgentJob();
+
+        expect(attentionReason())->toBe('Uma mensagem do Lead chegou com mais de 1 hora de atraso.');
+    });
+
+    test('a message delivered less than an hour late is answered', function () {
+        fakeAgentOutcomes();
+        reportToAgent(['timestamp' => now()->subMinutes(59)->toIso8601ZuluString('millisecond')]);
+
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toHaveCount(1)
+            ->and(attentionReason())->toBeNull();
+    });
+
+    test('not in a Conversation the User answers or one without a Lead', function (string $case) {
+        $case === 'no Lead'
+            ? $this->lead->delete()
+            : $this->setting->update(['default_response_mode' => ResponseMode::MANUAL]);
+        reportToAgent(['type' => 'audio', 'text' => null]);
+
+        runAgentJob();
+
+        expect(attentionReason())->toBeNull();
+    })->with(['manual mode', 'no Lead']);
+
+    test('the request is logged without what was said', function () {
+        Log::shouldReceive('channel')->with('campaigns')->andReturn($log = Mockery::spy());
+        reportToAgent(['type' => 'audio', 'text' => null]);
+
+        runAgentJob();
+
+        $log->shouldHaveReceived('info')->with('agent.attention.requested', [
+            'user_id' => $this->owner->id,
+            'conversation_id' => theConversation()->id,
+            'trigger' => 'audio',
+        ]);
+    });
+});
+
+describe('resolving an Attention request', function () {
+    test('the Agent answers again, leaving what the User already saw', function (string $how) {
+        fakeAgentOutcomes();
+        reportToAgent(['type' => 'audio', 'text' => null]);
+        runAgentJob();
+
+        $this->actingAs($this->owner);
+        $how === 'resolved'
+            ? $this->delete(route('conversations.attention.destroy', theConversation()))->assertRedirect()
+            : $this->put(route('conversations.response-mode.update', theConversation()), ['response_mode' => 'automatic']);
+
+        expect(attentionReason())->toBeNull();
+
+        $this->travel(1)->minutes();
+        reportToAgent(['text' => 'E o prazo?']);
+        runAgentJob();
+
+        ConversationAgent::assertPrompted(fn (AgentPrompt $prompt): bool => $prompt->prompt === 'E o prazo?');
+        expect(messagesSentToGateway())->toHaveCount(1);
+    })->with(['resolved', 'handed back']);
 });

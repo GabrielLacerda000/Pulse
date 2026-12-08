@@ -2,7 +2,9 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Conversation;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -42,6 +44,10 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            // The menu counter. Sent on partial reloads too, so polling pages keep it fresh.
+            'attentionCount' => Inertia::always(fn (): int => $request->user() === null
+                ? 0
+                : Conversation::query()->where('user_id', $request->user()->id)->needingAttention()->count()),
         ];
     }
 }

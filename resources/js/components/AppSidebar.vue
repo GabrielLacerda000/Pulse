@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import {
     CalendarClock,
     Kanban,
@@ -10,6 +10,7 @@ import {
     MessagesSquare,
     Users,
 } from '@lucide/vue';
+import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
@@ -33,7 +34,9 @@ import { index as pipelineIndex } from '@/routes/pipeline';
 import { show as whatsappShow } from '@/routes/whatsapp';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
+const page = usePage();
+
+const mainNavItems = computed<NavItem[]>(() => [
     {
         title: 'Dashboard',
         href: dashboard(),
@@ -53,6 +56,7 @@ const mainNavItems: NavItem[] = [
         title: 'Conversas',
         href: conversationsIndex(),
         icon: MessagesSquare,
+        badge: page.props.attentionCount,
     },
     {
         title: 'Follow-ups',
@@ -74,7 +78,7 @@ const mainNavItems: NavItem[] = [
         href: whatsappShow(),
         icon: MessageCircle,
     },
-];
+]);
 
 const footerNavItems: NavItem[] = [
     // {
