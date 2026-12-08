@@ -40,6 +40,8 @@ use Throwable;
  * terminal), Laravel's failed() callback resolves the stuck recipient
  * (still processing) to failed with an INTERNAL_ERROR code and continues
  * the chain, rather than leaving it stranded and killing the whole run.
+ * If it failed before claiming (recipient still pending) and the campaign is
+ * still running, the same recipient is queued again, up to MAX_REQUEUES times.
  *
  * When there's more work to do, the job dispatches the next pending
  * recipient's job with a random delay instead of sleeping in-process, so no
@@ -64,11 +66,22 @@ final class SendCampaignRecipientJob implements ShouldQueue
 
     public int $timeout = 120;
 
+    private const MAX_REQUEUES = 3;
+
     private const RECIPIENT_UPDATE_ATTEMPTS = 3;
 
     private const RECIPIENT_UPDATE_RETRY_DELAY_MS = 200;
 
-    public function __construct(public readonly CampaignRecipient $recipient) {}
+    /**
+     * Not promoted: jobs already queued without this property must keep the
+     * default when unserialized.
+     */
+    public int $requeueCount = 0;
+
+    public function __construct(public readonly CampaignRecipient $recipient, int $requeueCount = 0)
+    {
+        $this->requeueCount = $requeueCount;
+    }
 
     public function handle(PulseWppClient $client, RenderMessageTemplateAction $renderer): void
     {
@@ -186,7 +199,7 @@ final class SendCampaignRecipientJob implements ShouldQueue
             return;
         }
 
-        self::dispatch($next)->delay(random_int($campaign->delay_min_seconds, $campaign->delay_max_seconds));
+        self::dispatch($next)->delay($this->randomDelaySeconds($campaign));
     }
 
     private function isDatabaseLockException(Throwable $exception): bool
@@ -208,10 +221,71 @@ final class SendCampaignRecipientJob implements ShouldQueue
             ->update(['status' => CampaignRecipientStatus::FAILED, 'error_code' => PulseWppErrorCode::INTERNAL_ERROR]);
 
         if ($updated === 0) {
+            $this->requeueIfNeverClaimed();
+
             return;
         }
 
         $this->dispatchNextOrFinalize($this->recipient->campaign);
+    }
+
+    private function requeueIfNeverClaimed(): void
+    {
+        $isStillPending = CampaignRecipient::query()
+            ->whereKey($this->recipient->id)
+            ->where('status', CampaignRecipientStatus::PENDING)
+            ->exists();
+
+        if (! $isStillPending) {
+            return;
+        }
+
+        $campaign = $this->recipient->campaign->refresh();
+
+        if ($campaign->status !== CampaignStatus::RUNNING) {
+            return;
+        }
+
+        if ($this->requeueCount >= self::MAX_REQUEUES) {
+            $this->logEvent('campaign.recipient.requeue_exhausted', [
+                ...$this->recipientLogContext(),
+                'requeue_count' => $this->requeueCount,
+            ], 'error');
+
+            return;
+        }
+
+        $requeueCount = $this->requeueCount + 1;
+
+        try {
+            retry(
+                self::RECIPIENT_UPDATE_ATTEMPTS,
+                // Block body on purpose: the PendingDispatch must be destructed
+                // (and so written to the queue) inside the retried callback.
+                function () use ($campaign, $requeueCount): void {
+                    self::dispatch($this->recipient, $requeueCount)->delay($this->randomDelaySeconds($campaign));
+                },
+                self::RECIPIENT_UPDATE_RETRY_DELAY_MS,
+                fn (Throwable $exception) => $this->isDatabaseLockException($exception),
+            );
+        } catch (Throwable $exception) {
+            $this->logEvent('campaign.recipient.requeue_failed', [
+                ...$this->recipientLogContext(),
+                'exception' => $exception,
+            ], 'error');
+
+            return;
+        }
+
+        $this->logEvent('campaign.recipient.requeued', [
+            ...$this->recipientLogContext(),
+            'requeue_count' => $requeueCount,
+        ], 'warning');
+    }
+
+    private function randomDelaySeconds(Campaign $campaign): int
+    {
+        return random_int($campaign->delay_min_seconds, $campaign->delay_max_seconds);
     }
 
     /**

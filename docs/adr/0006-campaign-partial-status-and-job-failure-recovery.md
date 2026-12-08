@@ -140,3 +140,19 @@ done".
   keep landing in `failed()` under normal conditions, that's a sign the
   `pulse-wpp` client itself needs a shorter HTTP timeout or the job's
   `$timeout` needs raising, not a further `retry_after` bump.
+
+## Amendment: failure before the recipient is claimed (issue #53)
+
+A job can fail without `handle()` ever claiming its recipient (observed with a
+SQLite "database is locked" error in the queue itself). The recipient stays
+`pending`, so the `processing -> failed` update matches nothing and the chain
+used to die with the campaign stuck `running`.
+
+`failed()` now queues a new job for that same recipient, with a delay in the
+campaign's min/max range, while the campaign is still `running`. The recipient
+is neither skipped nor marked failed. This happens at most 3 times
+(`MAX_REQUEUES`), so a persistent failure cannot loop forever. After that the
+campaign stays `running` and `campaign.recipient.requeue_exhausted` is logged;
+recovering it is manual. The requeue itself writes to the queue table, so it is
+retried on lock errors (as in ADR 0004). If it still fails,
+`campaign.recipient.requeue_failed` is logged and the run is stalled.
