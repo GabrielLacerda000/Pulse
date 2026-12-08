@@ -32,7 +32,7 @@ class ConversationController extends Controller
         $this->authorize('view', $conversation);
 
         return Inertia::render('conversations/Show', [
-            'conversation' => $conversation->load('lead:id,company_name'),
+            'conversation' => $conversation->load('lead'),
             'messages' => $conversation->messages()->orderBy('sent_at')->orderBy('id')->get(),
         ]);
     }

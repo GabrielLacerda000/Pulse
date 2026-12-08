@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { usePhoneMask } from '@/composables/usePhoneMask';
 import type { Lead } from '@/types';
 
-const { phoneMaskOptions, formatPhoneDisplay } = usePhoneMask();
+const { phoneMaskOptions, isForeignPhone, formatPhoneDisplay } = usePhoneMask();
 
 type Errors = Partial<
     Record<
@@ -66,7 +66,7 @@ withDefaults(
             <Input
                 id="phone"
                 name="phone"
-                v-maska="phoneMaskOptions"
+                v-maska="isForeignPhone(lead.phone) ? {} : phoneMaskOptions"
                 :default-value="formatPhoneDisplay(lead.phone)"
                 placeholder="(81) 99999-9999"
             />
