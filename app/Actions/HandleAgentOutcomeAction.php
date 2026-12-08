@@ -7,6 +7,8 @@ use App\Enums\AgentOutcome;
 use App\Enums\MessageAuthor;
 use App\Enums\ResponseMode;
 use App\Models\Conversation;
+use App\Models\Message;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * The one place that acts on what the Agent decided. Must run as the
@@ -20,15 +22,23 @@ final class HandleAgentOutcomeAction
     public function __construct(
         private readonly SendConversationMessageAction $sendMessage,
         private readonly RequestAttentionAction $requestAttention,
+        private readonly MarkAsAutomatedGreetingAction $markAsAutomatedGreeting,
     ) {}
 
-    public function execute(Conversation $conversation, AgentOutcomeData $outcome, ResponseMode $mode): void
+    /**
+     * A detection may arrive in a Conversation the Agent is not answering, see
+     * {@see AgentOutcome::isDetection()}.
+     *
+     * @param  Collection<int, Message>  $pending  What the outcome is about.
+     */
+    public function execute(Conversation $conversation, AgentOutcomeData $outcome, ResponseMode $mode, Collection $pending): void
     {
         match ($outcome->outcome) {
             AgentOutcome::REPLY => $this->reply($conversation, (string) $outcome->reply, $mode),
             AgentOutcome::NEEDS_ATTENTION => $this->handOver($conversation, $outcome, $mode),
+            // The Agent stays silent.
+            AgentOutcome::AUTOMATED_GREETING => $this->markAsAutomatedGreeting->execute($conversation, $pending),
             // Not acted on yet: nothing is sent.
-            AgentOutcome::AUTOMATED_GREETING,
             AgentOutcome::OPT_OUT_REQUEST => null,
         };
     }

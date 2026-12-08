@@ -27,6 +27,7 @@ use Illuminate\Support\Collection;
  * @property CarbonImmutable|null $first_contact_at
  * @property CarbonImmutable|null $last_contact_at
  * @property CarbonImmutable|null $ended_at
+ * @property int|null $resumed_after_message_id
  * @property bool $is_automatic Chosen for automatic sending on its own, see FollowUpSetting::covers().
  */
 #[ScopedBy([LeadCadenceOwnerScope::class])]
@@ -45,6 +46,7 @@ class LeadCadence extends Model
         'last_contact_at',
         'ended_at',
         'is_automatic',
+        'resumed_after_message_id',
     ];
 
     protected $attributes = [

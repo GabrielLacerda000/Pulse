@@ -6,6 +6,7 @@ use App\Concerns\LogsStructuredEvents;
 use App\Enums\CadenceStatus;
 use App\Models\Lead;
 use App\Models\LeadCadence;
+use App\Models\Message;
 
 /**
  * Puts a Lead in the Cadence by hand, whatever took it out. It resumes at the
@@ -47,6 +48,7 @@ final class AddLeadToCadenceAction
 
         $cadence->status = CadenceStatus::ACTIVE;
         $cadence->ended_at = null;
+        $cadence->resumed_after_message_id = Message::query()->max('id');
         $cadence->first_contact_at ??= $history['first'];
         $cadence->last_contact_at ??= $history['last'];
         $cadence->step_anchor_on ??= $history['last'] ? LeadCadence::businessDate($history['last']) : $today;

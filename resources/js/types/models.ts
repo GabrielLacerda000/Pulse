@@ -243,6 +243,8 @@ export type Message = {
     media_label: string | null;
     status: MessageStatus;
     error_code: PulseWppErrorCode | null;
+    /** A business's automation wrote it, so it does not count as a reply. */
+    is_automated_greeting: boolean;
     sent_at: string;
 };
 

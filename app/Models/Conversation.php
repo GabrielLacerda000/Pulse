@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\LeadStatus;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageStatus;
 use App\Enums\ResponseMode;
@@ -30,6 +31,7 @@ use Illuminate\Support\Facades\Auth;
  * @property CarbonImmutable|null $attention_requested_at
  * @property string|null $attention_reason
  * @property int|null $attention_message_id
+ * @property LeadStatus|null $lead_status_before_reply
  */
 #[ScopedBy([ConversationOwnerScope::class])]
 class Conversation extends Model
@@ -58,6 +60,7 @@ class Conversation extends Model
         'attention_requested_at',
         'attention_reason',
         'attention_message_id',
+        'lead_status_before_reply',
     ];
 
     /**
@@ -76,7 +79,26 @@ class Conversation extends Model
             'last_message_at' => 'datetime',
             'response_mode' => ResponseMode::class,
             'attention_requested_at' => 'datetime',
+            'lead_status_before_reply' => LeadStatus::class,
         ];
+    }
+
+    /**
+     * Every Lead messaged on this number: several can share it.
+     *
+     * @return array<int, int>
+     */
+    public function messagedLeadIds(): array
+    {
+        return $this->messages()
+            ->whereNotNull('lead_id')
+            ->distinct()
+            ->pluck('lead_id')
+            ->push($this->lead_id)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**

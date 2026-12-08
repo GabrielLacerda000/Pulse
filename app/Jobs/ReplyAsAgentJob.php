@@ -65,13 +65,20 @@ class ReplyAsAgentJob implements ShouldQueue
         $conversation = Conversation::query()->findOrFail($this->conversationId);
         $setting = $conversation->user()->firstOrFail()->agentSetting()->firstOrNew();
 
-        if (! $this->isStillAwaited($conversation, $setting)) {
+        if (! $this->isLatestFromALead($conversation)) {
+            return;
+        }
+
+        $mayAnswer = $this->mayAnswer($conversation, $setting);
+
+        // Where the Agent does not answer, it is only asked what it detects.
+        if (! $mayAnswer && ! $setting->isConfigured()) {
             return;
         }
 
         $pending = $this->pendingMessages($conversation);
 
-        $trigger = $this->systemTrigger($conversation, $pending);
+        $trigger = $mayAnswer ? $this->systemTrigger($conversation, $pending) : null;
 
         if ($trigger !== null) {
             if ($this->takeTurn($conversation, $setting)) {
@@ -81,7 +88,8 @@ class ReplyAsAgentJob implements ShouldQueue
             return;
         }
 
-        if ($pending->isEmpty()) {
+        // Nothing to read.
+        if ($pending->doesntContain(fn (Message $message): bool => filled($message->content))) {
             return;
         }
 
@@ -105,7 +113,7 @@ class ReplyAsAgentJob implements ShouldQueue
             return;
         }
 
-        if (! $this->takeTurn($conversation, $setting)) {
+        if (! $this->takeTurn($conversation, $setting, $outcome->outcome->isDetection())) {
             return;
         }
 
@@ -115,34 +123,48 @@ class ReplyAsAgentJob implements ShouldQueue
             'outcome' => $outcome->outcome->value,
         ]);
 
-        $handleOutcome->execute($conversation, $outcome, $this->modeOf($conversation, $setting));
+        $handleOutcome->execute($conversation, $outcome, $this->modeOf($conversation, $setting), $pending);
     }
 
     /**
-     * Claims the right to act. Checked again right before acting: the provider
-     * takes a while, and the Lead may have written again or the User taken over.
+     * Whether to act, claiming the messages when the Agent is the one answering.
+     * Checked again right before acting: the provider takes a while, and the
+     * Lead may have written again or the User taken over.
+     *
+     * @param  bool  $isDetection  A detection is acted on even where the Agent
+     *                             does not answer, claiming nothing.
      */
-    private function takeTurn(Conversation $conversation, AgentSetting $setting): bool
+    private function takeTurn(Conversation $conversation, AgentSetting $setting, bool $isDetection = false): bool
     {
         $conversation->refresh();
 
-        return $this->isStillAwaited($conversation, $setting) && $this->claim($conversation);
+        if (! $this->isLatestFromALead($conversation)) {
+            return false;
+        }
+
+        return $this->mayAnswer($conversation, $setting) ? $this->claim($conversation) : $isDetection;
     }
 
     /**
      * Whether this job still speaks for the Conversation. One without a Lead is
-     * never answered, and the Agent stops while the User is needed.
+     * left alone.
      */
-    private function isStillAwaited(Conversation $conversation, AgentSetting $setting): bool
+    private function isLatestFromALead(Conversation $conversation): bool
     {
         $hasNewerMessage = $conversation->messages()
             ->where('direction', MessageDirection::INBOUND)
             ->where('id', '>', $this->messageId)
             ->exists();
 
-        return ! $hasNewerMessage
-            && $conversation->lead()->exists()
-            && $this->modeOf($conversation, $setting) !== ResponseMode::MANUAL
+        return ! $hasNewerMessage && $conversation->lead()->exists();
+    }
+
+    /**
+     * The Agent stops where the User answers or is needed.
+     */
+    private function mayAnswer(Conversation $conversation, AgentSetting $setting): bool
+    {
+        return $this->modeOf($conversation, $setting) !== ResponseMode::MANUAL
             && ! $conversation->attentionRequest()->exists();
     }
 
@@ -152,7 +174,8 @@ class ReplyAsAgentJob implements ShouldQueue
     }
 
     /**
-     * The inbound messages nobody has answered, oldest first.
+     * The inbound messages nobody has answered, oldest first. Automated
+     * greetings need no answer.
      *
      * @return Collection<int, Message>
      */
@@ -163,7 +186,7 @@ class ReplyAsAgentJob implements ShouldQueue
         $lastAnsweredAt = $conversation->messages()->sentByOthersThanTheAgent()->max('sent_at');
 
         return $conversation->messages()
-            ->where('direction', MessageDirection::INBOUND)
+            ->replies()
             ->where('id', '>', $conversation->agent_handled_message_id ?? 0)
             ->when($lastAnsweredAt, fn ($query) => $query->where('sent_at', '>=', $lastAnsweredAt))
             ->orderBy('sent_at')

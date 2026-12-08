@@ -4,6 +4,7 @@ use App\Models\Campaign;
 use App\Models\CompanyKnowledge;
 use App\Models\Conversation;
 use App\Models\Lead;
+use App\Models\Message;
 use App\Models\MessageTemplate;
 use App\Models\Suggestion;
 use App\Models\User;
@@ -83,6 +84,19 @@ test('another user\'s conversation is forbidden even when the owner scope is ski
 
     expect($conversation->messages()->withoutGlobalScopes()->count())->toBe(0);
 });
+
+test('classifying a message in another user\'s conversation is forbidden even when the owner scope is skipped', function (string $method, string $routeName) {
+    $message = Message::factory()->create([
+        'conversation_id' => Conversation::factory()->create(['user_id' => User::factory()->create()->id])->id,
+    ]);
+    // The message is looked up through its Conversation, with the owner scope on.
+    Route::bind('message', fn (string $id) => Message::withoutGlobalScopes()->findOrFail($id));
+
+    $this->{$method}(route($routeName, [$message->conversation_id, $message]))->assertForbidden();
+})->with([
+    ['put', 'conversations.messages.automated-greeting.update'],
+    ['delete', 'conversations.messages.automated-greeting.destroy'],
+]);
 
 test('another user\'s suggestion is forbidden even when the owner scope is skipped', function () {
     $suggestion = Suggestion::factory()->create([

@@ -7,7 +7,6 @@ use App\Enums\CadenceStatus;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\LeadStatus;
 use App\Enums\MessageAuthor;
-use App\Enums\MessageDirection;
 use App\Enums\MessageStatus;
 use App\Models\CampaignRecipient;
 use App\Models\Conversation;
@@ -44,7 +43,7 @@ final class EnterCadenceAction
         }
 
         // One that already wrote is recorded as such, so it is never chased.
-        $hasReplied = $conversation->messages()->where('direction', MessageDirection::INBOUND)->exists();
+        $hasReplied = $conversation->messages()->replies()->exists();
 
         $cadence = LeadCadence::query()->createOrFirst(['lead_id' => $lead->id], [
             'status' => $hasReplied ? CadenceStatus::REPLIED : CadenceStatus::ACTIVE,
