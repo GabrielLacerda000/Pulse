@@ -17,6 +17,7 @@ enum AttentionTrigger: string
     case LATE_DELIVERY = 'late_delivery';
     case INTERRUPTED = 'interrupted';
     case UNRECORDED_REPLY = 'unrecorded_reply';
+    case OPTED_OUT = 'opted_out';
 
     /**
      * What the User reads.
@@ -33,6 +34,7 @@ enum AttentionTrigger: string
             self::LATE_DELIVERY => 'Uma mensagem do Lead chegou com mais de 1 hora de atraso.',
             self::INTERRUPTED => 'O Agente não conseguiu concluir a resposta.',
             self::UNRECORDED_REPLY => 'O Agente enviou uma resposta que não ficou registrada na conversa.',
+            self::OPTED_OUT => 'Este número pediu para não receber mensagens (opt-out). O Agente não responde.',
         };
     }
 }

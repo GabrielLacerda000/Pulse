@@ -1379,6 +1379,40 @@ describe('Opt-out request', function () {
 
         expect(isOptedOut())->toBeFalse();
     });
+
+    test('an opted-out number gets no reply or draft: the User is asked for instead', function (ResponseMode $mode, string $outcome) {
+        $this->setting->update(['default_response_mode' => $mode]);
+        fakeAgentOutcomes(['outcome' => $outcome, 'reply' => 'Claro!', 'reason' => 'Quer um orçamento.']);
+        OptOut::factory()->create(['user_id' => $this->owner->id, 'phone' => LEAD_PHONE]);
+
+        reportToAgent();
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toBe([])
+            ->and(Suggestion::query()->count())->toBe(0)
+            ->and(attentionReason())->not->toBeNull();
+    })->with([ResponseMode::AUTOMATIC, ResponseMode::SUGGESTION])->with(['reply', 'needs_attention']);
+
+    test('after the confirmation, what the Lead writes next is for the User', function () {
+        fakeAgentOutcomes(['outcome' => 'opt_out_request', 'reply' => CONFIRMATION], []);
+
+        askToStop();
+        askToStop('Mas quanto custa?');
+
+        expect(messagesSentToGateway())->toBe([CONFIRMATION])
+            ->and(attentionReason())->toBe('Este número pediu para não receber mensagens (opt-out). O Agente não responde.');
+    });
+
+    test('marking the Opt-out drops the Agent\'s pending draft', function () {
+        $this->setting->update(['default_response_mode' => ResponseMode::SUGGESTION]);
+        fakeAgentOutcomes();
+        reportToAgent();
+        runAgentJob();
+
+        $this->actingAs($this->owner)->post(route('leads.opt-out.store', $this->lead));
+
+        expect(Suggestion::query()->count())->toBe(0);
+    });
 });
 
 describe('detection where Pulse raises the Attention request itself', function () {

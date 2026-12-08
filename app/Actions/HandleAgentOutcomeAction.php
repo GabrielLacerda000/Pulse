@@ -35,6 +35,9 @@ final class HandleAgentOutcomeAction
     ) {}
 
     /**
+     * An opted-out number gets nothing but the one confirmation of its request:
+     * where the Agent would answer, it asks for the User instead.
+     *
      * A detection may arrive in a Conversation the Agent is not answering, see
      * {@see AgentOutcome::isDetection()}.
      *
@@ -96,17 +99,32 @@ final class HandleAgentOutcomeAction
         // First, so the User is told even if the send breaks.
         $this->requestAttention->execute($conversation, $outcome->reason ?? 'O Agente pediu a sua ajuda.');
 
-        $this->reply($conversation, $outcome->reply ?? self::HANDOVER_MESSAGE, $mode);
+        // The request just raised already says why.
+        if (! $this->isOptedOut($conversation)) {
+            $this->reply($conversation, $outcome->reply ?? self::HANDOVER_MESSAGE, $mode);
+        }
     }
 
     private function reply(Conversation $conversation, string $reply, ResponseMode $mode): void
     {
+        if ($mode !== ResponseMode::MANUAL && $this->isOptedOut($conversation)) {
+            $trigger = AttentionTrigger::OPTED_OUT;
+            $this->requestAttention->execute($conversation, $trigger->reason(), $trigger);
+
+            return;
+        }
+
         match ($mode) {
             ResponseMode::AUTOMATIC => $this->send($conversation, $reply),
             // Nothing goes to the Lead without the User's approval.
             ResponseMode::SUGGESTION => $this->retryOnDatabaseLock(fn () => $conversation->suggest($reply)),
             ResponseMode::MANUAL => null,
         };
+    }
+
+    private function isOptedOut(Conversation $conversation): bool
+    {
+        return OptOut::covers($conversation->user_id, $conversation->phone);
     }
 
     /**
