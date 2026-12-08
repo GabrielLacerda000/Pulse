@@ -7,7 +7,7 @@ export type LeadStatus =
     | 'won'
     | 'lost';
 
-export type LostReason = 'no_reply';
+export type LostReason = 'no_reply' | 'opt_out';
 
 export type Lead = {
     id: number;
@@ -91,7 +91,7 @@ export type CampaignStatus =
     'draft' | 'running' | 'completed' | 'partial' | 'failed';
 
 export type CampaignRecipientStatus =
-    'pending' | 'processing' | 'sent' | 'failed';
+    'pending' | 'processing' | 'sent' | 'failed' | 'skipped';
 
 export type Campaign = {
     id: number;
@@ -133,12 +133,13 @@ export type CampaignRecipient = {
 
 export type CampaignRecipientFilters = {
     search?: string;
-    status?: 'pending' | 'sent' | 'failed' | '';
+    status?: 'pending' | 'sent' | 'failed' | 'skipped' | '';
 };
 
 export type CampaignProgress = {
     sent: number;
     failed: number;
+    skipped: number;
     pending: number;
     total: number;
     status: CampaignStatus;

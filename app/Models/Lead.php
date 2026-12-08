@@ -57,7 +57,26 @@ class Lead extends Model
      */
     public function canBeFollowedUp(): bool
     {
-        return ! $this->status->isClosed() && $this->whatsapp_phone !== null;
+        return ! $this->status->isClosed() && $this->whatsapp_phone !== null && ! $this->isOptedOut();
+    }
+
+    public function isOptedOut(): bool
+    {
+        return OptOut::covers($this->user_id, $this->internationalPhone(), $this->whatsapp_phone);
+    }
+
+    /**
+     * The number as digits with country code, as WhatsApp reports it. A leading
+     * "+" means the code is already there, which keeps foreign numbers from
+     * being read as Brazilian ones.
+     */
+    public function internationalPhone(): ?string
+    {
+        if (str_starts_with(trim((string) $this->phone), '+')) {
+            return preg_replace('/\D+/', '', (string) $this->phone) ?: null;
+        }
+
+        return $this->whatsapp_phone;
     }
 
     protected $appends = [
@@ -219,14 +238,19 @@ class Lead extends Model
 
     /**
      * The leads eligible to be selected into a Campaign's Lead snapshot:
-     * those with a phone NormalizePhoneAction can turn into a WhatsApp number.
+     * those with a phone NormalizePhoneAction can turn into a WhatsApp number
+     * that has not opted out.
      *
      * @return Collection<int, Lead>
      */
     public static function selectableForCampaigns(): Collection
     {
+        $optedOut = OptOut::numbersOf((int) Auth::id());
+
         return static::all()
-            ->filter(fn (Lead $lead): bool => $lead->whatsapp_phone !== null)
+            ->filter(fn (Lead $lead): bool => $lead->whatsapp_phone !== null
+                && ! $optedOut->has($lead->whatsapp_phone)
+                && ! $optedOut->has((string) $lead->internationalPhone()))
             ->values();
     }
 

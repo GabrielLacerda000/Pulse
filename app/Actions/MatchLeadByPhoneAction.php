@@ -7,6 +7,7 @@ use App\Enums\MessageStatus;
 use App\Models\CampaignRecipient;
 use App\Models\Lead;
 use App\Models\Message;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Finds the authenticated user's Lead behind a number. Stored Lead phones are
@@ -15,7 +16,6 @@ use App\Models\Message;
 final class MatchLeadByPhoneAction
 {
     public function __construct(
-        private readonly NormalizePhoneAction $normalizePhone,
         private readonly BrazilianPhoneVariantsAction $phoneVariants,
     ) {}
 
@@ -28,13 +28,7 @@ final class MatchLeadByPhoneAction
      */
     public function execute(string $phone, ?int $currentLeadId = null): ?Lead
     {
-        $variants = $this->phoneVariants->execute($phone);
-
-        $candidates = Lead::query()
-            ->whereNotNull('phone')
-            ->orderByDesc('id')
-            ->get(['id', 'phone'])
-            ->filter(fn (Lead $lead): bool => in_array($this->internationalDigits((string) $lead->phone), $variants, true));
+        $candidates = $this->all($phone, ['id', 'phone']);
 
         if ($candidates->count() < 2) {
             return $candidates->first();
@@ -43,6 +37,24 @@ final class MatchLeadByPhoneAction
         return $candidates->firstWhere('id', $this->lastMessagedId($candidates->modelKeys()))
             ?? $candidates->firstWhere('id', $currentLeadId)
             ?? $candidates->first();
+    }
+
+    /**
+     * Every Lead sharing the number, the newest first.
+     *
+     * @param  string  $phone  Digits only, with country code.
+     * @param  list<string>  $columns
+     * @return Collection<int, Lead>
+     */
+    public function all(string $phone, array $columns = ['*']): Collection
+    {
+        $variants = $this->phoneVariants->execute($phone);
+
+        return Lead::query()
+            ->whereNotNull('phone')
+            ->orderByDesc('id')
+            ->get($columns)
+            ->filter(fn (Lead $lead): bool => in_array($lead->internationalPhone(), $variants, true));
     }
 
     /**
@@ -66,18 +78,5 @@ final class MatchLeadByPhoneAction
             ->latest('updated_at')
             ->latest('id')
             ->value('lead_id');
-    }
-
-    /**
-     * A leading "+" means the country code is already there, which keeps
-     * foreign numbers from being read as Brazilian ones.
-     */
-    private function internationalDigits(string $phone): ?string
-    {
-        if (str_starts_with(trim($phone), '+')) {
-            return preg_replace('/\D+/', '', $phone);
-        }
-
-        return $this->normalizePhone->execute($phone);
     }
 }

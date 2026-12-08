@@ -21,10 +21,11 @@ const status = defineModel<CampaignRecipientFilters['status']>('status', {
 });
 
 const ALL_VALUE = 'all';
-const STATUS_OPTIONS: ('pending' | 'sent' | 'failed')[] = [
+const STATUS_OPTIONS: ('pending' | 'sent' | 'failed' | 'skipped')[] = [
     'pending',
     'sent',
     'failed',
+    'skipped',
 ];
 
 const hasActiveFilters = computed(() => !!(search.value || status.value));

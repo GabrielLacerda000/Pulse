@@ -5,9 +5,11 @@ namespace App\Actions;
 use App\Data\AgentOutcomeData;
 use App\Enums\AgentOutcome;
 use App\Enums\MessageAuthor;
+use App\Enums\MessageStatus;
 use App\Enums\ResponseMode;
 use App\Models\Conversation;
 use App\Models\Message;
+use App\Models\OptOut;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -19,16 +21,20 @@ final class HandleAgentOutcomeAction
     /** For the Lead, when the Agent hands over without saying so itself. */
     private const string HANDOVER_MESSAGE = 'Vou chamar uma pessoa para continuar o seu atendimento.';
 
+    private const string OPT_OUT_CONFIRMATION = 'Tudo bem, não vamos mais enviar mensagens para este número.';
+
     public function __construct(
         private readonly SendConversationMessageAction $sendMessage,
         private readonly RequestAttentionAction $requestAttention,
         private readonly MarkAsAutomatedGreetingAction $markAsAutomatedGreeting,
+        private readonly RecordOptOutAction $recordOptOut,
     ) {}
 
     /**
      * A detection may arrive in a Conversation the Agent is not answering, see
      * {@see AgentOutcome::isDetection()}.
      *
+     * @param  ResponseMode  $mode  Manual wherever nothing may go to the Lead.
      * @param  Collection<int, Message>  $pending  What the outcome is about.
      */
     public function execute(Conversation $conversation, AgentOutcomeData $outcome, ResponseMode $mode, Collection $pending): void
@@ -38,9 +44,47 @@ final class HandleAgentOutcomeAction
             AgentOutcome::NEEDS_ATTENTION => $this->handOver($conversation, $outcome, $mode),
             // The Agent stays silent.
             AgentOutcome::AUTOMATED_GREETING => $this->markAsAutomatedGreeting->execute($conversation, $pending),
-            // Not acted on yet: nothing is sent.
-            AgentOutcome::OPT_OUT_REQUEST => null,
+            AgentOutcome::OPT_OUT_REQUEST => $this->optOut($conversation, $outcome, $mode),
         };
+    }
+
+    /**
+     * Recorded whatever the mode; the Lead gets at most one confirmation.
+     */
+    private function optOut(Conversation $conversation, AgentOutcomeData $outcome, ResponseMode $mode): void
+    {
+        $optOut = $this->recordOptOut->execute($conversation->phone, 'agent');
+
+        if ($optOut->confirmed_at !== null) {
+            return;
+        }
+
+        $confirmation = $outcome->reply ?? self::OPT_OUT_CONFIRMATION;
+
+        match ($mode) {
+            ResponseMode::AUTOMATIC => $this->confirmOptOut($conversation, $optOut, $confirmation),
+            ResponseMode::SUGGESTION => $conversation->suggest($confirmation, isOptOutConfirmation: true),
+            ResponseMode::MANUAL => null,
+        };
+    }
+
+    private function confirmOptOut(Conversation $conversation, OptOut $optOut, string $confirmation): void
+    {
+        // Claimed before sending, so it is sent once.
+        $claimed = OptOut::query()
+            ->whereKey($optOut->id)
+            ->whereNull('confirmed_at')
+            ->update(['confirmed_at' => now()]);
+
+        if ($claimed === 0) {
+            return;
+        }
+
+        $message = $this->sendMessage->execute($conversation, $confirmation, MessageAuthor::AGENT);
+
+        if ($message->status === MessageStatus::FAILED) {
+            OptOut::query()->whereKey($optOut->id)->update(['confirmed_at' => null]);
+        }
     }
 
     private function handOver(Conversation $conversation, AgentOutcomeData $outcome, ResponseMode $mode): void

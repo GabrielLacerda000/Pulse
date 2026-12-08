@@ -7,6 +7,7 @@ use App\Actions\PromptAgentAction;
 use App\Actions\RequestAttentionAction;
 use App\Concerns\LogsStructuredEvents;
 use App\Concerns\RunsAsOwner;
+use App\Data\AgentOutcomeData;
 use App\Enums\AttentionTrigger;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageDirection;
@@ -81,11 +82,13 @@ class ReplyAsAgentJob implements ShouldQueue
         $trigger = $mayAnswer ? $this->systemTrigger($conversation, $pending) : null;
 
         if ($trigger !== null) {
-            if ($this->takeTurn($conversation, $setting)) {
-                $requestAttention->execute($conversation, $trigger->reason(), $trigger);
-            }
+            $this->raiseAndDetect($trigger, $conversation, $setting, $pending, $promptAgent, $handleOutcome, $requestAttention);
 
             return;
+        }
+
+        if (! $mayAnswer) {
+            $pending = $this->textToDetectIn($conversation, $pending);
         }
 
         // Nothing to read.
@@ -96,11 +99,7 @@ class ReplyAsAgentJob implements ShouldQueue
         try {
             $outcome = $promptAgent->execute($conversation, $setting, $pending);
         } catch (AgentProviderException $exception) {
-            $this->logEvent('agent.reply.failed', [
-                'user_id' => $conversation->user_id,
-                'conversation_id' => $conversation->id,
-                'error' => $exception->getMessage(),
-            ], 'warning');
+            $this->logFailure($conversation, $exception);
 
             if ($this->takeTurn($conversation, $setting)) {
                 $trigger = $setting->isConfigured() ? AttentionTrigger::AI_FAILURE : AttentionTrigger::NOT_CONFIGURED;
@@ -117,13 +116,88 @@ class ReplyAsAgentJob implements ShouldQueue
             return;
         }
 
+        $this->logDecision($conversation, $outcome);
+
+        // Where the Agent does not answer, nothing goes to the Lead.
+        $mode = $this->mayAnswer($conversation, $setting) ? $this->modeOf($conversation, $setting) : ResponseMode::MANUAL;
+
+        $handleOutcome->execute($conversation, $outcome, $mode, $pending);
+    }
+
+    /**
+     * Pulse itself asks for the User and nothing goes to the Lead. What the
+     * Lead wrote is still read, for what is detected whoever answers.
+     *
+     * @param  Collection<int, Message>  $pending
+     */
+    private function raiseAndDetect(
+        AttentionTrigger $trigger,
+        Conversation $conversation,
+        AgentSetting $setting,
+        Collection $pending,
+        PromptAgentAction $promptAgent,
+        HandleAgentOutcomeAction $handleOutcome,
+        RequestAttentionAction $requestAttention,
+    ): void {
+        $text = $this->textToDetectIn($conversation, $pending);
+        $detection = null;
+
+        if ($text->isNotEmpty() && $setting->isConfigured()) {
+            try {
+                $outcome = $promptAgent->execute($conversation, $setting, $text);
+                $detection = $outcome->outcome->isDetection() ? $outcome : null;
+            } catch (AgentProviderException $exception) {
+                $this->logFailure($conversation, $exception);
+            }
+        }
+
+        if (! $this->takeTurn($conversation, $setting, $detection !== null)) {
+            return;
+        }
+
+        // The User may have taken over while the provider was thinking.
+        if ($this->mayAnswer($conversation, $setting)) {
+            $requestAttention->execute($conversation, $trigger->reason(), $trigger);
+        }
+
+        if ($detection !== null) {
+            $this->logDecision($conversation, $detection);
+            $handleOutcome->execute($conversation, $detection, ResponseMode::MANUAL, $text);
+        }
+    }
+
+    /**
+     * The text to look for a detection in. This job's own message counts even
+     * when something was sent after it was written.
+     *
+     * @param  Collection<int, Message>  $pending
+     * @return Collection<int, Message>
+     */
+    private function textToDetectIn(Conversation $conversation, Collection $pending): Collection
+    {
+        return $pending
+            ->concat($conversation->messages()->whereKey($this->messageId)->get())
+            ->unique('id')
+            ->filter(fn (Message $message): bool => filled($message->content))
+            ->values();
+    }
+
+    private function logDecision(Conversation $conversation, AgentOutcomeData $outcome): void
+    {
         $this->logEvent('agent.reply.decided', [
             'user_id' => $conversation->user_id,
             'conversation_id' => $conversation->id,
             'outcome' => $outcome->outcome->value,
         ]);
+    }
 
-        $handleOutcome->execute($conversation, $outcome, $this->modeOf($conversation, $setting), $pending);
+    private function logFailure(Conversation $conversation, AgentProviderException $exception): void
+    {
+        $this->logEvent('agent.reply.failed', [
+            'user_id' => $conversation->user_id,
+            'conversation_id' => $conversation->id,
+            'error' => $exception->getMessage(),
+        ], 'warning');
     }
 
     /**
@@ -195,8 +269,8 @@ class ReplyAsAgentJob implements ShouldQueue
     }
 
     /**
-     * Why the Agent must not even be asked. Audio and images are for the User,
-     * and so is a batch with no text at all.
+     * Why the Agent must not answer. Audio and images are for the User, and so
+     * is a batch with no text at all.
      *
      * @param  Collection<int, Message>  $pending
      */

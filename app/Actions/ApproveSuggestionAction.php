@@ -3,7 +3,9 @@
 namespace App\Actions;
 
 use App\Enums\MessageAuthor;
+use App\Enums\MessageStatus;
 use App\Models\Message;
+use App\Models\OptOut;
 use App\Models\Suggestion;
 
 /**
@@ -26,6 +28,15 @@ final class ApproveSuggestionAction
             return null;
         }
 
-        return $this->sendMessage->execute($conversation, $content, MessageAuthor::AGENT);
+        $message = $this->sendMessage->execute($conversation, $content, MessageAuthor::AGENT);
+
+        // So the Lead is not confirmed to twice.
+        if ($suggestion->is_opt_out_confirmation && $message->status === MessageStatus::SENT) {
+            OptOut::query()
+                ->forPhones($conversation->user_id, $conversation->phone)
+                ->update(['confirmed_at' => now()]);
+        }
+
+        return $message;
     }
 }

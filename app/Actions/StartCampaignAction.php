@@ -9,6 +9,7 @@ use App\Enums\RunningSend;
 use App\Exceptions\CampaignStartBlockedException;
 use App\Jobs\SendCampaignRecipientJob;
 use App\Models\Campaign;
+use App\Models\CampaignRecipient;
 use App\Services\PulseWppClient;
 use App\Services\SendGuard;
 
@@ -66,6 +67,8 @@ final class StartCampaignAction
             $this->logEvent('campaign.started', $this->campaignLogContext($campaign));
         });
 
+        $this->skipOptedOut($campaign);
+
         $firstRecipient = $campaign->recipients()
             ->where('status', CampaignRecipientStatus::PENDING)
             ->orderBy('id')
@@ -78,6 +81,27 @@ final class StartCampaignAction
         }
 
         SendCampaignRecipientJob::dispatch($firstRecipient);
+    }
+
+    /**
+     * Left out before the run, so no delay is spent on them. The job checks
+     * again, for numbers that opt out while it runs.
+     */
+    private function skipOptedOut(Campaign $campaign): void
+    {
+        $campaign->recipients()
+            ->with('lead')
+            ->where('status', CampaignRecipientStatus::PENDING)
+            ->get()
+            ->filter(fn (CampaignRecipient $recipient): bool => $recipient->isOptedOut($campaign->user_id))
+            ->each(function (CampaignRecipient $recipient) use ($campaign): void {
+                $recipient->update(['status' => CampaignRecipientStatus::SKIPPED]);
+
+                $this->logEvent('campaign.recipient.skipped', [
+                    ...$this->campaignLogContext($campaign),
+                    'campaign_recipient_id' => $recipient->id,
+                ]);
+            });
     }
 
     /**

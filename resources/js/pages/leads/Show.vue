@@ -16,6 +16,7 @@ import LeadCadencePanel from '@/components/leads/LeadCadencePanel.vue';
 import LeadDeleteDialog from '@/components/leads/LeadDeleteDialog.vue';
 import LeadMessageTemplateSelector from '@/components/leads/LeadMessageTemplateSelector.vue';
 import LeadNotesForm from '@/components/leads/LeadNotesForm.vue';
+import LeadOptOutPanel from '@/components/leads/LeadOptOutPanel.vue';
 import LeadStatusBadge from '@/components/leads/LeadStatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { usePhoneMask } from '@/composables/usePhoneMask';
@@ -27,6 +28,7 @@ import type { Lead, LeadCadence, RenderedMessageTemplate } from '@/types';
 const props = defineProps<{
     lead: Lead;
     cadence: LeadCadence;
+    isOptedOut: boolean;
     messageTemplates: RenderedMessageTemplate[];
 }>();
 
@@ -152,6 +154,12 @@ const { formatPhoneDisplay } = usePhoneMask();
         </div>
 
         <LeadCadencePanel :lead-id="lead.id" :cadence="cadence" />
+
+        <LeadOptOutPanel
+            v-if="lead.whatsapp_phone"
+            :lead-id="lead.id"
+            :is-opted-out="isOptedOut"
+        />
 
         <div class="space-y-3 rounded-xl border border-border p-4">
             <h3 class="text-sm font-semibold text-muted-foreground uppercase">

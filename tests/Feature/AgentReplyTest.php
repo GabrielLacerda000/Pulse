@@ -2,6 +2,7 @@
 
 use App\Ai\Agents\ConversationAgent;
 use App\Enums\LeadStatus;
+use App\Enums\LostReason;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageStatus;
 use App\Enums\ResponseMode;
@@ -16,6 +17,7 @@ use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\LeadCadence;
 use App\Models\Message;
+use App\Models\OptOut;
 use App\Models\Suggestion;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
@@ -234,12 +236,12 @@ describe('reply', function () {
     });
 
     test('audio and image messages are not answered', function (string $type) {
+        fakeAgentOutcomes();
         reportToAgent(['text' => 'Segue']);
         reportToAgent(['type' => $type, 'text' => null]);
 
         runAgentJob();
 
-        ConversationAgent::assertNeverPrompted();
         expect(messagesSentToGateway())->toBe([]);
     })->with(['audio', 'image']);
 
@@ -250,7 +252,7 @@ describe('reply', function () {
         runAgentJob();
 
         expect(messagesSentToGateway())->toBe([]);
-    })->with(['automated_greeting', 'opt_out_request']);
+    })->with(['automated_greeting']);
 
     test('a provider failure or an unusable answer sends nothing and is logged', function (array $outcome) {
         Log::shouldReceive('channel')->with('campaigns')->andReturn($log = Mockery::spy());
@@ -706,11 +708,11 @@ describe('Attention request raised by Pulse, sending nothing', function () {
     });
 
     test('for a message delivered more than 1 hour late', function () {
+        fakeAgentOutcomes();
         reportToAgent(['timestamp' => now()->subMinutes(61)->toIso8601ZuluString('millisecond')]);
 
         runAgentJob();
 
-        ConversationAgent::assertNeverPrompted();
         expect(messagesSentToGateway())->toBe([])
             ->and(attentionReason())->toBe('Uma mensagem do Lead chegou com mais de 1 hora de atraso.');
     });
@@ -1127,5 +1129,220 @@ describe('correcting the classification by hand', function () {
         classifyByHand(inboundMessages()->sole(), true, $other->id)->assertNotFound();
 
         expect(Message::query()->where('is_automated_greeting', true)->count())->toBe(0);
+    });
+});
+
+const CONFIRMATION = 'Combinado, não vamos mais enviar mensagens.';
+
+function askToStop(string $text = 'Não me mandem mais mensagens'): void
+{
+    test()->travel(1)->minutes();
+    reportToAgent(['text' => $text]);
+    runAgentJob();
+}
+
+/**
+ * @param  string  ...$replies  The confirmation the Agent writes, one per prompt.
+ */
+function fakeOptOutOutcomes(string ...$replies): void
+{
+    fakeAgentOutcomes(...array_map(
+        fn (string $reply): array => ['outcome' => 'opt_out_request', 'reply' => $reply],
+        $replies === [] ? [CONFIRMATION] : $replies,
+    ));
+}
+
+function isOptedOut(): bool
+{
+    return OptOut::withoutGlobalScopes()->where('user_id', test()->owner->id)->exists();
+}
+
+describe('Opt-out request', function () {
+    test('in automatic mode the Lead gets one confirmation and moves to lost', function () {
+        fakeOptOutOutcomes(CONFIRMATION, CONFIRMATION);
+
+        askToStop();
+        askToStop('Já pedi para parar');
+
+        expect(messagesSentToGateway())->toBe([CONFIRMATION])
+            ->and(OptOut::withoutGlobalScopes()->sole()->phone)->toBe(LEAD_PHONE)
+            ->and($this->lead->fresh()->status)->toBe(LeadStatus::LOST)
+            ->and($this->lead->fresh()->lost_reason)->toBe(LostReason::OPT_OUT)
+            ->and(attentionReason())->toBeNull();
+    });
+
+    test('a confirmation is written when the Agent leaves it blank', function () {
+        fakeOptOutOutcomes('');
+
+        askToStop();
+
+        expect(messagesSentToGateway())->toBe(['Tudo bem, não vamos mais enviar mensagens para este número.']);
+    });
+
+    test('in suggestion mode the confirmation is only a draft, sent once when approved', function () {
+        $this->setting->update(['default_response_mode' => ResponseMode::SUGGESTION]);
+        fakeOptOutOutcomes(CONFIRMATION, CONFIRMATION);
+
+        askToStop();
+
+        expect(messagesSentToGateway())->toBe([])
+            ->and(isOptedOut())->toBeTrue();
+
+        $this->actingAs($this->owner)
+            ->post(route('suggestions.approval.store', Suggestion::query()->sole()), ['content' => CONFIRMATION]);
+        Auth::logout();
+        askToStop('Pararam?');
+
+        expect(messagesSentToGateway())->toBe([CONFIRMATION])
+            ->and(Suggestion::query()->count())->toBe(0);
+    });
+
+    test('a draft superseded before approval is made again', function () {
+        $this->setting->update(['default_response_mode' => ResponseMode::SUGGESTION]);
+        fakeOptOutOutcomes(CONFIRMATION, CONFIRMATION);
+
+        askToStop();
+        askToStop('Por favor');
+
+        expect(Suggestion::query()->sole()->content)->toBe(CONFIRMATION);
+    });
+
+    test('it is recorded without sending anything where the Agent does not answer', function (string $case) {
+        if ($case === 'manual mode') {
+            $this->setting->update(['default_response_mode' => ResponseMode::MANUAL]);
+        }
+        fakeOptOutOutcomes();
+        reportToAgent(['text' => 'Parem de me mandar mensagem']);
+
+        if ($case === 'open Attention request') {
+            theConversation()->requestAttention('Pediu uma pessoa');
+        }
+
+        runAgentJob();
+
+        expect(isOptedOut())->toBeTrue()
+            ->and($this->lead->fresh()->status)->toBe(LeadStatus::LOST)
+            ->and(messagesSentToGateway())->toBe([])
+            ->and(Suggestion::query()->count())->toBe(0);
+    })->with(['manual mode', 'open Attention request']);
+
+    test('a confirmation the gateway rejects can be sent again', function () {
+        Http::swap(new Factory);
+        Http::preventStrayRequests();
+        Http::fake(['pulse-wpp.test/messages' => Http::sequence()
+            ->push(['success' => false, 'error' => ['code' => 'MESSAGE_SEND_FAILED', 'message' => 'x']], 502)
+            ->push(['success' => true, 'messageId' => 'SENT2'])]);
+        fakeOptOutOutcomes(CONFIRMATION, CONFIRMATION);
+
+        askToStop();
+        askToStop();
+
+        expect(messagesSentToGateway())->toHaveCount(2);
+    });
+
+    test('Leads sharing the number, written with or without the ninth digit, are all lost', function () {
+        $other = Lead::factory()->create(['user_id' => $this->owner->id, 'phone' => '(82) 9999-8888', 'status' => LeadStatus::CONTACTED]);
+        $stranger = Lead::factory()->create(['user_id' => User::factory()->create()->id, 'phone' => LEAD_PHONE]);
+        fakeOptOutOutcomes();
+
+        askToStop();
+
+        expect($other->fresh()->status)->toBe(LeadStatus::LOST)
+            ->and($this->lead->fresh()->status)->toBe(LeadStatus::LOST)
+            ->and($stranger->fresh()->status)->toBe(LeadStatus::NEW);
+    });
+
+    test('without a configured provider nothing is detected', function () {
+        $this->setting->delete();
+
+        askToStop();
+
+        expect(isOptedOut())->toBeFalse();
+    });
+});
+
+describe('detection where Pulse raises the Attention request itself', function () {
+    test('an Opt-out in a late message is recorded and nothing is sent', function () {
+        fakeOptOutOutcomes();
+        reportToAgent(['text' => 'Parem', 'timestamp' => now()->subHours(2)->toIso8601ZuluString('millisecond')]);
+
+        runAgentJob();
+
+        expect(isOptedOut())->toBeTrue()
+            ->and(messagesSentToGateway())->toBe([])
+            ->and(attentionReason())->toBe('Uma mensagem do Lead chegou com mais de 1 hora de atraso.');
+    });
+
+    test('also when the late message is older than what Pulse sent in the meantime', function () {
+        fakeOptOutOutcomes();
+        $conversation = Conversation::factory()->create(['user_id' => $this->owner->id, 'lead_id' => $this->lead->id, 'phone' => LEAD_PHONE]);
+        Message::factory()->create(['conversation_id' => $conversation->id, 'direction' => 'outbound', 'author' => MessageAuthor::CAMPAIGN, 'sent_at' => now()->subHour()]);
+        reportToAgent(['text' => 'Parem', 'timestamp' => now()->subHours(2)->toIso8601ZuluString('millisecond')]);
+
+        runAgentJob();
+
+        expect(isOptedOut())->toBeTrue();
+        ConversationAgent::assertPrompted(fn (AgentPrompt $prompt): bool => $prompt->prompt === 'Parem');
+    });
+
+    test('an Opt-out in a media caption is recorded', function (string $type, string $reason) {
+        fakeOptOutOutcomes();
+        reportToAgent(['type' => $type, 'text' => 'Não quero mais']);
+
+        runAgentJob();
+
+        expect(isOptedOut())->toBeTrue()
+            ->and(messagesSentToGateway())->toBe([])
+            ->and(attentionReason())->toBe($reason);
+    })->with([
+        ['image', 'O Lead enviou uma imagem.'],
+        ['audio', 'O Lead enviou um áudio.'],
+    ]);
+
+    test('an Opt-out after the loop limit is recorded', function () {
+        fakeAgentOutcomes(...[...array_fill(0, 10, []), ['outcome' => 'opt_out_request', 'reply' => CONFIRMATION]]);
+
+        foreach (range(1, 11) as $ignored) {
+            $this->travel(1)->minutes();
+            reportToAgent();
+            runAgentJob();
+        }
+
+        expect(isOptedOut())->toBeTrue()
+            ->and(messagesSentToGateway())->toHaveCount(10)
+            ->and(attentionReason())->toBe('O Agente respondeu 10 vezes nesta conversa em menos de 1 hora.');
+    });
+
+    test('a greeting in a media caption spares the Cadence', function () {
+        startCadence();
+        fakeAgentOutcomes(['outcome' => 'automated_greeting', 'reply' => '']);
+        reportToAgent(['type' => 'image', 'text' => 'Agradecemos o contato.']);
+
+        runAgentJob();
+
+        expect(leadStanding())->toBe(FOLLOWING)
+            ->and(attentionReason())->toBe('O Lead enviou uma imagem.');
+    });
+
+    test('a failing AI call leaves the Attention request as it was', function () {
+        fakeAgentOutcomes(['outcome' => 'move_to_won']);
+        reportToAgent(['type' => 'image', 'text' => 'Segue a foto']);
+
+        runAgentJob();
+
+        expect(attentionReason())->toBe('O Lead enviou uma imagem.')
+            ->and(isOptedOut())->toBeFalse();
+    });
+
+    test('an Opt-out the User answered from the phone meanwhile is still recorded', function () {
+        fakeOptOutOutcomes();
+        reportToAgent(['text' => 'Parem']);
+        $this->travel(5)->seconds();
+        reportToAgent(['direction' => 'outbound', 'text' => 'Ok']);
+
+        runAgentJob();
+
+        expect(isOptedOut())->toBeTrue()
+            ->and(messagesSentToGateway())->toBe([]);
     });
 });

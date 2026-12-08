@@ -34,7 +34,7 @@ final class EnterCadenceAction
 
     private function enterIfFirstMessage(Lead $lead, Conversation $conversation, Message $message): void
     {
-        if (! in_array($lead->status, [LeadStatus::NEW, LeadStatus::CONTACTED], true)) {
+        if (! in_array($lead->status, [LeadStatus::NEW, LeadStatus::CONTACTED], true) || $lead->isOptedOut()) {
             return;
         }
 
