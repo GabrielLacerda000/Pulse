@@ -206,6 +206,10 @@ export type Conversation = {
     last_message_at: string | null;
 };
 
+export type ConversationDetail = Omit<Conversation, 'lead'> & {
+    lead: Omit<Lead, 'message_templates'> | null;
+};
+
 export type ConversationListItem = Conversation & {
     latest_message: Message | null;
 };

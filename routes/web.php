@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CampaignController;
 use App\Http\Controllers\ConversationController;
+use App\Http\Controllers\ConversationLeadController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\LeadImportController;
 use App\Http\Controllers\MessageTemplateController;
@@ -42,6 +43,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('campaigns/{campaign}/start', [CampaignController::class, 'start'])->name('campaigns.start');
 
     Route::resource('conversations', ConversationController::class)->only(['index', 'show']);
+    Route::get('conversations/{conversation}/lead/create', [ConversationLeadController::class, 'create'])->name('conversations.lead.create');
+    Route::post('conversations/{conversation}/lead', [ConversationLeadController::class, 'store'])->name('conversations.lead.store');
 
     Route::get('whatsapp', [WhatsAppConnectionController::class, 'show'])->name('whatsapp.show');
     Route::post('whatsapp/connect', [WhatsAppConnectionController::class, 'connect'])->name('whatsapp.connect');
