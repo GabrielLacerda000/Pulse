@@ -27,6 +27,7 @@ use Illuminate\Support\Collection;
  * @property CarbonImmutable|null $first_contact_at
  * @property CarbonImmutable|null $last_contact_at
  * @property CarbonImmutable|null $ended_at
+ * @property bool $is_automatic Chosen for automatic sending on its own, see FollowUpSetting::covers().
  */
 #[ScopedBy([LeadCadenceOwnerScope::class])]
 class LeadCadence extends Model
@@ -43,10 +44,12 @@ class LeadCadence extends Model
         'first_contact_at',
         'last_contact_at',
         'ended_at',
+        'is_automatic',
     ];
 
     protected $attributes = [
         'steps_sent' => 0,
+        'is_automatic' => false,
     ];
 
     protected function casts(): array
@@ -59,6 +62,7 @@ class LeadCadence extends Model
             'first_contact_at' => 'datetime',
             'last_contact_at' => 'datetime',
             'ended_at' => 'datetime',
+            'is_automatic' => 'boolean',
         ];
     }
 

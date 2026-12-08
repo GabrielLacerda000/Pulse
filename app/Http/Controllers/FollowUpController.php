@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\ListDueFollowUpsAction;
 use App\Enums\FollowUpBatchStatus;
 use App\Models\FollowUpBatch;
+use App\Models\FollowUpSetting;
 use App\Services\SendGuard;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -21,7 +22,7 @@ class FollowUpController extends Controller
 
         return Inertia::render('follow-ups/Index', [
             'followUps' => $listDueFollowUps->execute($userId),
-            'dailyLimit' => FollowUpBatch::DEFAULT_DAILY_LIMIT,
+            'dailyLimit' => FollowUpSetting::forUser($userId)->daily_limit,
             'blockedReason' => $guard->running($userId)?->blockedMessage(),
             'runningBatch' => FollowUpBatch::query()->where('status', FollowUpBatchStatus::RUNNING)->first()?->progressCounts(),
         ]);

@@ -7,6 +7,8 @@ export type LeadStatus =
     | 'won'
     | 'lost';
 
+export type LostReason = 'no_reply';
+
 export type Lead = {
     id: number;
     company_name: string;
@@ -22,6 +24,7 @@ export type Lead = {
     city: string | null;
     state: string | null;
     status: LeadStatus;
+    lost_reason: LostReason | null;
     type: string | null;
     score: number | null;
     rating: string | null;
@@ -178,6 +181,17 @@ export type LeadCadence = {
     current_step: number | null;
     total_steps: number;
     can_add: boolean;
+    /** Chosen for automatic sending on its own. */
+    is_automatic: boolean;
+    automatic_for_all: boolean;
+};
+
+export type FollowUpAutomation = {
+    automatic_for_all: boolean;
+    /** "HH:mm" in Brasília time. */
+    start_time: string;
+    end_time: string;
+    daily_limit: number;
 };
 
 export type CadenceStep = {

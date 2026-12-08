@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Auth;
  * @property FollowUpBatchStatus $status
  * @property int $delay_min_seconds
  * @property int $delay_max_seconds
+ * @property bool $is_automatic Started by the schedule, so bound to its window and daily limit.
  * @property CarbonImmutable|null $completed_at
  */
 #[ScopedBy([FollowUpBatchOwnerScope::class])]
@@ -30,6 +31,10 @@ class FollowUpBatch extends Model
 
     /** Above this many messages in a day, WhatsApp is likelier to block the number. */
     public const int DEFAULT_DAILY_LIMIT = 30;
+
+    public const int AUTOMATIC_DELAY_MIN_SECONDS = 30;
+
+    public const int AUTOMATIC_DELAY_MAX_SECONDS = 90;
 
     /**
      * The "booted" method of the model.
@@ -46,6 +51,7 @@ class FollowUpBatch extends Model
         'delay_min_seconds',
         'delay_max_seconds',
         'completed_at',
+        'is_automatic',
     ];
 
     protected function casts(): array
@@ -55,6 +61,7 @@ class FollowUpBatch extends Model
             'delay_min_seconds' => 'integer',
             'delay_max_seconds' => 'integer',
             'completed_at' => 'datetime',
+            'is_automatic' => 'boolean',
         ];
     }
 

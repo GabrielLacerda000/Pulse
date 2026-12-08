@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import { Plus, Trash2 } from '@lucide/vue';
+import AutomaticFollowUpForm from '@/components/cadence/AutomaticFollowUpForm.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -9,10 +10,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useCadenceStepsForm } from '@/composables/useCadenceStepsForm';
 import { edit } from '@/routes/cadence';
-import type { CadenceStep } from '@/types';
+import type { CadenceStep, FollowUpAutomation } from '@/types';
 
 const props = defineProps<{
     steps: CadenceStep[];
+    automation: FollowUpAutomation;
 }>();
 
 defineOptions({
@@ -105,4 +107,6 @@ const variablesHint = 'Use {nome} e {cidade} para personalizar o texto.';
             </div>
         </form>
     </div>
+
+    <AutomaticFollowUpForm :automation="automation" />
 </template>

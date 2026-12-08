@@ -8,6 +8,7 @@ use App\Models\Scopes\FollowUpOwnerScope;
 use Carbon\CarbonImmutable;
 use Database\Factories\FollowUpFactory;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -55,6 +56,42 @@ class FollowUp extends Model
             'error_code' => PulseWppErrorCode::class,
             'sent_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The User's Follow-ups that went out on the current business day.
+     *
+     * @param  Builder<FollowUp>  $query
+     * @return Builder<FollowUp>
+     */
+    public function scopeSentToday(Builder $query, int $userId): Builder
+    {
+        return $query
+            ->whereHas('batch', fn (Builder $query) => $query->where('user_id', $userId))
+            ->where('status', FollowUpStatus::SENT)
+            ->where('sent_at', '>=', self::startOfBusinessDay());
+    }
+
+    /**
+     * The User's Follow-ups sent, or that failed, on the current business day.
+     *
+     * @param  Builder<FollowUp>  $query
+     * @return Builder<FollowUp>
+     */
+    public function scopeAttemptedToday(Builder $query, int $userId): Builder
+    {
+        return $query
+            ->whereHas('batch', fn (Builder $query) => $query->where('user_id', $userId))
+            ->whereIn('status', [FollowUpStatus::SENT, FollowUpStatus::FAILED])
+            ->where('updated_at', '>=', self::startOfBusinessDay());
+    }
+
+    /**
+     * In UTC, as timestamps are stored.
+     */
+    private static function startOfBusinessDay(): CarbonImmutable
+    {
+        return now()->toImmutable()->setTimezone((string) config('app.business_timezone'))->startOfDay()->utc();
     }
 
     /**

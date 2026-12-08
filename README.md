@@ -160,7 +160,7 @@ A chave deve ser a mesma configurada no Pulse WPP.
 composer dev
 ```
 
-Sobe em paralelo o servidor (`http://localhost:8000`), o worker da fila (necessário para as campanhas) e o Vite.
+Sobe em paralelo o servidor (`http://localhost:8000`), o worker da fila (necessário para as campanhas), o Vite e o agendador (`php artisan schedule:work`, necessário para o envio automático de follow-ups). Em produção, agende `php artisan schedule:run` a cada minuto.
 
 Depois, crie uma conta em `/register`, importe leads em **Leads → Importar** e conecte o WhatsApp em **WhatsApp**.
 
