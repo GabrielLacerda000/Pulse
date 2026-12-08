@@ -4,6 +4,8 @@ use App\Http\Controllers\CampaignController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\ConversationLeadController;
 use App\Http\Controllers\ConversationMessageController;
+use App\Http\Controllers\FollowUpBatchController;
+use App\Http\Controllers\FollowUpController;
 use App\Http\Controllers\LeadCadenceController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\LeadImportController;
@@ -45,6 +47,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('campaigns', CampaignController::class)->only(['index', 'show', 'create', 'store', 'edit', 'update', 'destroy']);
     Route::get('campaigns/{campaign}/progress', [CampaignController::class, 'progress'])->name('campaigns.progress');
     Route::post('campaigns/{campaign}/start', [CampaignController::class, 'start'])->name('campaigns.start');
+
+    Route::get('follow-ups', [FollowUpController::class, 'index'])->name('follow-ups.index');
+    Route::post('follow-ups/batches', [FollowUpBatchController::class, 'store'])->name('follow-ups.batches.store');
 
     Route::resource('conversations', ConversationController::class)->only(['index', 'show']);
     Route::post('conversations/{conversation}/messages', [ConversationMessageController::class, 'store'])->name('conversations.messages.store');

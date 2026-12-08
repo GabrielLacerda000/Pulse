@@ -25,7 +25,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | Event | Level | Emitted from | Minimum context |
 |---|---|---|---|
 | `campaign.started` | info | `StartCampaignAction::execute()`, after marking `RUNNING` | `campaign_id`, `user_id` |
-| `campaign.start_blocked` | notice | `StartCampaignAction::execute()`, both `CampaignStartBlockedException` branches | `campaign_id`, `user_id`, `reason` (`concurrent_run` \| `whatsapp_disconnected`) |
+| `campaign.start_blocked` | notice | `StartCampaignAction::execute()`, both `CampaignStartBlockedException` branches | `campaign_id`, `user_id`, `reason` (`concurrent_run` \| `follow_up_batch_running` \| `whatsapp_disconnected`) |
 | `campaign.recipient.claim_missed` | info | `SendCampaignRecipientJob::send()`, when the conditional `pending -> processing` claim affects 0 rows | `campaign_id`, `user_id`, `campaign_recipient_id` |
 | `campaign.recipient.sent` | info | `SendCampaignRecipientJob::send()`, success path | `campaign_id`, `user_id`, `campaign_recipient_id`, `campaign_message_id` |
 | `campaign.recipient.failed` | warning | `SendCampaignRecipientJob::send()`, non-auth failure path | `campaign_id`, `user_id`, `campaign_recipient_id`, `error_code` |
@@ -48,6 +48,22 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `cadence.lead.entered` | info | `EnterCadenceAction`, a Lead's first message from Pulse (`status` is `replied` when it had already written) | `user_id`, `lead_id`, `status` |
 | `cadence.lead.added` | info | `AddLeadToCadenceAction`, added by hand | `user_id`, `lead_id` |
 | `cadence.lead.ended` | info | `EndCadenceAction`; `status` is `replied`, `removed` or `closed` | `user_id`, `lead_id`, `status` |
+| `follow_up.batch.started` | info | `StartFollowUpBatchAction` | `follow_up_batch_id`, `user_id`, `total` |
+| `follow_up.batch.start_blocked` | notice | `StartFollowUpBatchAction` | `user_id`, `reason` (`concurrent_run` \| `whatsapp_disconnected` \| `nothing_due`) |
+| `follow_up.sent` | info | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id` |
+| `follow_up.failed` | warning | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `error_code` |
+| `follow_up.skipped` | info | `SendFollowUpJob`, the Lead is no longer due by its turn | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id` |
+| `follow_up.claim_missed` | info | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id` |
+| `follow_up.outcome_write_failed` | error | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception_class` |
+| `follow_up.cadence_write_failed` | error | `SendFollowUpJob`; the Lead may stay due for a step already sent | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception_class` |
+| `follow_up.conversation_write_failed` | error | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception_class` |
+| `follow_up.lead_status_write_failed` | error | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception_class` |
+| `follow_up.batch.completed` | info | `SendFollowUpJob` | `follow_up_batch_id`, `user_id` |
+| `follow_up.batch.aborted_auth_required` | warning | `SendFollowUpJob` | `follow_up_batch_id`, `user_id` |
+| `follow_up.job_failed` | error | `SendFollowUpJob::failed()` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception` |
+| `follow_up.requeued` | warning | `SendFollowUpJob::failed()` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `requeue_count` |
+| `follow_up.requeue_exhausted` | error | `SendFollowUpJob::failed()`; the run is stalled | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `requeue_count` |
+| `follow_up.requeue_failed` | error | `SendFollowUpJob::failed()`; the run is stalled | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception` |
 
 `health()` on `PulseWppClient` intentionally bypasses logging — it's an infrastructure check, not a WhatsApp API call.
 

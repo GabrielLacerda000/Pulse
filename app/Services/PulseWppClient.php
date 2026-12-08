@@ -7,6 +7,7 @@ use App\Data\PulseWppHealthData;
 use App\Data\SendMessageResultData;
 use App\Data\WhatsAppQrData;
 use App\Data\WhatsAppStatusData;
+use App\Enums\WhatsAppConnectionStatus;
 use App\Exceptions\PulseWppException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -36,6 +37,18 @@ final class PulseWppClient
     public function status(): WhatsAppStatusData
     {
         return WhatsAppStatusData::from($this->get('/whatsapp/status')->json());
+    }
+
+    /**
+     * An unreachable gateway counts as not connected.
+     */
+    public function isConnected(): bool
+    {
+        try {
+            return $this->status()->status === WhatsAppConnectionStatus::CONNECTED;
+        } catch (PulseWppException) {
+            return false;
+        }
     }
 
     public function qr(): WhatsAppQrData

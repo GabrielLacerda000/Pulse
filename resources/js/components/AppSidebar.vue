@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import {
+    CalendarClock,
     Kanban,
     LayoutGrid,
     Megaphone,
@@ -25,6 +26,7 @@ import {
 import { dashboard } from '@/routes';
 import { index as campaignsIndex } from '@/routes/campaigns';
 import { index as conversationsIndex } from '@/routes/conversations';
+import { index as followUpsIndex } from '@/routes/follow-ups';
 import { index as leadsIndex } from '@/routes/leads';
 import { index as messageTemplatesIndex } from '@/routes/message-templates';
 import { index as pipelineIndex } from '@/routes/pipeline';
@@ -51,6 +53,11 @@ const mainNavItems: NavItem[] = [
         title: 'Conversas',
         href: conversationsIndex(),
         icon: MessagesSquare,
+    },
+    {
+        title: 'Follow-ups',
+        href: followUpsIndex(),
+        icon: CalendarClock,
     },
     {
         title: 'Modelos de mensagem',

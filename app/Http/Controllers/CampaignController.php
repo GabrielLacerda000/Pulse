@@ -13,9 +13,11 @@ use App\Http\Requests\UpdateCampaignRequest;
 use App\Models\Campaign;
 use App\Models\Lead;
 use App\Models\MessageTemplate;
+use App\Services\SendGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -24,7 +26,7 @@ class CampaignController extends Controller
     /**
      * Display a listing of the campaigns.
      */
-    public function index(Request $request): Response
+    public function index(Request $request, SendGuard $guard): Response
     {
         $filters = $request->only(['search', 'status']);
 
@@ -40,6 +42,7 @@ class CampaignController extends Controller
                 ->latest()
                 ->paginate(15),
             'filters' => $filters,
+            'startBlockedReason' => $guard->running((int) Auth::id())?->blockedMessage(),
         ]);
     }
 
