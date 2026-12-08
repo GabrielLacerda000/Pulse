@@ -62,6 +62,7 @@ const failureNotice = computed(() => {
             <p class="mt-1 text-right text-xs text-muted-foreground">
                 {{ footer }}
             </p>
+            <slot />
         </div>
     </div>
 </template>

@@ -2,6 +2,7 @@
 import { Head, usePoll } from '@inertiajs/vue3';
 import { onMounted, useTemplateRef, watch } from 'vue';
 import ConversationAttentionAlert from '@/components/conversations/ConversationAttentionAlert.vue';
+import ConversationGreetingToggle from '@/components/conversations/ConversationGreetingToggle.vue';
 import ConversationLeadPanel from '@/components/conversations/ConversationLeadPanel.vue';
 import ConversationMessageBubble from '@/components/conversations/ConversationMessageBubble.vue';
 import ConversationReplyForm from '@/components/conversations/ConversationReplyForm.vue';
@@ -77,7 +78,17 @@ watch(() => props.messages.length, scrollToLatest, { flush: 'post' });
                         v-for="message in props.messages"
                         :key="message.id"
                         :message="message"
-                    />
+                    >
+                        <!-- Only a Lead has a Cadence for a greeting to spare. -->
+                        <ConversationGreetingToggle
+                            v-if="
+                                props.conversation.lead &&
+                                message.direction === 'inbound'
+                            "
+                            :conversation-id="props.conversation.id"
+                            :message="message"
+                        />
+                    </ConversationMessageBubble>
                 </div>
 
                 <ConversationSuggestion

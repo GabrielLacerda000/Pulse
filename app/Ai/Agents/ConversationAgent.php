@@ -51,7 +51,7 @@ class ConversationAgent implements Agent, Conversational, HasStructuredOutput
             Answer the customer's latest messages with exactly one outcome:
             - reply: you can answer. Put the message to send in `reply`.
             - needs_attention: the customer asks for a person, wants to close or schedule, negotiates price, complains, or asks something the company knowledge does not cover. Put why in `reason` (in Portuguese) and, in `reply`, a short message telling the customer that a person will continue.
-            - automated_greeting: the messages are a business's automatic greeting or away message, not a person. Leave `reply` empty.
+            - automated_greeting: every one of the latest messages is a business's automatic greeting, menu or away message, none written by a person. Leave `reply` empty.
             - opt_out_request: the customer asks to stop being messaged. Put a short confirmation in `reply`.
             RULES,
             filled($this->setting->tone) ? "Tone of voice: {$this->setting->tone}" : null,

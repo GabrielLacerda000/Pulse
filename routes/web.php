@@ -13,6 +13,7 @@ use App\Http\Controllers\LeadAutomaticFollowUpController;
 use App\Http\Controllers\LeadCadenceController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\LeadImportController;
+use App\Http\Controllers\MessageAutomatedGreetingController;
 use App\Http\Controllers\MessageTemplateController;
 use App\Http\Controllers\PipelineController;
 use App\Http\Controllers\PulseWppWebhookController;
@@ -61,6 +62,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('conversations', ConversationController::class)->only(['index', 'show']);
     Route::post('conversations/{conversation}/messages', [ConversationMessageController::class, 'store'])->name('conversations.messages.store');
+    Route::put('conversations/{conversation}/messages/{message}/automated-greeting', [MessageAutomatedGreetingController::class, 'update'])->scopeBindings()->name('conversations.messages.automated-greeting.update');
+    Route::delete('conversations/{conversation}/messages/{message}/automated-greeting', [MessageAutomatedGreetingController::class, 'destroy'])->scopeBindings()->name('conversations.messages.automated-greeting.destroy');
     Route::put('conversations/{conversation}/response-mode', [ConversationResponseModeController::class, 'update'])->name('conversations.response-mode.update');
     Route::delete('conversations/{conversation}/attention', [ConversationAttentionController::class, 'destroy'])->name('conversations.attention.destroy');
     Route::get('conversations/{conversation}/lead/create', [ConversationLeadController::class, 'create'])->name('conversations.lead.create');

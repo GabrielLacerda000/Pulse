@@ -14,14 +14,18 @@ use App\Models\CampaignRecipient;
 use App\Models\CompanyKnowledge;
 use App\Models\Conversation;
 use App\Models\Lead;
+use App\Models\LeadCadence;
 use App\Models\Message;
 use App\Models\Suggestion;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Laravel\Ai\Prompts\AgentPrompt;
 
 const LEAD_PHONE = '5582999998888';
@@ -295,7 +299,7 @@ describe('response mode', function () {
     ]);
 
     test('a reply from Pulse makes the Conversation manual until handed back', function () {
-        fakeAgentOutcomes();
+        fakeAgentOutcomes([], []);
         reportToAgent(['text' => 'Oi']);
 
         $this->actingAs($this->owner)
@@ -304,7 +308,7 @@ describe('response mode', function () {
         reportToAgent(['text' => 'Obrigado']);
         runAgentJob();
 
-        ConversationAgent::assertNeverPrompted();
+        expect(messagesSentToGateway())->toBe(['Eu respondo']);
         $this->get(route('conversations.show', theConversation()))
             ->assertInertia(fn ($page) => $page->where('responseMode.selected', 'manual'));
 
@@ -318,7 +322,7 @@ describe('response mode', function () {
     });
 
     test('a reply typed on the phone makes the Conversation manual until handed back', function () {
-        fakeAgentOutcomes();
+        fakeAgentOutcomes([], []);
         reportToAgent(['text' => 'Oi']);
         reportToAgent(['direction' => 'outbound', 'text' => 'Respondi do celular']);
         $this->travel(1)->minutes();
@@ -326,7 +330,7 @@ describe('response mode', function () {
 
         runAgentJob();
 
-        ConversationAgent::assertNeverPrompted();
+        expect(messagesSentToGateway())->toBe([]);
 
         $this->actingAs($this->owner)
             ->put(route('conversations.response-mode.update', theConversation()), ['response_mode' => 'automatic']);
@@ -848,5 +852,280 @@ describe('Attention requests in suggestion mode', function () {
 
         ConversationAgent::assertPrompted(fn (AgentPrompt $prompt): bool => $prompt->prompt === 'E o prazo?');
         expect(theSuggestion()->content)->toBe('Entregamos, sim!');
+    });
+});
+
+/**
+ * Monday 2026-12-07, with the Lead just messaged for the first time, which puts
+ * it in the Cadence.
+ */
+function startCadence(): void
+{
+    test()->travelTo('2026-12-07 15:00:00');
+    firstContact();
+}
+
+function firstContact(): void
+{
+    $campaign = Campaign::factory()->create(['user_id' => test()->owner->id, 'status' => 'running']);
+    CampaignMessage::factory()->create(['campaign_id' => $campaign->id]);
+    $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'lead_id' => test()->lead->id, 'phone' => LEAD_PHONE]);
+
+    app()->call([new SendCampaignRecipientJob($recipient), 'handle']);
+
+    Auth::logout();
+    test()->travel(1)->minutes();
+}
+
+/**
+ * Where the Lead stands, as its page shows it.
+ *
+ * @return array{lead: string, cadence: string|null, next: string|null}
+ */
+function leadStanding(): array
+{
+    $standing = [];
+
+    test()->actingAs(test()->owner)
+        ->get(route('leads.show', test()->lead))
+        ->assertInertia(function ($page) use (&$standing) {
+            $props = $page->toArray()['props'];
+            $standing = [
+                'lead' => $props['lead']['status'],
+                'cadence' => $props['cadence']['status'],
+                'next' => $props['cadence']['next_follow_up_on'],
+            ];
+        });
+
+    Auth::logout();
+
+    return $standing;
+}
+
+function receiveGreeting(string $text = 'Agradecemos o contato, retornaremos em breve.'): void
+{
+    reportToAgent(['text' => $text]);
+    runAgentJob();
+}
+
+const FOLLOWING = ['lead' => 'contacted', 'cadence' => 'active', 'next' => '2026-12-09'];
+
+const ANSWERED = ['lead' => 'conversation', 'cadence' => 'replied', 'next' => null];
+
+describe('automated greeting', function () {
+    beforeEach(fn () => startCadence());
+
+    test('the Agent stays silent and the Cadence continues, in any Response mode', function (ResponseMode $mode) {
+        $this->setting->update(['default_response_mode' => $mode]);
+        fakeAgentOutcomes(['outcome' => 'automated_greeting', 'reply' => '']);
+
+        receiveGreeting();
+
+        expect(leadStanding())->toBe(FOLLOWING)
+            ->and(messagesSentToGateway())->toHaveCount(1)
+            ->and(Suggestion::query()->count())->toBe(0);
+    })->with(ResponseMode::cases());
+
+    test('also while an Attention request is open', function () {
+        fakeAgentOutcomes(['outcome' => 'automated_greeting']);
+        reportToAgent(['text' => 'Retornaremos em breve.']);
+        theConversation()->requestAttention('Pediu uma pessoa');
+
+        runAgentJob();
+
+        expect(leadStanding())->toBe(FOLLOWING)
+            ->and(attentionReason())->toBe('Pediu uma pessoa');
+    });
+
+    test('a greeting split into several messages is taken as one, and so is a later one', function () {
+        fakeAgentOutcomes(['outcome' => 'automated_greeting'], ['outcome' => 'automated_greeting']);
+        reportToAgent(['text' => 'Olá!']);
+        receiveGreeting('Digite 1 para vendas.');
+
+        expect(leadStanding())->toBe(FOLLOWING);
+
+        $this->travel(1)->minutes();
+        receiveGreeting('Estamos fora do horário.');
+
+        expect(leadStanding())->toBe(FOLLOWING);
+    });
+
+    test('a greeting after a real reply changes nothing', function () {
+        fakeAgentOutcomes([], ['outcome' => 'automated_greeting']);
+        reportToAgent();
+        runAgentJob();
+        $this->travel(1)->minutes();
+
+        receiveGreeting();
+
+        expect(leadStanding())->toBe(ANSWERED);
+    });
+
+    test('a real reply after the greeting ends the Cadence', function () {
+        fakeAgentOutcomes(['outcome' => 'automated_greeting'], []);
+        receiveGreeting();
+        $this->travel(1)->minutes();
+
+        reportToAgent(['text' => 'Oi, sou o João. Quanto custa?']);
+        runAgentJob();
+
+        expect(leadStanding())->toBe(ANSWERED);
+        ConversationAgent::assertPrompted(fn (AgentPrompt $prompt): bool => $prompt->prompt === 'Oi, sou o João. Quanto custa?');
+    });
+
+    test('a Lead the User put back after a reply also continues', function () {
+        fakeAgentOutcomes([], ['outcome' => 'automated_greeting']);
+        reportToAgent();
+        runAgentJob();
+        $this->actingAs($this->owner)->post(route('leads.cadence.store', $this->lead))->assertRedirect();
+        Auth::logout();
+        $this->travel(1)->minutes();
+
+        receiveGreeting();
+
+        expect(leadStanding()['cadence'])->toBe('active');
+    });
+
+    test('without a configured provider any reply ends the Cadence', function (ResponseMode $mode) {
+        $this->setting->update(['model' => null, 'default_response_mode' => $mode]);
+        ConversationAgent::fake()->preventStrayPrompts();
+
+        receiveGreeting();
+
+        ConversationAgent::assertNeverPrompted();
+        expect(leadStanding())->toBe(ANSWERED);
+    })->with(ResponseMode::cases());
+
+    test('a manual Conversation gets neither a reply nor an Attention request', function (array $outcome) {
+        $this->setting->update(['default_response_mode' => ResponseMode::MANUAL]);
+        fakeAgentOutcomes($outcome);
+        reportToAgent();
+
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toHaveCount(1)
+            ->and(Suggestion::query()->count())->toBe(0)
+            ->and(attentionReason())->toBeNull()
+            ->and(leadStanding())->toBe(ANSWERED);
+    })->with([
+        'reply' => [[]],
+        'needs attention' => [['outcome' => 'needs_attention', 'reason' => 'Pediu uma pessoa']],
+        'provider failure' => [['outcome' => 'move_to_won']],
+    ]);
+
+    test('a greeting does not count as a reply for stalled Conversations', function () {
+        fakeAgentOutcomes(['outcome' => 'automated_greeting']);
+        receiveGreeting();
+        $this->travel(4)->days();
+
+        $this->actingAs($this->owner)
+            ->get(route('dashboard'))
+            ->assertInertia(fn ($page) => $page->has('stalledConversations', 0));
+    });
+
+    test('a greeting classified before the first message is recorded does not keep the Lead out', function () {
+        Conversation::query()->delete();
+        LeadCadence::query()->delete();
+        CampaignRecipient::query()->delete();
+        $this->lead->refresh()->update(['status' => LeadStatus::NEW]);
+        fakeAgentOutcomes(['outcome' => 'automated_greeting']);
+        receiveGreeting();
+
+        firstContact();
+
+        expect(leadStanding()['cadence'])->toBe('active');
+    });
+});
+
+/**
+ * @return Collection<int, Message>
+ */
+function inboundMessages(): Collection
+{
+    return Message::query()->where('direction', 'inbound')->orderBy('id')->get();
+}
+
+/**
+ * The User says whether a message is an automated greeting.
+ */
+function classifyByHand(Message $message, bool $isGreeting, ?int $conversationId = null): TestResponse
+{
+    $route = route(
+        'conversations.messages.automated-greeting.'.($isGreeting ? 'update' : 'destroy'),
+        [$conversationId ?? $message->conversation_id, $message],
+    );
+
+    $response = test()->actingAs(test()->owner)->{$isGreeting ? 'put' : 'delete'}($route);
+
+    Auth::logout();
+
+    return $response;
+}
+
+describe('correcting the classification by hand', function () {
+    beforeEach(fn () => startCadence());
+
+    test('a greeting that was a person ends the Cadence', function () {
+        fakeAgentOutcomes(['outcome' => 'automated_greeting']);
+        receiveGreeting();
+
+        classifyByHand(inboundMessages()->sole(), false)->assertRedirect();
+
+        expect(leadStanding())->toBe(ANSWERED)
+            ->and(inboundMessages()->sole()->is_automated_greeting)->toBeFalse();
+    });
+
+    test('a reply that was a greeting puts the Lead back and drops the draft', function () {
+        $this->setting->update(['default_response_mode' => ResponseMode::SUGGESTION]);
+        fakeAgentOutcomes();
+        receiveGreeting();
+
+        classifyByHand(inboundMessages()->sole(), true)->assertRedirect();
+
+        expect(leadStanding())->toBe(FOLLOWING)
+            ->and(inboundMessages()->sole()->is_automated_greeting)->toBeTrue()
+            ->and(Suggestion::query()->count())->toBe(0);
+    });
+
+    test('the Lead stays answered while any of its messages is a reply', function () {
+        $this->setting->delete();
+        reportToAgent(['text' => 'Olá!']);
+        reportToAgent(['text' => 'Digite 1 para vendas.']);
+        [$first, $second] = inboundMessages()->all();
+
+        classifyByHand($first, true);
+
+        expect(leadStanding())->toBe(ANSWERED);
+
+        classifyByHand($second, true);
+
+        expect(leadStanding())->toBe(FOLLOWING);
+
+        classifyByHand($second, false);
+        classifyByHand($first, false);
+        classifyByHand($second, true);
+
+        expect(leadStanding())->toBe(ANSWERED);
+    });
+
+    test('a Lead already won stays out', function () {
+        $this->setting->delete();
+        reportToAgent();
+        $this->lead->refresh()->update(['status' => LeadStatus::WON]);
+
+        classifyByHand(inboundMessages()->sole(), true);
+
+        expect(leadStanding())->toMatchArray(['lead' => 'won', 'cadence' => 'replied']);
+    });
+
+    test('only what the Lead sent, in that Conversation, can be classified', function () {
+        reportToAgent();
+        $sent = Message::query()->where('direction', 'outbound')->sole();
+        $other = Conversation::factory()->create(['user_id' => $this->owner->id]);
+
+        classifyByHand($sent, true)->assertNotFound();
+        classifyByHand(inboundMessages()->sole(), true, $other->id)->assertNotFound();
+
+        expect(Message::query()->where('is_automated_greeting', true)->count())->toBe(0);
     });
 });

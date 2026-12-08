@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $lead_id
  * @property MessageStatus $status
  * @property PulseWppErrorCode|null $error_code
+ * @property bool $is_automated_greeting
  * @property-read string|null $media_label
  */
 #[ScopedBy([MessageOwnerScope::class])]
@@ -49,10 +50,12 @@ class Message extends Model
         'lead_id',
         'status',
         'error_code',
+        'is_automated_greeting',
     ];
 
     protected $attributes = [
         'status' => MessageStatus::SENT->value,
+        'is_automated_greeting' => false,
     ];
 
     protected $hidden = [
@@ -73,7 +76,20 @@ class Message extends Model
             'sent_at' => 'datetime',
             'status' => MessageStatus::class,
             'error_code' => PulseWppErrorCode::class,
+            'is_automated_greeting' => 'boolean',
         ];
+    }
+
+    /**
+     * What the other side said, leaving out its automated greetings.
+     *
+     * @param  Builder<Message>  $query
+     */
+    #[Scope]
+    protected function replies(Builder $query): void
+    {
+        $query->where('direction', MessageDirection::INBOUND)
+            ->where('is_automated_greeting', false);
     }
 
     /**

@@ -48,6 +48,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `cadence.lead.entered` | info | `EnterCadenceAction`, a Lead's first message from Pulse (`status` is `replied` when it had already written) | `user_id`, `lead_id`, `status` |
 | `cadence.lead.added` | info | `AddLeadToCadenceAction`, added by hand | `user_id`, `lead_id` |
 | `cadence.lead.ended` | info | `EndCadenceAction`; `status` is `replied`, `removed` or `closed` | `user_id`, `lead_id`, `status` |
+| `cadence.lead.resumed` | info | `MarkAsAutomatedGreetingAction`, what had ended the Cadence was only an automated greeting | `user_id`, `lead_id` |
 | `cadence.lead.lost` | info | `CloseUnansweredLeadsAction`, no reply 3 days after the last step | `user_id`, `lead_id`, `reason` (`no_reply`) |
 | `follow_up.batch.automatic_stopped` | info | `SendFollowUpJob`, an automatic batch reached the end of its window or its daily limit; the rest stays due | `follow_up_batch_id`, `user_id`, `reason` (`window_closed` \| `daily_limit`) |
 | `follow_up.batch.started` | info | `StartFollowUpBatchAction` | `follow_up_batch_id`, `user_id`, `total` |
