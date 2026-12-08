@@ -15,9 +15,12 @@ use App\Http\Controllers\LeadImportController;
 use App\Http\Controllers\MessageTemplateController;
 use App\Http\Controllers\PipelineController;
 use App\Http\Controllers\PulseWppWebhookController;
+use App\Http\Controllers\SuggestionApprovalController;
+use App\Http\Controllers\SuggestionController;
 use App\Http\Controllers\WhatsAppConnectionController;
 use App\Http\Middleware\VerifyPulseWppSignature;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::inertia('/', 'Welcome')->name('home');
 
@@ -60,6 +63,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('conversations/{conversation}/response-mode', [ConversationResponseModeController::class, 'update'])->name('conversations.response-mode.update');
     Route::get('conversations/{conversation}/lead/create', [ConversationLeadController::class, 'create'])->name('conversations.lead.create');
     Route::post('conversations/{conversation}/lead', [ConversationLeadController::class, 'store'])->name('conversations.lead.store');
+
+    // A new message from the Lead may have dropped the draft on screen. 303, as
+    // this answers before the Inertia middleware would turn a 302 into one.
+    $suggestionGone = function () {
+        Inertia::flash('toast', ['type' => 'error', 'message' => __('Essa sugestão não está mais disponível.')]);
+
+        return back(303);
+    };
+
+    Route::post('suggestions/{suggestion}/approval', [SuggestionApprovalController::class, 'store'])->name('suggestions.approval.store')->missing($suggestionGone);
+    Route::delete('suggestions/{suggestion}', [SuggestionController::class, 'destroy'])->name('suggestions.destroy')->missing($suggestionGone);
 
     Route::get('whatsapp', [WhatsAppConnectionController::class, 'show'])->name('whatsapp.show');
     Route::post('whatsapp/connect', [WhatsAppConnectionController::class, 'connect'])->name('whatsapp.connect');

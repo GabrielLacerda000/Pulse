@@ -29,11 +29,11 @@ final class HandleAgentOutcomeAction
 
     private function reply(Conversation $conversation, string $reply, ResponseMode $mode): void
     {
-        // Suggestion mode sends nothing without the User's approval.
-        if ($mode !== ResponseMode::AUTOMATIC) {
-            return;
-        }
-
-        $this->sendMessage->execute($conversation, $reply, MessageAuthor::AGENT);
+        match ($mode) {
+            ResponseMode::AUTOMATIC => $this->sendMessage->execute($conversation, $reply, MessageAuthor::AGENT),
+            // Nothing goes to the Lead without the User's approval.
+            ResponseMode::SUGGESTION => $conversation->suggest($reply),
+            ResponseMode::MANUAL => null,
+        };
     }
 }

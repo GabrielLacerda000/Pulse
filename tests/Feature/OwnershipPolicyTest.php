@@ -5,6 +5,7 @@ use App\Models\CompanyKnowledge;
 use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\MessageTemplate;
+use App\Models\Suggestion;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\Route;
 beforeEach(function () {
     $this->actingAs(User::factory()->create());
 
-    foreach (['lead' => Lead::class, 'campaign' => Campaign::class, 'message_template' => MessageTemplate::class, 'conversation' => Conversation::class, 'company_knowledge' => CompanyKnowledge::class] as $parameter => $model) {
+    foreach (['lead' => Lead::class, 'campaign' => Campaign::class, 'message_template' => MessageTemplate::class, 'conversation' => Conversation::class, 'company_knowledge' => CompanyKnowledge::class, 'suggestion' => Suggestion::class] as $parameter => $model) {
         Route::bind($parameter, fn (string $id) => $model::withoutGlobalScopes()->findOrFail($id));
     }
 });
@@ -80,6 +81,17 @@ test('another user\'s conversation is forbidden even when the owner scope is ski
     $this->put(route('conversations.response-mode.update', $conversation), ['response_mode' => 'manual'])->assertForbidden();
 
     expect($conversation->messages()->withoutGlobalScopes()->count())->toBe(0);
+});
+
+test('another user\'s suggestion is forbidden even when the owner scope is skipped', function () {
+    $suggestion = Suggestion::factory()->create([
+        'conversation_id' => Conversation::factory()->create(['user_id' => User::factory()->create()->id])->id,
+    ]);
+
+    $this->post(route('suggestions.approval.store', $suggestion), ['content' => 'Oi'])->assertForbidden();
+    $this->delete(route('suggestions.destroy', $suggestion))->assertForbidden();
+
+    expect(Suggestion::withoutGlobalScopes()->find($suggestion->id))->not->toBeNull();
 });
 
 test('creating a lead on another user\'s conversation is forbidden even when the owner scope is skipped', function (string $method, string $routeName) {

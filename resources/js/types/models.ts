@@ -261,6 +261,16 @@ export type ConversationListItem = Conversation & {
     latest_message: Message | null;
 };
 
+export type Suggestion = {
+    id: number;
+    content: string;
+    created_at: string;
+};
+
+export type PendingSuggestion = Suggestion & {
+    conversation: Conversation;
+};
+
 export type DueFollowUp = {
     lead_id: number;
     company_name: string;
