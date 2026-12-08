@@ -38,6 +38,10 @@ return [
     'pulse_wpp' => [
         'base_url' => env('PULSE_WPP_BASE_URL'),
         'api_key' => env('PULSE_WPP_API_KEY'),
+        // The secret pulse-wpp signs its webhook with (its PULSE_WEBHOOK_SECRET).
+        'webhook_secret' => env('PULSE_WEBHOOK_SECRET'),
+        // The id of the User who owns the single gateway connection.
+        'owner_id' => env('PULSE_WPP_OWNER_ID'),
     ],
 
 ];
