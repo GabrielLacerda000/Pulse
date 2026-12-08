@@ -33,6 +33,7 @@ final class SendConversationMessageAction
         // Before sending, so an Agent answer in the making is dropped.
         if ($author === MessageAuthor::USER) {
             $conversation->update(['response_mode' => ResponseMode::MANUAL]);
+            $conversation->suggestion()->delete();
         }
 
         try {

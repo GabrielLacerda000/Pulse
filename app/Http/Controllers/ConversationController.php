@@ -36,6 +36,7 @@ class ConversationController extends Controller
         return Inertia::render('conversations/Show', [
             'conversation' => $conversation->load('lead'),
             'messages' => $conversation->messages()->orderBy('sent_at')->orderBy('id')->get(),
+            'suggestion' => $conversation->suggestion()->first(),
             'responseMode' => [
                 // Null while the Conversation follows the default.
                 'selected' => $conversation->isTakenOver() ? ResponseMode::MANUAL : $conversation->response_mode,

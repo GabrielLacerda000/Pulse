@@ -57,6 +57,7 @@ final class ReceivePulseWppMessageAction
             ]);
 
             $this->updateCadence($conversation, $message);
+            $this->dropStaleSuggestion($conversation, $message);
             $this->queueAgentReply($conversation, $message);
 
             return [$conversation, $message];
@@ -69,6 +70,23 @@ final class ReceivePulseWppMessageAction
             'direction' => $data->direction->value,
             'type' => $data->type->value,
         ]);
+    }
+
+    /**
+     * A draft no longer fits once the Lead writes again or the User answers
+     * from the phone.
+     */
+    private function dropStaleSuggestion(Conversation $conversation, Message $message): void
+    {
+        if (! $message->wasRecentlyCreated) {
+            return;
+        }
+
+        if ($message->direction === MessageDirection::INBOUND) {
+            $conversation->supersedeSuggestion();
+        } elseif ($message->author === MessageAuthor::USER) {
+            $conversation->suggestion()->delete();
+        }
     }
 
     /**

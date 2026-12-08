@@ -3,6 +3,7 @@
 use App\Ai\Agents\ConversationAgent;
 use App\Enums\LeadStatus;
 use App\Enums\MessageAuthor;
+use App\Enums\MessageStatus;
 use App\Enums\ResponseMode;
 use App\Jobs\ReplyAsAgentJob;
 use App\Jobs\SendCampaignRecipientJob;
@@ -14,6 +15,7 @@ use App\Models\CompanyKnowledge;
 use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\Message;
+use App\Models\Suggestion;
 use App\Models\User;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
@@ -387,5 +389,160 @@ describe('response mode', function () {
         $this->actingAs($this->owner)
             ->put(route('conversations.response-mode.update', theConversation()), ['response_mode' => 'loud'])
             ->assertSessionHasErrors('response_mode');
+    });
+});
+
+describe('suggestion mode', function () {
+    beforeEach(function () {
+        $this->setting->update(['default_response_mode' => ResponseMode::SUGGESTION]);
+        $this->actingAs($this->owner);
+    });
+
+    function theSuggestion(): Suggestion
+    {
+        return Suggestion::query()->sole();
+    }
+
+    function suggestAReply(string $text = 'Vocês entregam em Maceió?'): Suggestion
+    {
+        reportToAgent(['text' => $text]);
+        runAgentJob();
+
+        return theSuggestion();
+    }
+
+    test('the draft waits in the Conversation and nothing is sent', function () {
+        fakeAgentOutcomes();
+
+        $suggestion = suggestAReply();
+
+        expect(messagesSentToGateway())->toBe([]);
+        $this->get(route('conversations.show', theConversation()))
+            ->assertInertia(fn ($page) => $page
+                ->where('suggestion.id', $suggestion->id)
+                ->where('suggestion.content', 'Entregamos, sim!'));
+    });
+
+    test('approving sends the draft as the Agent\'s and the Agent keeps suggesting', function () {
+        fakeAgentOutcomes([], ['reply' => 'Até sexta.']);
+        $suggestion = suggestAReply();
+
+        $this->post(route('suggestions.approval.store', $suggestion), ['content' => $suggestion->content])
+            ->assertRedirect();
+
+        expect(messagesSentToGateway())->toBe(['Entregamos, sim!'])
+            ->and(Message::query()->where('direction', 'outbound')->sole()->author)->toBe(MessageAuthor::AGENT)
+            ->and(Suggestion::query()->count())->toBe(0);
+
+        $this->travel(1)->minutes();
+
+        expect(suggestAReply('Quando chega?')->content)->toBe('Até sexta.');
+    });
+
+    test('an edited draft is what gets sent, without making the Conversation manual', function () {
+        fakeAgentOutcomes();
+        $suggestion = suggestAReply();
+
+        $this->post(route('suggestions.approval.store', $suggestion), ['content' => 'Entregamos amanhã!']);
+
+        expect(messagesSentToGateway())->toBe(['Entregamos amanhã!']);
+        $this->get(route('conversations.show', theConversation()))
+            ->assertInertia(fn ($page) => $page
+                ->where('responseMode.selected', null)
+                ->where('suggestion', null));
+    });
+
+    test('a draft cannot be approved empty', function () {
+        fakeAgentOutcomes();
+        $suggestion = suggestAReply();
+
+        $this->post(route('suggestions.approval.store', $suggestion), ['content' => ' '])
+            ->assertSessionHasErrors('content');
+
+        expect(messagesSentToGateway())->toBe([])
+            ->and(Suggestion::query()->count())->toBe(1);
+    });
+
+    test('discarding sends nothing and the messages are not suggested for again', function () {
+        fakeAgentOutcomes([], []);
+        $suggestion = suggestAReply('Oi');
+
+        $this->delete(route('suggestions.destroy', $suggestion))->assertRedirect();
+
+        expect(Suggestion::query()->count())->toBe(0)
+            ->and(messagesSentToGateway())->toBe([]);
+
+        $this->travel(1)->minutes();
+        suggestAReply('Quando chega?');
+
+        ConversationAgent::assertPrompted(fn (AgentPrompt $prompt): bool => $prompt->prompt === 'Quando chega?');
+    });
+
+    test('a new inbound message discards the draft and the next one answers both', function () {
+        fakeAgentOutcomes([], ['reply' => 'Sim, e chega sexta.']);
+        suggestAReply('Vocês entregam?');
+        $this->travel(1)->minutes();
+
+        reportToAgent(['text' => 'Quando chega?']);
+
+        expect(Suggestion::query()->count())->toBe(0);
+
+        runAgentJob();
+
+        ConversationAgent::assertPrompted(fn (AgentPrompt $prompt): bool => $prompt->prompt === "Vocês entregam?\nQuando chega?");
+        expect(theSuggestion()->content)->toBe('Sim, e chega sexta.')
+            ->and(messagesSentToGateway())->toBe([]);
+    });
+
+    test('a draft that is gone cannot be approved', function () {
+        fakeAgentOutcomes();
+        $stale = suggestAReply();
+        reportToAgent(['text' => 'Esquece']);
+
+        $this->from(route('dashboard'))
+            ->post(route('suggestions.approval.store', $stale), ['content' => $stale->content])
+            ->assertRedirect(route('dashboard'))
+            ->assertInertiaFlash('toast.type', 'error');
+
+        expect(messagesSentToGateway())->toBe([]);
+    });
+
+    test('a reply by the User discards the draft', function (Closure $replyAsUser) {
+        fakeAgentOutcomes();
+        suggestAReply();
+
+        $replyAsUser();
+
+        expect(Suggestion::query()->count())->toBe(0);
+    })->with([
+        'from Pulse' => [fn () => test()->post(route('conversations.messages.store', theConversation()), ['content' => 'Eu respondo'])],
+        'from the phone' => [fn () => reportToAgent(['direction' => 'outbound', 'text' => 'Respondi do celular'])],
+    ]);
+
+    test('a rejected approval is kept as a failed message and the User is told', function () {
+        fakeAgentOutcomes();
+        $suggestion = suggestAReply();
+        Http::swap(new Factory);
+        Http::fake(['pulse-wpp.test/messages' => Http::response(['success' => false, 'error' => ['code' => 'MESSAGE_SEND_FAILED', 'message' => 'nope']], 502)]);
+
+        $this->post(route('suggestions.approval.store', $suggestion), ['content' => $suggestion->content])
+            ->assertInertiaFlash('toast.type', 'error');
+
+        expect(Message::query()->where('direction', 'outbound')->sole()->status)->toBe(MessageStatus::FAILED);
+    });
+
+    test('pending drafts appear on the dashboard, only the User\'s own', function () {
+        fakeAgentOutcomes();
+        $suggestion = suggestAReply();
+        Suggestion::factory()->create([
+            'conversation_id' => Conversation::factory()->create(['user_id' => User::factory()->create()->id])->id,
+        ]);
+
+        $this->get(route('dashboard'))->assertInertia(fn ($page) => $page
+            ->has('suggestions', 1)
+            ->where('suggestions.0.id', $suggestion->id)
+            ->where('suggestions.0.content', 'Entregamos, sim!')
+            ->where('suggestions.0.conversation.id', $suggestion->conversation_id)
+            ->where('suggestions.0.conversation.lead.company_name', $this->lead->company_name));
     });
 });

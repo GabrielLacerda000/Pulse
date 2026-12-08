@@ -93,6 +93,36 @@ class Conversation extends Model
     }
 
     /**
+     * Keeps the Agent's reply for the User to approve. Call it on the instance
+     * read before the pending messages were marked as handled.
+     */
+    public function suggest(string $content): void
+    {
+        // Replaced rather than updated, so an approval of the old draft misses.
+        $this->suggestion()->delete();
+        $this->suggestion()->create([
+            'content' => $content,
+            'previous_handled_message_id' => $this->agent_handled_message_id,
+        ]);
+    }
+
+    /**
+     * A newer message from the Lead makes the draft stale: it is dropped and
+     * the messages it answered await an answer again.
+     */
+    public function supersedeSuggestion(): void
+    {
+        $suggestion = $this->suggestion()->first();
+
+        if ($suggestion === null) {
+            return;
+        }
+
+        $this->update(['agent_handled_message_id' => $suggestion->previous_handled_message_id]);
+        $suggestion->delete();
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function user(): BelongsTo
@@ -114,6 +144,14 @@ class Conversation extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(Message::class);
+    }
+
+    /**
+     * @return HasOne<Suggestion, $this>
+     */
+    public function suggestion(): HasOne
+    {
+        return $this->hasOne(Suggestion::class);
     }
 
     /**

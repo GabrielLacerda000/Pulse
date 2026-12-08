@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\DescribeRunningSendAction;
 use App\Actions\ListDueFollowUpsAction;
 use App\Actions\ListFailedFollowUpsAction;
+use App\Actions\ListPendingSuggestionsAction;
 use App\Actions\ListStalledConversationsAction;
 use App\Data\WhatsAppStatusData;
 use App\Exceptions\PulseWppException;
@@ -22,12 +23,14 @@ class DashboardController extends Controller
         ListDueFollowUpsAction $listDueFollowUps,
         ListFailedFollowUpsAction $listFailedFollowUps,
         ListStalledConversationsAction $listStalledConversations,
+        ListPendingSuggestionsAction $listPendingSuggestions,
         DescribeRunningSendAction $describeRunningSend,
         PulseWppClient $client,
     ): Response {
         $userId = (int) Auth::id();
 
         return Inertia::render('Dashboard', [
+            'suggestions' => fn () => $listPendingSuggestions->execute($userId),
             'followUps' => fn () => $listDueFollowUps->execute($userId),
             'failedFollowUps' => fn () => $listFailedFollowUps->execute($userId),
             'stalledConversations' => fn () => $listStalledConversations->execute($userId),

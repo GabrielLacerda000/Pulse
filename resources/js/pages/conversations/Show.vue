@@ -5,6 +5,7 @@ import ConversationLeadPanel from '@/components/conversations/ConversationLeadPa
 import ConversationMessageBubble from '@/components/conversations/ConversationMessageBubble.vue';
 import ConversationReplyForm from '@/components/conversations/ConversationReplyForm.vue';
 import ConversationResponseModeSelect from '@/components/conversations/ConversationResponseModeSelect.vue';
+import ConversationSuggestion from '@/components/conversations/ConversationSuggestion.vue';
 import Heading from '@/components/Heading.vue';
 import { useConversationDisplay } from '@/composables/useConversationDisplay';
 import { dashboard } from '@/routes';
@@ -13,11 +14,13 @@ import type {
     ConversationDetail,
     ConversationResponseMode,
     Message,
+    Suggestion,
 } from '@/types';
 
 const props = defineProps<{
     conversation: ConversationDetail;
     messages: Message[];
+    suggestion: Suggestion | null;
     responseMode: ConversationResponseMode;
 }>();
 
@@ -33,7 +36,9 @@ defineOptions({
 
 const { conversationTitle, formatPhoneDisplay } = useConversationDisplay();
 
-usePoll(5000, { only: ['conversation', 'messages', 'responseMode'] });
+usePoll(5000, {
+    only: ['conversation', 'messages', 'suggestion', 'responseMode'],
+});
 
 const history = useTemplateRef<HTMLDivElement>('history');
 
@@ -67,6 +72,12 @@ watch(() => props.messages.length, scrollToLatest, { flush: 'post' });
                         :message="message"
                     />
                 </div>
+
+                <ConversationSuggestion
+                    v-if="props.suggestion"
+                    :key="props.suggestion.id"
+                    :suggestion="props.suggestion"
+                />
 
                 <ConversationReplyForm
                     :key="props.conversation.id"

@@ -2,6 +2,7 @@
 import { Head, usePoll } from '@inertiajs/vue3';
 import DashboardFailedFollowUps from '@/components/dashboard/DashboardFailedFollowUps.vue';
 import DashboardFollowUps from '@/components/dashboard/DashboardFollowUps.vue';
+import DashboardPendingSuggestions from '@/components/dashboard/DashboardPendingSuggestions.vue';
 import DashboardRunningSend from '@/components/dashboard/DashboardRunningSend.vue';
 import DashboardStalledConversations from '@/components/dashboard/DashboardStalledConversations.vue';
 import DashboardWhatsAppStatus from '@/components/dashboard/DashboardWhatsAppStatus.vue';
@@ -11,11 +12,13 @@ import type {
     ConversationListItem,
     DueFollowUp,
     FailedFollowUp,
+    PendingSuggestion,
     RunningSend,
     WhatsAppStatus,
 } from '@/types';
 
 defineProps<{
+    suggestions: PendingSuggestion[];
     followUps: DueFollowUp[];
     failedFollowUps: FailedFollowUp[];
     stalledConversations: ConversationListItem[];
@@ -36,6 +39,7 @@ defineOptions({
 
 usePoll(10000, {
     only: [
+        'suggestions',
         'followUps',
         'failedFollowUps',
         'stalledConversations',
@@ -57,6 +61,7 @@ usePoll(10000, {
         </div>
 
         <div class="grid items-start gap-4 lg:grid-cols-2">
+            <DashboardPendingSuggestions :suggestions="suggestions" />
             <DashboardFollowUps :follow-ups="followUps" />
             <DashboardFailedFollowUps :follow-ups="failedFollowUps" />
             <DashboardStalledConversations
