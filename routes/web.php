@@ -1,14 +1,23 @@
 <?php
 
 use App\Http\Controllers\CampaignController;
+use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\LeadImportController;
 use App\Http\Controllers\MessageTemplateController;
 use App\Http\Controllers\PipelineController;
+use App\Http\Controllers\PulseWppWebhookController;
 use App\Http\Controllers\WhatsAppConnectionController;
+use App\Http\Middleware\VerifyPulseWppSignature;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
+
+// Called by pulse-wpp, which has no session or CSRF token: the signature is the authentication.
+Route::post('webhooks/pulse-wpp', PulseWppWebhookController::class)
+    ->withoutMiddleware('web')
+    ->middleware(VerifyPulseWppSignature::class)
+    ->name('webhooks.pulse-wpp');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'Dashboard')->name('dashboard');
@@ -31,6 +40,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('campaigns', CampaignController::class)->only(['index', 'show', 'create', 'store', 'edit', 'update', 'destroy']);
     Route::get('campaigns/{campaign}/progress', [CampaignController::class, 'progress'])->name('campaigns.progress');
     Route::post('campaigns/{campaign}/start', [CampaignController::class, 'start'])->name('campaigns.start');
+
+    Route::resource('conversations', ConversationController::class)->only(['index', 'show']);
 
     Route::get('whatsapp', [WhatsAppConnectionController::class, 'show'])->name('whatsapp.show');
     Route::post('whatsapp/connect', [WhatsAppConnectionController::class, 'connect'])->name('whatsapp.connect');

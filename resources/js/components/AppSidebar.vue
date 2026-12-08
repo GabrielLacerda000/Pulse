@@ -6,6 +6,7 @@ import {
     Megaphone,
     MessageCircle,
     MessageSquareText,
+    MessagesSquare,
     Users,
 } from '@lucide/vue';
 import AppLogo from '@/components/AppLogo.vue';
@@ -23,6 +24,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { index as campaignsIndex } from '@/routes/campaigns';
+import { index as conversationsIndex } from '@/routes/conversations';
 import { index as leadsIndex } from '@/routes/leads';
 import { index as messageTemplatesIndex } from '@/routes/message-templates';
 import { index as pipelineIndex } from '@/routes/pipeline';
@@ -44,6 +46,11 @@ const mainNavItems: NavItem[] = [
         title: 'Pipeline',
         href: pipelineIndex(),
         icon: Kanban,
+    },
+    {
+        title: 'Conversas',
+        href: conversationsIndex(),
+        icon: MessagesSquare,
     },
     {
         title: 'Modelos de mensagem',
