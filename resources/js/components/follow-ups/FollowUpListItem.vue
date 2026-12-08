@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { Badge } from '@/components/ui/badge';
+import FollowUpDueBadge from '@/components/follow-ups/FollowUpDueBadge.vue';
 import { Checkbox } from '@/components/ui/checkbox';
 import { usePhoneMask } from '@/composables/usePhoneMask';
 import { show as showLead } from '@/routes/leads';
@@ -16,10 +16,6 @@ const emit = defineEmits<{
 }>();
 
 const { formatPhoneDisplay } = usePhoneMask();
-
-function formatDay(value: string): string {
-    return value.split('-').reverse().join('/');
-}
 </script>
 
 <template>
@@ -47,15 +43,7 @@ function formatDay(value: string): string {
                     Etapa {{ followUp.step_number }} de
                     {{ followUp.total_steps }}
                 </span>
-                <Badge
-                    :variant="followUp.is_overdue ? 'destructive' : 'secondary'"
-                >
-                    {{
-                        followUp.is_overdue
-                            ? `Atrasado desde ${formatDay(followUp.due_on)}`
-                            : 'Para hoje'
-                    }}
-                </Badge>
+                <FollowUpDueBadge :follow-up="followUp" />
             </div>
             <p
                 class="rounded-lg bg-muted px-3 py-2 text-sm break-words whitespace-pre-wrap"

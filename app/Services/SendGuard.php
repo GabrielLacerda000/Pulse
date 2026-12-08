@@ -33,15 +33,21 @@ final class SendGuard
 
     public function running(int $userId): ?RunningSend
     {
-        if (Campaign::query()->where('user_id', $userId)->where('status', CampaignStatus::RUNNING)->exists()) {
-            return RunningSend::CAMPAIGN;
-        }
+        return match (true) {
+            $this->runningCampaign($userId) !== null => RunningSend::CAMPAIGN,
+            $this->runningFollowUpBatch($userId) !== null => RunningSend::FOLLOW_UP_BATCH,
+            default => null,
+        };
+    }
 
-        if (FollowUpBatch::query()->where('user_id', $userId)->where('status', FollowUpBatchStatus::RUNNING)->exists()) {
-            return RunningSend::FOLLOW_UP_BATCH;
-        }
+    public function runningCampaign(int $userId): ?Campaign
+    {
+        return Campaign::query()->where('user_id', $userId)->where('status', CampaignStatus::RUNNING)->first();
+    }
 
-        return null;
+    public function runningFollowUpBatch(int $userId): ?FollowUpBatch
+    {
+        return FollowUpBatch::query()->where('user_id', $userId)->where('status', FollowUpBatchStatus::RUNNING)->first();
     }
 
     /**

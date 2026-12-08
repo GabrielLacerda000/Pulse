@@ -3,6 +3,7 @@
 namespace App\Data;
 
 use App\Enums\MessageDirection;
+use App\Enums\MessageOrigin;
 use App\Enums\MessageType;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
@@ -17,7 +18,7 @@ class PulseWppMessageData extends Data
         public readonly string $messageId,
         public readonly string $phone,
         public readonly MessageDirection $direction,
-        public readonly string $origin,
+        public readonly ?MessageOrigin $origin,
         public readonly MessageType $type,
         public readonly ?string $text,
         public readonly CarbonImmutable $timestamp,

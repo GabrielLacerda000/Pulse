@@ -186,6 +186,8 @@ export type LeadCadence = {
     /** Chosen for automatic sending on its own. */
     is_automatic: boolean;
     automatic_for_all: boolean;
+    /** The business's clock, for showing instants as its days. */
+    timezone: string;
 };
 
 export type FollowUpAutomation = {
@@ -279,6 +281,13 @@ export type Suggestion = {
 
 export type PendingSuggestion = Suggestion & {
     conversation: Conversation;
+};
+
+/** Seconds between the messages of a bulk send. */
+export type DelaySeconds = {
+    floor: number;
+    min: number;
+    max: number;
 };
 
 export type DueFollowUp = {

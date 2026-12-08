@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Collection;
  */
 final class ListStalledConversationsAction
 {
-    private const int STALLED_AFTER_DAYS = 3;
+    public const int STALLED_AFTER_DAYS = 3;
 
     /**
      * @return Collection<int, Conversation>

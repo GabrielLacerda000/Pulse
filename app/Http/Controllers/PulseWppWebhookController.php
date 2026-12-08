@@ -7,6 +7,7 @@ use App\Concerns\LogsStructuredEvents;
 use App\Concerns\RunsAsOwner;
 use App\Data\PulseWppMessageData;
 use App\Enums\MessageDirection;
+use App\Enums\MessageOrigin;
 use App\Enums\MessageType;
 use App\Http\Requests\PulseWppWebhookRequest;
 use App\Models\User;
@@ -61,7 +62,7 @@ class PulseWppWebhookController extends Controller
             messageId: $payload['messageId'],
             phone: $payload['phone'],
             direction: MessageDirection::from($payload['direction']),
-            origin: $payload['origin'],
+            origin: MessageOrigin::tryFrom($payload['origin']),
             type: MessageType::tryFrom($payload['type']) ?? MessageType::OTHER,
             text: $payload['text'] ?? null,
             timestamp: CarbonImmutable::parse($payload['timestamp'])->utc(),

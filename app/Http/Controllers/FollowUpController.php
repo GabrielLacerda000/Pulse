@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\ListDueFollowUpsAction;
-use App\Enums\FollowUpBatchStatus;
+use App\Http\Requests\StoreFollowUpBatchRequest;
 use App\Models\FollowUpBatch;
 use App\Models\FollowUpSetting;
 use App\Services\SendGuard;
@@ -22,9 +22,14 @@ class FollowUpController extends Controller
 
         return Inertia::render('follow-ups/Index', [
             'followUps' => $listDueFollowUps->execute($userId),
+            'delaySeconds' => [
+                'floor' => StoreFollowUpBatchRequest::MIN_DELAY_SECONDS,
+                'min' => FollowUpBatch::DEFAULT_DELAY_MIN_SECONDS,
+                'max' => FollowUpBatch::DEFAULT_DELAY_MAX_SECONDS,
+            ],
             'dailyLimit' => FollowUpSetting::forUser($userId)->daily_limit,
             'blockedReason' => $guard->blockedReason($userId),
-            'runningBatch' => FollowUpBatch::query()->where('status', FollowUpBatchStatus::RUNNING)->first()?->progressCounts(),
+            'runningBatch' => $guard->runningFollowUpBatch($userId)?->progressCounts(),
         ]);
     }
 }

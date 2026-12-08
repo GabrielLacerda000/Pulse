@@ -8,6 +8,7 @@ use App\Enums\AgentOutcome;
 use App\Enums\AttentionTrigger;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageStatus;
+use App\Enums\OptOutSource;
 use App\Enums\ResponseMode;
 use App\Models\Conversation;
 use App\Models\Message;
@@ -60,7 +61,7 @@ final class HandleAgentOutcomeAction
      */
     private function optOut(Conversation $conversation, AgentOutcomeData $outcome, ResponseMode $mode): void
     {
-        $optOut = $this->recordOptOut->execute($conversation->phone, 'agent');
+        $optOut = $this->recordOptOut->execute($conversation->phone, OptOutSource::AGENT);
 
         if ($optOut->confirmed_at !== null) {
             return;

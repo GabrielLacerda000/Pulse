@@ -162,6 +162,7 @@ describe('things that need action', function () {
         ]);
 
         $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('stalledAfterDays', 3)
             ->has('stalledConversations', 2)
             ->where('stalledConversations.0.lead.company_name', 'Parada há mais tempo')
             ->where('stalledConversations.0.latest_message.direction', 'outbound')

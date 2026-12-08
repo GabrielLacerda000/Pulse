@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\RecordOptOutAction;
 use App\Actions\UndoOptOutAction;
+use App\Enums\OptOutSource;
 use App\Models\Lead;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -25,7 +26,7 @@ class LeadOptOutController extends Controller
             return back();
         }
 
-        $action->execute($phone, 'user');
+        $action->execute($phone, OptOutSource::USER);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Opt-out registrado. Campanhas e follow-ups não serão enviados a este número.')]);
 

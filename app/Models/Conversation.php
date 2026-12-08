@@ -116,11 +116,20 @@ class Conversation extends Model
     }
 
     /**
+     * The mode chosen for this Conversation, or null while it follows the
+     * User's default.
+     */
+    public function selectedResponseMode(): ?ResponseMode
+    {
+        return $this->isTakenOver() ? ResponseMode::MANUAL : $this->response_mode;
+    }
+
+    /**
      * @param  ResponseMode  $default  The User's default mode.
      */
     public function effectiveResponseMode(ResponseMode $default): ResponseMode
     {
-        return $this->isTakenOver() ? ResponseMode::MANUAL : $this->response_mode ?? $default;
+        return $this->selectedResponseMode() ?? $default;
     }
 
     /**

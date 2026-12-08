@@ -5,15 +5,17 @@ import { computed, watch } from 'vue';
 import FollowUpListItem from '@/components/follow-ups/FollowUpListItem.vue';
 import FollowUpSendDialog from '@/components/follow-ups/FollowUpSendDialog.vue';
 import Heading from '@/components/Heading.vue';
+import SendProgressSummary from '@/components/SendProgressSummary.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useFollowUpSelection } from '@/composables/useFollowUpSelection';
 import { dashboard } from '@/routes';
 import { index } from '@/routes/follow-ups';
-import type { DueFollowUp, FollowUpBatchProgress } from '@/types';
+import type { DelaySeconds, DueFollowUp, FollowUpBatchProgress } from '@/types';
 
 const props = defineProps<{
     followUps: DueFollowUp[];
     dailyLimit: number;
+    delaySeconds: DelaySeconds;
     blockedReason: string | null;
     runningBatch: FollowUpBatchProgress | null;
 }>();
@@ -59,17 +61,14 @@ watch(
             <FollowUpSendDialog
                 :lead-ids="selectedIds"
                 :blocked-reason="blockedReason"
+                :delay-seconds="delaySeconds"
             />
         </div>
 
         <Alert v-if="runningBatch">
             <AlertTitle>Envio em andamento</AlertTitle>
             <AlertDescription>
-                {{ runningBatch.total - runningBatch.pending }} de
-                {{ runningBatch.total }} processados ({{
-                    runningBatch.sent
-                }}
-                enviados, {{ runningBatch.failed }} com falha).
+                <SendProgressSummary :progress="runningBatch" />
             </AlertDescription>
         </Alert>
 

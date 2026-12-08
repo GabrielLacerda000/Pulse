@@ -43,9 +43,6 @@ class ReplyAsAgentJob implements ShouldQueue
     /** Below the queue's retry_after. */
     public int $timeout = 120;
 
-    /** Agent replies a Conversation may get within an hour, against bot loops. */
-    private const int HOURLY_REPLY_LIMIT = 10;
-
     public function __construct(
         public readonly int $conversationId,
         public readonly int $messageId,
@@ -396,7 +393,7 @@ class ReplyAsAgentJob implements ShouldQueue
             ->where('author', MessageAuthor::AGENT)
             ->where('status', MessageStatus::SENT)
             ->where('sent_at', '>', now()->subHour())
-            ->count() >= self::HOURLY_REPLY_LIMIT;
+            ->count() >= AttentionTrigger::HOURLY_REPLY_LIMIT;
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Concerns\LogsStructuredEvents;
 use App\Enums\LeadStatus;
 use App\Enums\LostReason;
+use App\Enums\OptOutSource;
 use App\Models\OptOut;
 use App\Models\Suggestion;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,9 +29,8 @@ final class RecordOptOutAction
 
     /**
      * @param  string  $phone  Digits only, with country code.
-     * @param  string  $source  Who noticed it: `agent` or `user`.
      */
-    public function execute(string $phone, string $source): OptOut
+    public function execute(string $phone, OptOutSource $source): OptOut
     {
         $userId = (int) Auth::id();
 
@@ -59,7 +59,7 @@ final class RecordOptOutAction
             $this->logEvent('opt_out.recorded', [
                 'user_id' => $userId,
                 'opt_out_id' => $optOut->id,
-                'source' => $source,
+                'source' => $source->value,
             ]);
         }
 

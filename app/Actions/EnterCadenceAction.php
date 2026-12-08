@@ -5,7 +5,6 @@ namespace App\Actions;
 use App\Concerns\LogsStructuredEvents;
 use App\Enums\CadenceStatus;
 use App\Enums\CampaignRecipientStatus;
-use App\Enums\LeadStatus;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageStatus;
 use App\Models\CampaignRecipient;
@@ -34,7 +33,7 @@ final class EnterCadenceAction
 
     private function enterIfFirstMessage(Lead $lead, Conversation $conversation, Message $message): void
     {
-        if (! in_array($lead->status, [LeadStatus::NEW, LeadStatus::CONTACTED], true) || $lead->isOptedOut()) {
+        if (! $lead->status->precedesConversation() || $lead->isOptedOut()) {
             return;
         }
 

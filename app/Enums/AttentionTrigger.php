@@ -19,6 +19,9 @@ enum AttentionTrigger: string
     case UNRECORDED_REPLY = 'unrecorded_reply';
     case OPTED_OUT = 'opted_out';
 
+    /** Agent replies a Conversation may get within an hour, against bot loops. */
+    public const int HOURLY_REPLY_LIMIT = 10;
+
     /**
      * What the User reads.
      */
@@ -30,7 +33,7 @@ enum AttentionTrigger: string
             self::UNREADABLE => 'O Lead enviou um anexo sem texto.',
             self::AI_FAILURE => 'A IA não conseguiu responder.',
             self::NOT_CONFIGURED => 'O Agente não está configurado: salve o provedor, o modelo e a chave.',
-            self::LOOP_LIMIT => 'O Agente respondeu 10 vezes nesta conversa em menos de 1 hora.',
+            self::LOOP_LIMIT => 'O Agente respondeu '.self::HOURLY_REPLY_LIMIT.' vezes nesta conversa em menos de 1 hora.',
             self::LATE_DELIVERY => 'Uma mensagem do Lead chegou com mais de 1 hora de atraso.',
             self::INTERRUPTED => 'O Agente não conseguiu concluir a resposta.',
             self::UNRECORDED_REPLY => 'O Agente enviou uma resposta que não ficou registrada na conversa.',

@@ -110,6 +110,7 @@ describe('the due list', function () {
             ->where('followUps.1.content', 'Dia 3, Padaria Sol')
             ->where('followUps.1.is_overdue', false)
             ->where('dailyLimit', 30)
+            ->where('delaySeconds', ['floor' => 30, 'min' => 30, 'max' => 90])
             ->where('blockedReason', null)
             ->where('runningBatch', null));
 

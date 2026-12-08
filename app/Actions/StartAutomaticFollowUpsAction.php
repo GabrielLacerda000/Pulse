@@ -50,8 +50,8 @@ final class StartAutomaticFollowUpsAction
         try {
             $this->startBatch->execute(new FollowUpBatchData(
                 lead_ids: $leadIds,
-                delay_min_seconds: FollowUpBatch::AUTOMATIC_DELAY_MIN_SECONDS,
-                delay_max_seconds: FollowUpBatch::AUTOMATIC_DELAY_MAX_SECONDS,
+                delay_min_seconds: FollowUpBatch::DEFAULT_DELAY_MIN_SECONDS,
+                delay_max_seconds: FollowUpBatch::DEFAULT_DELAY_MAX_SECONDS,
                 is_automatic: true,
             ));
         } catch (FollowUpBatchBlockedException) {

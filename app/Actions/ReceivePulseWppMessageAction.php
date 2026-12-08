@@ -7,6 +7,7 @@ use App\Data\MessageData;
 use App\Data\PulseWppMessageData;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageDirection;
+use App\Enums\MessageOrigin;
 use App\Jobs\ReplyAsAgentJob;
 use App\Models\Conversation;
 use App\Models\Message;
@@ -144,7 +145,7 @@ final class ReceivePulseWppMessageAction
      */
     private function authorOf(PulseWppMessageData $data): ?MessageAuthor
     {
-        if ($data->direction === MessageDirection::OUTBOUND && $data->origin === 'phone') {
+        if ($data->direction === MessageDirection::OUTBOUND && $data->origin === MessageOrigin::PHONE) {
             return MessageAuthor::USER;
         }
 

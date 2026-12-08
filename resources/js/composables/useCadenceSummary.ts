@@ -6,14 +6,10 @@ import {
 } from '@/constants/cadenceStatus';
 import type { LeadCadence } from '@/types';
 
-const BUSINESS_TIMEZONE = 'America/Sao_Paulo';
-
-const instantFormatter = new Intl.DateTimeFormat('pt-BR', {
-    timeZone: BUSINESS_TIMEZONE,
-});
-
-function formatInstant(value: string | null): string {
-    return value ? instantFormatter.format(new Date(value)) : '—';
+function formatInstant(value: string | null, timeZone: string): string {
+    return value
+        ? new Intl.DateTimeFormat('pt-BR', { timeZone }).format(new Date(value))
+        : '—';
 }
 
 /** A calendar day, so it is not shifted by any time zone. */
@@ -40,11 +36,11 @@ export function useCadenceSummary(cadence: MaybeRefOrGetter<LeadCadence>) {
             },
             {
                 label: 'Primeiro contato',
-                value: formatInstant(state.first_contact_at),
+                value: formatInstant(state.first_contact_at, state.timezone),
             },
             {
                 label: 'Último contato',
-                value: formatInstant(state.last_contact_at),
+                value: formatInstant(state.last_contact_at, state.timezone),
             },
             {
                 label: 'Próximo follow-up',

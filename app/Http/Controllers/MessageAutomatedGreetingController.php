@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\MarkAsAutomatedGreetingAction;
-use App\Actions\RegisterLeadReplyAction;
+use App\Actions\UnmarkAutomatedGreetingAction;
 use App\Enums\MessageDirection;
 use App\Models\Conversation;
 use App\Models\Message;
@@ -31,14 +31,11 @@ class MessageAutomatedGreetingController extends Controller
     /**
      * The message is a reply after all.
      */
-    public function destroy(Conversation $conversation, Message $message, RegisterLeadReplyAction $registerReply): RedirectResponse
+    public function destroy(Conversation $conversation, Message $message, UnmarkAutomatedGreetingAction $action): RedirectResponse
     {
         $this->authorize('update', $conversation);
 
-        if ($message->is_automated_greeting) {
-            $message->update(['is_automated_greeting' => false]);
-            $registerReply->execute($conversation);
-        }
+        $action->execute($conversation, $message);
 
         return back();
     }

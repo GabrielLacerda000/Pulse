@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import SendProgressSummary from '@/components/SendProgressSummary.vue';
 import { Progress } from '@/components/ui/progress';
 import { show as showCampaign } from '@/routes/campaigns';
 import { index as followUpsIndex } from '@/routes/follow-ups';
@@ -10,15 +11,13 @@ const props = defineProps<{
     runningSend: RunningSend | null;
 }>();
 
-const processed = computed(() =>
-    props.runningSend ? props.runningSend.total - props.runningSend.pending : 0,
-);
+const percentage = computed(() => {
+    const send = props.runningSend;
 
-const percentage = computed(() =>
-    props.runningSend?.total
-        ? Math.round((processed.value / props.runningSend.total) * 100)
-        : 0,
-);
+    return send?.total
+        ? Math.round(((send.total - send.pending) / send.total) * 100)
+        : 0;
+});
 </script>
 
 <template>
@@ -46,10 +45,7 @@ const percentage = computed(() =>
             </Link>
             <Progress :model-value="percentage" />
             <p class="text-sm text-muted-foreground">
-                {{ processed }} de {{ runningSend.total }} processados ({{
-                    runningSend.sent
-                }}
-                enviados, {{ runningSend.failed }} com falha)
+                <SendProgressSummary :progress="runningSend" />
             </p>
         </template>
     </section>

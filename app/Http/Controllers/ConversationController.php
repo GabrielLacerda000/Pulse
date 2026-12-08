@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ResponseMode;
 use App\Models\Conversation;
 use App\Models\OptOut;
 use Illuminate\Database\Eloquent\Builder;
@@ -46,8 +45,7 @@ class ConversationController extends Controller
             'suggestion' => $conversation->suggestion()->first(),
             'isOptedOut' => $conversation->lead?->isOptedOut() ?? OptOut::covers($conversation->user_id, $conversation->phone),
             'responseMode' => [
-                // Null while the Conversation follows the default.
-                'selected' => $conversation->isTakenOver() ? ResponseMode::MANUAL : $conversation->response_mode,
+                'selected' => $conversation->selectedResponseMode(),
                 'default' => $request->user()->agentSetting()->firstOrNew()->default_response_mode,
             ],
         ]);
