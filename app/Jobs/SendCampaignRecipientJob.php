@@ -18,6 +18,7 @@ use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Lead;
 use App\Services\PulseWppClient;
+use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -129,6 +130,7 @@ final class SendCampaignRecipientJob implements ShouldQueue
 
         $whatsappMessageId = null;
         $errorCode = null;
+        $sentAt = now()->toImmutable();
 
         try {
             $whatsappMessageId = $client->sendMessage($this->recipient->phone, $rendered)->messageId;
@@ -155,7 +157,7 @@ final class SendCampaignRecipientJob implements ShouldQueue
                 'campaign_message_id' => $message->id,
             ]);
 
-            $this->recordInConversation($rendered, $whatsappMessageId);
+            $this->recordInConversation($rendered, $whatsappMessageId, $sentAt);
             $this->markLeadAsContacted();
         } else {
             $this->logEvent('campaign.recipient.failed', [
@@ -207,15 +209,16 @@ final class SendCampaignRecipientJob implements ShouldQueue
      * A failed write is logged and swallowed, as in markLeadAsContacted(). The
      * exception itself is not logged: it carries the message content.
      */
-    private function recordInConversation(string $content, ?string $whatsappMessageId): void
+    private function recordInConversation(string $content, ?string $whatsappMessageId, CarbonImmutable $sentAt): void
     {
         try {
-            $this->retryOnDatabaseLock(function () use ($content, $whatsappMessageId): void {
+            $this->retryOnDatabaseLock(function () use ($content, $whatsappMessageId, $sentAt): void {
                 app(RecordOutboundMessageAction::class)->execute(
                     app(FindOrCreateConversationAction::class)->execute($this->recipient->phone),
                     $content,
                     MessageAuthor::CAMPAIGN,
                     $whatsappMessageId,
+                    $sentAt,
                     $this->recipient->lead,
                 );
             });

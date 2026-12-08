@@ -36,13 +36,15 @@ final class SendConversationMessageAction
             $conversation->suggestion()->delete();
         }
 
+        $sentAt = now()->toImmutable();
+
         try {
             $whatsappMessageId = $this->client->sendMessage($conversation->phone, $content)->messageId;
         } catch (PulseWppException $exception) {
             $errorCode = $exception->errorCode;
         }
 
-        $message = $this->recordOutboundMessage->execute($conversation, $content, $author, $whatsappMessageId, $lead, $errorCode);
+        $message = $this->recordOutboundMessage->execute($conversation, $content, $author, $whatsappMessageId, $sentAt, $lead, $errorCode);
 
         // The Agent never moves Leads through the pipeline.
         if ($lead !== null && $errorCode === null && $author !== MessageAuthor::AGENT) {

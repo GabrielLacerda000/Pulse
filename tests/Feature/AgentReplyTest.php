@@ -389,6 +389,28 @@ describe('response mode', function () {
         expect(messagesSentToGateway())->toHaveCount(2);
     });
 
+    test('an answer written while Pulse was still waiting on the gateway is read', function () {
+        fakeAgentOutcomes();
+        // WhatsApp stamps the answer before the send's response gets back.
+        Http::swap(new Factory);
+        Http::fake(['pulse-wpp.test/messages' => function () {
+            test()->travel(5)->seconds();
+
+            return Http::response(['success' => true, 'messageId' => 'SENT'.Str::random(12)]);
+        }]);
+        $campaign = Campaign::factory()->create(['user_id' => $this->owner->id, 'status' => 'running']);
+        CampaignMessage::factory()->create(['campaign_id' => $campaign->id]);
+        $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'lead_id' => $this->lead->id, 'phone' => LEAD_PHONE]);
+        $this->freezeSecond();
+        $answeredAt = now()->addSecond()->toIso8601ZuluString('millisecond');
+        app()->call([new SendCampaignRecipientJob($recipient), 'handle']);
+
+        reportToAgent(['text' => 'Olá! Já te respondemos.', 'timestamp' => $answeredAt]);
+        runAgentJob();
+
+        ConversationAgent::assertPrompted(fn (AgentPrompt $prompt): bool => $prompt->prompt === 'Olá! Já te respondemos.');
+    });
+
     test('only a known mode can be chosen', function () {
         reportToAgent();
 
