@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Where the business keeps its calendar: Follow-up dates and sending hours.
+    'business_timezone' => 'America/Sao_Paulo',
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

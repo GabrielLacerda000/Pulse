@@ -11,4 +11,12 @@ enum LeadStatus: string
     case PROPOSAL = 'proposal';
     case WON = 'won';
     case LOST = 'lost';
+
+    /**
+     * Whether the pipeline ends here, won or lost.
+     */
+    public function isClosed(): bool
+    {
+        return $this === self::WON || $this === self::LOST;
+    }
 }

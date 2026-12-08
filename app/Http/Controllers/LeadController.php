@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\CreateLeadAction;
+use App\Actions\DescribeLeadCadenceAction;
 use App\Actions\RenderMessageTemplateAction;
 use App\Actions\UpdateLeadStatusAction;
 use App\Data\LeadData;
@@ -66,12 +67,13 @@ class LeadController extends Controller
     /**
      * Display the specified lead.
      */
-    public function show(Lead $lead, RenderMessageTemplateAction $action): Response
+    public function show(Lead $lead, RenderMessageTemplateAction $action, DescribeLeadCadenceAction $describeCadence): Response
     {
         $this->authorize('view', $lead);
 
         return Inertia::render('leads/Show', [
             'lead' => $lead,
+            'cadence' => $describeCadence->execute($lead),
             'messageTemplates' => $action->executeAllFor($lead, MessageTemplate::all()),
         ]);
     }

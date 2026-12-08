@@ -167,6 +167,24 @@ export type WhatsAppConnection = {
     qr: string | null;
 };
 
+export type CadenceStatus = 'active' | 'replied' | 'removed' | 'closed';
+
+export type LeadCadence = {
+    /** Null when the Lead never entered the Cadence. */
+    status: CadenceStatus | null;
+    first_contact_at: string | null;
+    last_contact_at: string | null;
+    next_follow_up_on: string | null;
+    current_step: number | null;
+    total_steps: number;
+    can_add: boolean;
+};
+
+export type CadenceStep = {
+    day: number;
+    content: string;
+};
+
 export type ResponseMode = 'automatic' | 'suggestion' | 'manual';
 
 export type AgentSettings = {

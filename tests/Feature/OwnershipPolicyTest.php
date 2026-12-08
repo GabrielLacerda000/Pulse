@@ -36,6 +36,8 @@ test('another user\'s lead is forbidden even when the owner scope is skipped', f
     ['put', 'leads.update'],
     ['patch', 'leads.notes.update'],
     ['patch', 'leads.status.update'],
+    ['post', 'leads.cadence.store'],
+    ['delete', 'leads.cadence.destroy'],
     ['delete', 'leads.destroy'],
 ]);
 
