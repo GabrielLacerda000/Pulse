@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Head, Link, router, usePoll } from '@inertiajs/vue3';
+import { Head, router, usePoll } from '@inertiajs/vue3';
+import ConversationListRow from '@/components/conversations/ConversationListRow.vue';
+import ConversationMessagePreview from '@/components/conversations/ConversationMessagePreview.vue';
 import Heading from '@/components/Heading.vue';
 import LeadsPagination from '@/components/LeadsPagination.vue';
 import { Button } from '@/components/ui/button';
-import { useConversationDisplay } from '@/composables/useConversationDisplay';
 import { dashboard } from '@/routes';
-import { index, show } from '@/routes/conversations';
+import { index } from '@/routes/conversations';
 import type { ConversationListItem, Paginated } from '@/types';
 
 const props = defineProps<{
@@ -21,8 +22,6 @@ defineOptions({
         ],
     },
 });
-
-const { conversationTitle, formatMessageTime } = useConversationDisplay();
 
 usePoll(5000, { only: ['conversations'] });
 
@@ -83,51 +82,21 @@ function goToPage(page: number) {
                     v-for="conversation in props.conversations.data"
                     :key="conversation.id"
                 >
-                    <Link
-                        :href="show(conversation.id)"
-                        class="flex items-center justify-between gap-4 px-4 py-3 text-sm hover:bg-muted"
+                    <ConversationListRow
+                        :conversation="conversation"
+                        :time="conversation.last_message_at"
                     >
-                        <div class="min-w-0">
-                            <p class="truncate font-medium text-foreground">
-                                {{ conversationTitle(conversation) }}
-                            </p>
-                            <p class="truncate text-muted-foreground">
-                                <span
-                                    v-if="
-                                        conversation.latest_message?.status ===
-                                        'failed'
-                                    "
-                                    class="font-medium text-destructive"
-                                >
-                                    Falha no envio ·
-                                </span>
-                                <span
-                                    v-if="
-                                        conversation.latest_message
-                                            ?.direction === 'outbound'
-                                    "
-                                >
-                                    Você:
-                                </span>
-                                {{
-                                    conversation.latest_message?.media_label ??
-                                    conversation.latest_message?.content
-                                }}
-                            </p>
-                            <p
-                                v-if="conversation.attention_request"
-                                class="truncate text-xs font-medium text-destructive"
-                            >
-                                Precisa de você:
-                                {{ conversation.attention_request.reason }}
-                            </p>
-                        </div>
-                        <span class="shrink-0 text-xs text-muted-foreground">
-                            {{
-                                formatMessageTime(conversation.last_message_at)
-                            }}
-                        </span>
-                    </Link>
+                        <ConversationMessagePreview
+                            :message="conversation.latest_message"
+                        />
+                        <p
+                            v-if="conversation.attention_request"
+                            class="truncate text-xs font-medium text-destructive"
+                        >
+                            Precisa de você:
+                            {{ conversation.attention_request.reason }}
+                        </p>
+                    </ConversationListRow>
                 </li>
             </ul>
         </div>

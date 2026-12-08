@@ -26,7 +26,7 @@ final class RegisterLeadReplyAction
 
         $lead = $conversation->lead()->first();
 
-        if ($lead === null || ! in_array($lead->status, [LeadStatus::NEW, LeadStatus::CONTACTED], true)) {
+        if ($lead === null || ! $lead->status->precedesConversation()) {
             return;
         }
 

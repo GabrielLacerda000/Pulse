@@ -38,6 +38,10 @@ final class StartFollowUpBatchAction
         $userId = (int) Auth::id();
 
         $batch = $this->guard->exclusively($userId, function () use ($userId, $data): FollowUpBatch {
+            if (! $this->client->maySend($userId)) {
+                $this->block($userId, 'not_gateway_owner', __(PulseWppClient::NOT_OWNER_MESSAGE));
+            }
+
             $running = $this->guard->running($userId);
 
             if ($running !== null) {

@@ -3,9 +3,11 @@
 namespace App\Actions;
 
 use App\Concerns\LogsStructuredEvents;
+use App\Data\MessageData;
 use App\Data\PulseWppMessageData;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageDirection;
+use App\Enums\MessageOrigin;
 use App\Jobs\ReplyAsAgentJob;
 use App\Models\Conversation;
 use App\Models\Message;
@@ -46,15 +48,15 @@ final class ReceivePulseWppMessageAction
 
             $this->linkLead($conversation, $data->phone);
 
-            $message = $this->recordMessage->execute($conversation, [
-                'whatsapp_message_id' => $data->messageId,
-                'webhook_event_id' => $data->eventId,
-                'direction' => $data->direction,
-                'author' => $this->authorOf($data),
-                'type' => $data->type,
-                'content' => $data->text,
-                'sent_at' => $data->timestamp,
-            ]);
+            $message = $this->recordMessage->execute($conversation, new MessageData(
+                whatsapp_message_id: $data->messageId,
+                direction: $data->direction,
+                type: $data->type,
+                content: $data->text,
+                sent_at: $data->timestamp,
+                author: $this->authorOf($data),
+                webhook_event_id: $data->eventId,
+            ));
 
             $this->updateCadence($conversation, $message);
             $this->dropStaleSuggestion($conversation, $message);
@@ -143,7 +145,7 @@ final class ReceivePulseWppMessageAction
      */
     private function authorOf(PulseWppMessageData $data): ?MessageAuthor
     {
-        if ($data->direction === MessageDirection::OUTBOUND && $data->origin === 'phone') {
+        if ($data->direction === MessageDirection::OUTBOUND && $data->origin === MessageOrigin::PHONE) {
             return MessageAuthor::USER;
         }
 

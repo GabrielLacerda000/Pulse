@@ -1,15 +1,11 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import ConversationListRow from '@/components/conversations/ConversationListRow.vue';
 import DashboardSection from '@/components/dashboard/DashboardSection.vue';
-import { useConversationDisplay } from '@/composables/useConversationDisplay';
-import { show } from '@/routes/conversations';
 import type { ConversationListItem } from '@/types';
 
 defineProps<{
     conversations: ConversationListItem[];
 }>();
-
-const { conversationTitle, formatMessageTime } = useConversationDisplay();
 </script>
 
 <template>
@@ -19,22 +15,14 @@ const { conversationTitle, formatMessageTime } = useConversationDisplay();
         empty-message="Nenhuma conversa precisa de você."
     >
         <li v-for="conversation in conversations" :key="conversation.id">
-            <Link
-                :href="show(conversation.id)"
-                class="flex items-center justify-between gap-4 px-4 py-3 text-sm hover:bg-muted"
+            <ConversationListRow
+                :conversation="conversation"
+                :time="conversation.last_message_at"
             >
-                <div class="min-w-0">
-                    <p class="truncate font-medium">
-                        {{ conversationTitle(conversation) }}
-                    </p>
-                    <p class="text-muted-foreground">
-                        {{ conversation.attention_request?.reason }}
-                    </p>
-                </div>
-                <span class="shrink-0 text-xs text-muted-foreground">
-                    {{ formatMessageTime(conversation.last_message_at) }}
-                </span>
-            </Link>
+                <p class="text-muted-foreground">
+                    {{ conversation.attention_request?.reason }}
+                </p>
+            </ConversationListRow>
         </li>
     </DashboardSection>
 </template>

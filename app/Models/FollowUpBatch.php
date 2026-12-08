@@ -32,9 +32,10 @@ class FollowUpBatch extends Model
     /** Above this many messages in a day, WhatsApp is likelier to block the number. */
     public const int DEFAULT_DAILY_LIMIT = 30;
 
-    public const int AUTOMATIC_DELAY_MIN_SECONDS = 30;
+    /** The delay automatic batches use, and the one offered to the User. */
+    public const int DEFAULT_DELAY_MIN_SECONDS = 30;
 
-    public const int AUTOMATIC_DELAY_MAX_SECONDS = 90;
+    public const int DEFAULT_DELAY_MAX_SECONDS = 90;
 
     /**
      * The "booted" method of the model.

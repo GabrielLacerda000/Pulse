@@ -21,6 +21,7 @@ use App\Models\Lead;
 use App\Models\LeadCadence;
 use App\Models\OptOut;
 use App\Services\PulseWppClient;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -108,35 +109,37 @@ final class SendFollowUpJob implements ShouldQueue
             return;
         }
 
+        $sentAt = now()->toImmutable();
+
         try {
             $whatsappMessageId = $client->sendMessage($this->followUp->phone, $this->followUp->content)->messageId;
         } catch (PulseWppException $exception) {
-            $this->handleRejected($lead, $exception->errorCode);
+            $this->handleRejected($lead, $exception->errorCode, $sentAt);
 
             return;
         }
 
-        $this->handleSent($lead, $whatsappMessageId);
+        $this->handleSent($lead, $whatsappMessageId, $sentAt);
     }
 
-    private function handleSent(Lead $lead, string $whatsappMessageId): void
+    private function handleSent(Lead $lead, string $whatsappMessageId, CarbonImmutable $sentAt): void
     {
         $this->recordOutcome(['status' => FollowUpStatus::SENT, 'sent_at' => now()]);
         $this->logEvent('follow_up.sent', $this->logContext());
 
         // First of the writes: a Lead left due would be sent the same step again.
         $this->writeSafely('follow_up.cadence_write_failed', fn () => app(AdvanceCadenceAction::class)->execute($lead));
-        $this->recordInConversation($lead, $whatsappMessageId);
+        $this->recordInConversation($lead, $whatsappMessageId, $sentAt);
         $this->writeSafely('follow_up.lead_status_write_failed', fn () => app(MarkLeadAsContactedAction::class)->execute($lead));
 
         $this->dispatchNextOrFinalize();
     }
 
-    private function handleRejected(Lead $lead, PulseWppErrorCode $errorCode): void
+    private function handleRejected(Lead $lead, PulseWppErrorCode $errorCode, CarbonImmutable $sentAt): void
     {
         $this->recordOutcome(['status' => FollowUpStatus::FAILED, 'error_code' => $errorCode]);
         $this->logEvent('follow_up.failed', [...$this->logContext(), 'error_code' => $errorCode], 'warning');
-        $this->recordInConversation($lead, null, $errorCode);
+        $this->recordInConversation($lead, null, $sentAt, $errorCode);
 
         if ($errorCode === PulseWppErrorCode::WHATSAPP_AUTH_REQUIRED) {
             $this->abortForAuthRequired($errorCode);
@@ -217,13 +220,14 @@ final class SendFollowUpJob implements ShouldQueue
         $this->writeSafely('follow_up.outcome_write_failed', fn () => $this->followUp->update($attributes));
     }
 
-    private function recordInConversation(Lead $lead, ?string $whatsappMessageId, ?PulseWppErrorCode $errorCode = null): void
+    private function recordInConversation(Lead $lead, ?string $whatsappMessageId, CarbonImmutable $sentAt, ?PulseWppErrorCode $errorCode = null): void
     {
         $this->writeSafely('follow_up.conversation_write_failed', fn () => app(RecordOutboundMessageAction::class)->execute(
             app(FindOrCreateConversationAction::class)->execute($this->followUp->phone),
             $this->followUp->content,
             MessageAuthor::FOLLOW_UP,
             $whatsappMessageId,
+            $sentAt,
             $lead,
             $errorCode,
         ));
@@ -277,7 +281,7 @@ final class SendFollowUpJob implements ShouldQueue
         $lead = $this->followUp->lead()->first();
 
         if ($lead !== null) {
-            $this->recordInConversation($lead, null, PulseWppErrorCode::INTERNAL_ERROR);
+            $this->recordInConversation($lead, null, now()->toImmutable(), PulseWppErrorCode::INTERNAL_ERROR);
         }
 
         $this->dispatchNextOrFinalize();

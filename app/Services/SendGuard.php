@@ -17,17 +17,37 @@ use Illuminate\Support\Facades\Cache;
  */
 final class SendGuard
 {
+    public function __construct(private readonly PulseWppClient $client) {}
+
+    /**
+     * Why this User cannot start a bulk send now, shown to them, or null.
+     */
+    public function blockedReason(int $userId): ?string
+    {
+        if (! $this->client->maySend($userId)) {
+            return __(PulseWppClient::NOT_OWNER_MESSAGE);
+        }
+
+        return $this->running($userId)?->blockedMessage();
+    }
+
     public function running(int $userId): ?RunningSend
     {
-        if (Campaign::query()->where('user_id', $userId)->where('status', CampaignStatus::RUNNING)->exists()) {
-            return RunningSend::CAMPAIGN;
-        }
+        return match (true) {
+            $this->runningCampaign($userId) !== null => RunningSend::CAMPAIGN,
+            $this->runningFollowUpBatch($userId) !== null => RunningSend::FOLLOW_UP_BATCH,
+            default => null,
+        };
+    }
 
-        if (FollowUpBatch::query()->where('user_id', $userId)->where('status', FollowUpBatchStatus::RUNNING)->exists()) {
-            return RunningSend::FOLLOW_UP_BATCH;
-        }
+    public function runningCampaign(int $userId): ?Campaign
+    {
+        return Campaign::query()->where('user_id', $userId)->where('status', CampaignStatus::RUNNING)->first();
+    }
 
-        return null;
+    public function runningFollowUpBatch(int $userId): ?FollowUpBatch
+    {
+        return FollowUpBatch::query()->where('user_id', $userId)->where('status', FollowUpBatchStatus::RUNNING)->first();
     }
 
     /**

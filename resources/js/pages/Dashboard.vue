@@ -24,6 +24,7 @@ defineProps<{
     followUps: DueFollowUp[];
     failedFollowUps: FailedFollowUp[];
     stalledConversations: ConversationListItem[];
+    stalledAfterDays: number;
     runningSend: RunningSend | null;
     whatsapp?: WhatsAppStatus | null;
 }>();
@@ -70,6 +71,7 @@ usePoll(10000, {
             <DashboardFailedFollowUps :follow-ups="failedFollowUps" />
             <DashboardStalledConversations
                 :conversations="stalledConversations"
+                :after-days="stalledAfterDays"
             />
         </div>
     </div>

@@ -7,16 +7,20 @@ use App\Data\PulseWppHealthData;
 use App\Data\SendMessageResultData;
 use App\Data\WhatsAppQrData;
 use App\Data\WhatsAppStatusData;
+use App\Enums\PulseWppErrorCode;
 use App\Enums\WhatsAppConnectionStatus;
 use App\Exceptions\PulseWppException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 
 final class PulseWppClient
 {
     use LogsStructuredEvents;
+
+    public const string NOT_OWNER_MESSAGE = 'A conexão do WhatsApp pertence a outro usuário. Só ele pode enviar mensagens.';
 
     public function __construct(
         private readonly string $baseUrl,
@@ -66,8 +70,27 @@ final class PulseWppClient
         return WhatsAppStatusData::from($this->post('/whatsapp/disconnect')->json());
     }
 
+    /**
+     * The single gateway connection belongs to the configured User, if one is.
+     */
+    public function maySend(int $userId): bool
+    {
+        $ownerId = config('services.pulse_wpp.owner_id');
+
+        return blank($ownerId) || (int) $ownerId === $userId;
+    }
+
+    /**
+     * Must run as the User sending.
+     *
+     * @throws PulseWppException
+     */
     public function sendMessage(string $phone, string $message): SendMessageResultData
     {
+        if (! $this->maySend((int) Auth::id())) {
+            throw new PulseWppException(PulseWppErrorCode::NOT_GATEWAY_OWNER, self::NOT_OWNER_MESSAGE);
+        }
+
         return SendMessageResultData::from($this->post('/messages', [
             'phone' => $phone,
             'message' => $message,

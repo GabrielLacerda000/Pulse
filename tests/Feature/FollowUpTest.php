@@ -110,6 +110,7 @@ describe('the due list', function () {
             ->where('followUps.1.content', 'Dia 3, Padaria Sol')
             ->where('followUps.1.is_overdue', false)
             ->where('dailyLimit', 30)
+            ->where('delaySeconds', ['floor' => 30, 'min' => 30, 'max' => 90])
             ->where('blockedReason', null)
             ->where('runningBatch', null));
 
@@ -416,5 +417,32 @@ describe('sending', function () {
 
         (new SendFollowUpJob($followUp, 3))->failed(new RuntimeException('locked'));
         Queue::assertNotPushed(SendFollowUpJob::class, fn (SendFollowUpJob $job) => $job->requeueCount > 3);
+    });
+});
+
+describe('a Lead with a foreign number', function () {
+    test('is followed up on that number, not read as a Brazilian one', function () {
+        fakeGateway();
+        Queue::fake();
+        $lead = dueLead([], ['phone' => '+1 (415) 555-1234']);
+
+        startFollowUps([$lead]);
+        runFollowUpJob(FollowUp::query()->sole());
+
+        Http::assertSent(fn (Request $request): bool => str_ends_with($request->url(), '/messages') && $request['phone'] === '14155551234');
+    });
+
+    test('goes into a Campaign on that number', function () {
+        $lead = Lead::factory()->create(['phone' => '+1 (415) 555-1234']);
+
+        $this->post(route('campaigns.store'), [
+            'name' => 'Abroad',
+            'lead_ids' => [$lead->id],
+            'messages' => ['Oi'],
+            'delay_min_seconds' => 30,
+            'delay_max_seconds' => 60,
+        ])->assertSessionHasNoErrors();
+
+        expect(CampaignRecipient::query()->sole()->phone)->toBe('14155551234');
     });
 });

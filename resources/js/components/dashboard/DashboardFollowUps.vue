@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import DashboardSection from '@/components/dashboard/DashboardSection.vue';
-import { Badge } from '@/components/ui/badge';
-import { formatDay } from '@/composables/useCadenceSummary';
+import FollowUpDueBadge from '@/components/follow-ups/FollowUpDueBadge.vue';
 import { index } from '@/routes/follow-ups';
 import { show as showLead } from '@/routes/leads';
 import type { DueFollowUp } from '@/types';
@@ -41,13 +40,7 @@ defineProps<{
                     {{ followUp.total_steps }}
                 </p>
             </div>
-            <Badge :variant="followUp.is_overdue ? 'destructive' : 'secondary'">
-                {{
-                    followUp.is_overdue
-                        ? `Atrasado desde ${formatDay(followUp.due_on)}`
-                        : 'Para hoje'
-                }}
-            </Badge>
+            <FollowUpDueBadge :follow-up="followUp" />
         </li>
     </DashboardSection>
 </template>

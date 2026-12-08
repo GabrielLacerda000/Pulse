@@ -21,11 +21,14 @@ use App\Models\OptOut;
 use App\Models\Suggestion;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Ai\Prompts\AgentPrompt;
@@ -281,6 +284,101 @@ describe('reply', function () {
     });
 });
 
+/**
+ * Makes writing a model fail as a busy SQLite does, with the content bound.
+ *
+ * @param  class-string<Model>  $model
+ */
+function lockDatabaseOnCreating(string $model, int $times = PHP_INT_MAX, ?string $direction = null): void
+{
+    $model::creating(function (Model $record) use (&$times, $direction): void {
+        if ($direction !== null && $record->direction->value !== $direction) {
+            return;
+        }
+
+        if ($times-- > 0) {
+            throw new QueryException('sqlite', 'insert into ...', [$record->content], new PDOException('database is locked'));
+        }
+    });
+}
+
+describe('a busy database', function () {
+    beforeEach(function () {
+        Sleep::fake();
+        fakeAgentOutcomes();
+    });
+
+    test('a brief lock while recording the Agent\'s reply is retried', function () {
+        reportToAgent();
+        lockDatabaseOnCreating(Message::class, times: 1, direction: 'outbound');
+
+        runAgentJob();
+
+        expect(Message::query()->where('direction', 'outbound')->sole()->author)->toBe(MessageAuthor::AGENT)
+            ->and(attentionReason())->toBeNull();
+    });
+
+    test('a reply sent but never recorded raises an Attention request, without logging its text', function () {
+        Log::shouldReceive('channel')->with('campaigns')->andReturn($log = Mockery::spy());
+        reportToAgent();
+        lockDatabaseOnCreating(Message::class, direction: 'outbound');
+
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toHaveCount(1)
+            ->and(attentionReason())->toBe('O Agente enviou uma resposta que não ficou registrada na conversa.');
+        $log->shouldHaveReceived('error')->with('conversation.message.record_failed', Mockery::on(
+            fn (array $context): bool => $context['conversation_id'] === theConversation()->id
+                && ! str_contains(json_encode($context), 'Entregamos'),
+        ));
+    });
+
+    test('a draft that cannot be saved raises an Attention request, and the error is not thrown', function () {
+        Log::shouldReceive('channel')->with('campaigns')->andReturn($log = Mockery::spy());
+        $this->setting->update(['default_response_mode' => ResponseMode::SUGGESTION]);
+        reportToAgent();
+        lockDatabaseOnCreating(Suggestion::class);
+
+        runAgentJob();
+
+        expect(attentionReason())->toBe('O Agente não conseguiu concluir a resposta.');
+        $log->shouldHaveReceived('error')->with('agent.reply.write_failed', Mockery::on(
+            fn (array $context): bool => ! str_contains(json_encode($context), 'Entregamos'),
+        ));
+    });
+
+    test('a job that dies after claiming the messages raises an Attention request', function () {
+        reportToAgent();
+        theConversation()->update(['agent_handled_message_id' => Message::query()->sole()->id]);
+
+        waitingAgentJobs()[0]->failed(new RuntimeException('timeout'));
+
+        expect(attentionReason())->toBe('O Agente não conseguiu concluir a resposta.')
+            ->and(messagesSentToGateway())->toBe([]);
+    });
+
+    test('a job that dies after the reply went out raises nothing', function () {
+        reportToAgent();
+        runAgentJob();
+
+        waitingAgentJobs()[0]->failed(new RuntimeException('timeout'));
+
+        expect(attentionReason())->toBeNull();
+    });
+
+    test('a reply by the User that went out but was not recorded asks not to send it again', function () {
+        reportToAgent();
+        lockDatabaseOnCreating(Message::class, direction: 'outbound');
+
+        $this->actingAs($this->owner)
+            ->post(route('conversations.messages.store', theConversation()), ['content' => 'Eu respondo'])
+            ->assertRedirect()
+            ->assertSessionHas('inertia.flash_data.toast.message', 'A mensagem foi enviada, mas não ficou registrada na conversa. Não envie de novo.');
+
+        expect(messagesSentToGateway())->toBe(['Eu respondo']);
+    });
+});
+
 describe('response mode', function () {
     test('the default mode applies unless the Conversation overrides it', function (ResponseMode $default, ?ResponseMode $override, int $replies) {
         fakeAgentOutcomes();
@@ -387,6 +485,28 @@ describe('response mode', function () {
         runAgentJob();
 
         expect(messagesSentToGateway())->toHaveCount(2);
+    });
+
+    test('an answer written while Pulse was still waiting on the gateway is read', function () {
+        fakeAgentOutcomes();
+        // WhatsApp stamps the answer before the send's response gets back.
+        Http::swap(new Factory);
+        Http::fake(['pulse-wpp.test/messages' => function () {
+            test()->travel(5)->seconds();
+
+            return Http::response(['success' => true, 'messageId' => 'SENT'.Str::random(12)]);
+        }]);
+        $campaign = Campaign::factory()->create(['user_id' => $this->owner->id, 'status' => 'running']);
+        CampaignMessage::factory()->create(['campaign_id' => $campaign->id]);
+        $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'lead_id' => $this->lead->id, 'phone' => LEAD_PHONE]);
+        $this->freezeSecond();
+        $answeredAt = now()->addSecond()->toIso8601ZuluString('millisecond');
+        app()->call([new SendCampaignRecipientJob($recipient), 'handle']);
+
+        reportToAgent(['text' => 'Olá! Já te respondemos.', 'timestamp' => $answeredAt]);
+        runAgentJob();
+
+        ConversationAgent::assertPrompted(fn (AgentPrompt $prompt): bool => $prompt->prompt === 'Olá! Já te respondemos.');
     });
 
     test('only a known mode can be chosen', function () {
@@ -1258,6 +1378,40 @@ describe('Opt-out request', function () {
         askToStop();
 
         expect(isOptedOut())->toBeFalse();
+    });
+
+    test('an opted-out number gets no reply or draft: the User is asked for instead', function (ResponseMode $mode, string $outcome) {
+        $this->setting->update(['default_response_mode' => $mode]);
+        fakeAgentOutcomes(['outcome' => $outcome, 'reply' => 'Claro!', 'reason' => 'Quer um orçamento.']);
+        OptOut::factory()->create(['user_id' => $this->owner->id, 'phone' => LEAD_PHONE]);
+
+        reportToAgent();
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toBe([])
+            ->and(Suggestion::query()->count())->toBe(0)
+            ->and(attentionReason())->not->toBeNull();
+    })->with([ResponseMode::AUTOMATIC, ResponseMode::SUGGESTION])->with(['reply', 'needs_attention']);
+
+    test('after the confirmation, what the Lead writes next is for the User', function () {
+        fakeAgentOutcomes(['outcome' => 'opt_out_request', 'reply' => CONFIRMATION], []);
+
+        askToStop();
+        askToStop('Mas quanto custa?');
+
+        expect(messagesSentToGateway())->toBe([CONFIRMATION])
+            ->and(attentionReason())->toBe('Este número pediu para não receber mensagens (opt-out). O Agente não responde.');
+    });
+
+    test('marking the Opt-out drops the Agent\'s pending draft', function () {
+        $this->setting->update(['default_response_mode' => ResponseMode::SUGGESTION]);
+        fakeAgentOutcomes();
+        reportToAgent();
+        runAgentJob();
+
+        $this->actingAs($this->owner)->post(route('leads.opt-out.store', $this->lead));
+
+        expect(Suggestion::query()->count())->toBe(0);
     });
 });
 

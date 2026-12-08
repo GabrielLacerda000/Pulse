@@ -29,6 +29,7 @@ final class DescribeLeadCadenceAction
      *     can_add: bool,
      *     is_automatic: bool,
      *     automatic_for_all: bool,
+     *     timezone: string,
      * }
      */
     public function execute(Lead $lead): array
@@ -47,6 +48,8 @@ final class DescribeLeadCadenceAction
             'can_add' => $lead->canBeFollowedUp() && $cadence?->status !== CadenceStatus::ACTIVE,
             'is_automatic' => $cadence->is_automatic ?? false,
             'automatic_for_all' => FollowUpSetting::forUser($lead->user_id)->automatic_for_all,
+            // The instants above are read on this clock.
+            'timezone' => (string) config('app.business_timezone'),
         ];
     }
 }

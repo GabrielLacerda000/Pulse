@@ -2,10 +2,13 @@
 
 namespace App\Actions;
 
+use App\Concerns\RetriesOnDatabaseLock;
 use App\Data\AgentOutcomeData;
 use App\Enums\AgentOutcome;
+use App\Enums\AttentionTrigger;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageStatus;
+use App\Enums\OptOutSource;
 use App\Enums\ResponseMode;
 use App\Models\Conversation;
 use App\Models\Message;
@@ -18,6 +21,8 @@ use Illuminate\Database\Eloquent\Collection;
  */
 final class HandleAgentOutcomeAction
 {
+    use RetriesOnDatabaseLock;
+
     /** For the Lead, when the Agent hands over without saying so itself. */
     private const string HANDOVER_MESSAGE = 'Vou chamar uma pessoa para continuar o seu atendimento.';
 
@@ -31,6 +36,9 @@ final class HandleAgentOutcomeAction
     ) {}
 
     /**
+     * An opted-out number gets nothing but the one confirmation of its request:
+     * where the Agent would answer, it asks for the User instead.
+     *
      * A detection may arrive in a Conversation the Agent is not answering, see
      * {@see AgentOutcome::isDetection()}.
      *
@@ -53,7 +61,7 @@ final class HandleAgentOutcomeAction
      */
     private function optOut(Conversation $conversation, AgentOutcomeData $outcome, ResponseMode $mode): void
     {
-        $optOut = $this->recordOptOut->execute($conversation->phone, 'agent');
+        $optOut = $this->recordOptOut->execute($conversation->phone, OptOutSource::AGENT);
 
         if ($optOut->confirmed_at !== null) {
             return;
@@ -63,7 +71,7 @@ final class HandleAgentOutcomeAction
 
         match ($mode) {
             ResponseMode::AUTOMATIC => $this->confirmOptOut($conversation, $optOut, $confirmation),
-            ResponseMode::SUGGESTION => $conversation->suggest($confirmation, isOptOutConfirmation: true),
+            ResponseMode::SUGGESTION => $this->retryOnDatabaseLock(fn () => $conversation->suggest($confirmation, isOptOutConfirmation: true)),
             ResponseMode::MANUAL => null,
         };
     }
@@ -80,7 +88,7 @@ final class HandleAgentOutcomeAction
             return;
         }
 
-        $message = $this->sendMessage->execute($conversation, $confirmation, MessageAuthor::AGENT);
+        $message = $this->send($conversation, $confirmation);
 
         if ($message->status === MessageStatus::FAILED) {
             OptOut::query()->whereKey($optOut->id)->update(['confirmed_at' => null]);
@@ -92,16 +100,47 @@ final class HandleAgentOutcomeAction
         // First, so the User is told even if the send breaks.
         $this->requestAttention->execute($conversation, $outcome->reason ?? 'O Agente pediu a sua ajuda.');
 
-        $this->reply($conversation, $outcome->reply ?? self::HANDOVER_MESSAGE, $mode);
+        // The request just raised already says why.
+        if (! $this->isOptedOut($conversation)) {
+            $this->reply($conversation, $outcome->reply ?? self::HANDOVER_MESSAGE, $mode);
+        }
     }
 
     private function reply(Conversation $conversation, string $reply, ResponseMode $mode): void
     {
+        if ($mode !== ResponseMode::MANUAL && $this->isOptedOut($conversation)) {
+            $trigger = AttentionTrigger::OPTED_OUT;
+            $this->requestAttention->execute($conversation, $trigger->reason(), $trigger);
+
+            return;
+        }
+
         match ($mode) {
-            ResponseMode::AUTOMATIC => $this->sendMessage->execute($conversation, $reply, MessageAuthor::AGENT),
+            ResponseMode::AUTOMATIC => $this->send($conversation, $reply),
             // Nothing goes to the Lead without the User's approval.
-            ResponseMode::SUGGESTION => $conversation->suggest($reply),
+            ResponseMode::SUGGESTION => $this->retryOnDatabaseLock(fn () => $conversation->suggest($reply)),
             ResponseMode::MANUAL => null,
         };
+    }
+
+    private function isOptedOut(Conversation $conversation): bool
+    {
+        return OptOut::covers($conversation->user_id, $conversation->phone);
+    }
+
+    /**
+     * A message that left no record would go unnoticed, so the User is told.
+     */
+    private function send(Conversation $conversation, string $content): Message
+    {
+        $message = $this->sendMessage->execute($conversation, $content, MessageAuthor::AGENT);
+
+        if (! $message->exists) {
+            $trigger = $message->status === MessageStatus::SENT ? AttentionTrigger::UNRECORDED_REPLY : AttentionTrigger::INTERRUPTED;
+
+            $this->requestAttention->execute($conversation, $trigger->reason(), $trigger);
+        }
+
+        return $message;
     }
 }

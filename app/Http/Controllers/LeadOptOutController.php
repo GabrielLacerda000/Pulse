@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\RecordOptOutAction;
 use App\Actions\UndoOptOutAction;
+use App\Enums\OptOutSource;
 use App\Models\Lead;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -17,7 +18,7 @@ class LeadOptOutController extends Controller
     {
         $this->authorize('update', $lead);
 
-        $phone = $lead->internationalPhone();
+        $phone = $lead->whatsapp_phone;
 
         if ($phone === null) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('Este lead não tem um telefone válido.')]);
@@ -25,7 +26,7 @@ class LeadOptOutController extends Controller
             return back();
         }
 
-        $action->execute($phone, 'user');
+        $action->execute($phone, OptOutSource::USER);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Opt-out registrado. Campanhas e follow-ups não serão enviados a este número.')]);
 
@@ -36,7 +37,7 @@ class LeadOptOutController extends Controller
     {
         $this->authorize('update', $lead);
 
-        $action->execute($lead->internationalPhone(), $lead->whatsapp_phone);
+        $action->execute($lead->whatsapp_phone);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Opt-out desfeito.')]);
 

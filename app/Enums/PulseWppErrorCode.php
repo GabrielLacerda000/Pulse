@@ -12,4 +12,6 @@ enum PulseWppErrorCode: string
     case PROVIDER_UNAVAILABLE = 'PROVIDER_UNAVAILABLE';
     case PROVIDER_UNREACHABLE = 'PROVIDER_UNREACHABLE';
     case INTERNAL_ERROR = 'INTERNAL_ERROR';
+    // Pulse's own: the gateway belongs to another User.
+    case NOT_GATEWAY_OWNER = 'NOT_GATEWAY_OWNER';
 }

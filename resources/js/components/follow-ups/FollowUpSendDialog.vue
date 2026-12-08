@@ -18,10 +18,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { store } from '@/routes/follow-ups/batches';
+import type { DelaySeconds } from '@/types';
 
 defineProps<{
     leadIds: number[];
     blockedReason: string | null;
+    delaySeconds: DelaySeconds;
 }>();
 
 const open = ref(false);
@@ -75,9 +77,9 @@ const open = ref(false);
                             id="delay_min_seconds"
                             name="delay_min_seconds"
                             type="number"
-                            min="30"
+                            :min="delaySeconds.floor"
                             required
-                            :default-value="30"
+                            :default-value="delaySeconds.min"
                         />
                         <InputError :message="errors.delay_min_seconds" />
                     </div>
@@ -89,9 +91,9 @@ const open = ref(false);
                             id="delay_max_seconds"
                             name="delay_max_seconds"
                             type="number"
-                            min="30"
+                            :min="delaySeconds.floor"
                             required
-                            :default-value="90"
+                            :default-value="delaySeconds.max"
                         />
                         <InputError :message="errors.delay_max_seconds" />
                     </div>

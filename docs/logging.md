@@ -25,14 +25,15 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | Event | Level | Emitted from | Minimum context |
 |---|---|---|---|
 | `campaign.started` | info | `StartCampaignAction::execute()`, after marking `RUNNING` | `campaign_id`, `user_id` |
-| `campaign.start_blocked` | notice | `StartCampaignAction::execute()`, both `CampaignStartBlockedException` branches | `campaign_id`, `user_id`, `reason` (`concurrent_run` \| `follow_up_batch_running` \| `whatsapp_disconnected`) |
+| `campaign.start_blocked` | notice | `StartCampaignAction::execute()`, both `CampaignStartBlockedException` branches | `campaign_id`, `user_id`, `reason` (`concurrent_run` \| `follow_up_batch_running` \| `whatsapp_disconnected` \| `not_gateway_owner`) |
 | `campaign.recipient.claim_missed` | info | `SendCampaignRecipientJob::send()`, when the conditional `pending -> processing` claim affects 0 rows | `campaign_id`, `user_id`, `campaign_recipient_id` |
 | `campaign.recipient.sent` | info | `SendCampaignRecipientJob::send()`, success path | `campaign_id`, `user_id`, `campaign_recipient_id`, `campaign_message_id` |
 | `campaign.recipient.failed` | warning | `SendCampaignRecipientJob::send()`, non-auth failure path | `campaign_id`, `user_id`, `campaign_recipient_id`, `error_code` |
 | `campaign.recipient.skipped` | info | `StartCampaignAction` or `SendCampaignRecipientJob::send()`, the number opted out | `campaign_id`, `user_id`, `campaign_recipient_id` |
 | `campaign.recipient.outcome_write_failed` | error | `SendCampaignRecipientJob::recordOutcome()`, after the SQLite-lock retry (ADR 0004) is exhausted | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
 | `campaign.recipient.lead_status_write_failed` | error | `SendCampaignRecipientJob::markLeadAsContacted()`, when the Lead cannot be marked `contacted` after the SQLite-lock retry; the run continues | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
-| `campaign.recipient.conversation_write_failed` | error | `SendCampaignRecipientJob::recordInConversation()`, when a sent message cannot be recorded in its Conversation after the SQLite-lock retry; the run continues. The exception itself is not logged: it carries message content | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception_class` |
+| `campaign.recipient.conversation_write_failed` | error | `SendCampaignRecipientJob::recordInConversation()`, when a sent or failed message cannot be recorded in its Conversation after the SQLite-lock retry; the run continues. The exception itself is not logged: it carries message content | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception_class` |
+| `campaign.recipient.content_write_failed` | error | `SendCampaignRecipientJob::snapshotContent()`, the text about to be sent could not be kept; the send goes on | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception_class` |
 | `campaign.aborted_auth_required` | warning | `SendCampaignRecipientJob::abortForAuthRequired()` | `campaign_id`, `user_id` |
 | `campaign.completed` | info | `SendCampaignRecipientJob::dispatchNextOrFinalize()`, no pending recipients left | `campaign_id`, `user_id` |
 | `campaign.job_failed` | error | `SendCampaignRecipientJob::failed()` | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
@@ -55,7 +56,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `opt_out.undone` | info | `UndoOptOutAction`, undone by hand | `user_id`, `opt_out_id` |
 | `follow_up.batch.automatic_stopped` | info | `SendFollowUpJob`, an automatic batch reached the end of its window or its daily limit; the rest stays due | `follow_up_batch_id`, `user_id`, `reason` (`window_closed` \| `daily_limit`) |
 | `follow_up.batch.started` | info | `StartFollowUpBatchAction` | `follow_up_batch_id`, `user_id`, `total` |
-| `follow_up.batch.start_blocked` | notice | `StartFollowUpBatchAction` | `user_id`, `reason` (`concurrent_run` \| `whatsapp_disconnected` \| `nothing_due`) |
+| `follow_up.batch.start_blocked` | notice | `StartFollowUpBatchAction` | `user_id`, `reason` (`concurrent_run` \| `whatsapp_disconnected` \| `nothing_due` \| `not_gateway_owner`) |
 | `follow_up.sent` | info | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id` |
 | `follow_up.failed` | warning | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `error_code` |
 | `follow_up.skipped` | info | `SendFollowUpJob`, the Lead is no longer due by its turn, or its number opted out | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id` |
@@ -73,7 +74,12 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `agent.provider.request_failed` | warning | `AgentProvider::run()`, the AI provider could not be used. Neither the exception nor its message is logged: provider errors may quote the API key | `user_id`, `provider`, `status`, `exception_class` |
 | `agent.reply.decided` | info | `ReplyAsAgentJob`, the Agent's outcome is about to be acted on | `user_id`, `conversation_id`, `outcome` |
 | `agent.reply.failed` | warning | `ReplyAsAgentJob`, no usable answer: no provider configured, the request failed or the output was off-format. `error` is Pulse's own text, never the provider's | `user_id`, `conversation_id`, `error` |
-| `agent.attention.requested` | info | `RequestAttentionAction`; `trigger` is `agent`, `audio`, `image`, `unreadable`, `ai_failure`, `not_configured`, `loop_limit` or `late_delivery`. The reason is not logged: the Agent's may quote the Lead | `user_id`, `conversation_id`, `trigger` |
+| `agent.attention.requested` | info | `RequestAttentionAction`; `trigger` is `agent`, `audio`, `image`, `unreadable`, `ai_failure`, `not_configured`, `loop_limit`, `late_delivery`, `interrupted`, `unrecorded_reply` or `opted_out`. The reason is not logged: the Agent's may quote the Lead | `user_id`, `conversation_id`, `trigger` |
+| `agent.reply.write_failed` | error | `ReplyAsAgentJob::handle()`, a database error after the SQLite-lock retry; an Attention request is raised if the Lead was left unanswered. The exception itself is not logged: it carries message content | `conversation_id`, `sql_state` |
+| `agent.reply.job_failed` | error | `ReplyAsAgentJob::failed()` | `conversation_id`, `exception_class` |
+| `agent.reply.attention_write_failed` | error | `ReplyAsAgentJob`, the Attention request of a failed job could not be raised | `conversation_id`, `exception_class` |
+| `conversation.message.record_failed` | error | `SendConversationMessageAction`, the gateway was called but the message could not be recorded after the SQLite-lock retry. The exception itself is not logged: it carries message content | `user_id`, `conversation_id`, `sql_state` |
+| `conversation.lead_status_write_failed` | error | `SendConversationMessageAction`, the Lead cannot be marked `contacted` after the SQLite-lock retry | `user_id`, `conversation_id`, `sql_state` |
 | `agent.knowledge.pdf_unreadable` | warning | `CompanyKnowledgeDocumentController::store()`, an uploaded PDF could not be parsed. Neither the file name nor the exception message is logged | `user_id`, `exception_class` |
 
 `health()` on `PulseWppClient` intentionally bypasses logging — it's an infrastructure check, not a WhatsApp API call.

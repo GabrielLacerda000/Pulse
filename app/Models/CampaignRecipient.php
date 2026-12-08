@@ -61,7 +61,7 @@ class CampaignRecipient extends Model
      */
     public function isOptedOut(int $userId): bool
     {
-        return OptOut::covers($userId, $this->phone, $this->lead?->internationalPhone());
+        return OptOut::covers($userId, $this->phone, $this->lead?->whatsapp_phone);
     }
 
     /**

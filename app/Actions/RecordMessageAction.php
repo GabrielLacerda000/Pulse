@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Data\MessageData;
 use App\Models\Conversation;
 use App\Models\Message;
 
@@ -12,14 +13,11 @@ use App\Models\Message;
  */
 final class RecordMessageAction
 {
-    /**
-     * @param  array<string, mixed>  $attributes  Message attributes, including `whatsapp_message_id` and `sent_at`.
-     */
-    public function execute(Conversation $conversation, array $attributes): Message
+    public function execute(Conversation $conversation, MessageData $data): Message
     {
         $message = $conversation->messages()->createOrFirst(
-            ['whatsapp_message_id' => $attributes['whatsapp_message_id']],
-            $attributes,
+            ['whatsapp_message_id' => $data->whatsapp_message_id],
+            $data->all(),
         );
 
         if ($conversation->last_message_at === null || $message->sent_at->greaterThan($conversation->last_message_at)) {

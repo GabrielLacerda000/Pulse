@@ -37,6 +37,7 @@ class DashboardController extends Controller
             'followUps' => fn () => $listDueFollowUps->execute($userId),
             'failedFollowUps' => fn () => $listFailedFollowUps->execute($userId),
             'stalledConversations' => fn () => $listStalledConversations->execute($userId),
+            'stalledAfterDays' => ListStalledConversationsAction::STALLED_AFTER_DAYS,
             'runningSend' => fn () => $describeRunningSend->execute($userId),
             // Deferred: a slow gateway must not hold back the rest of the page.
             'whatsapp' => Inertia::defer(fn () => $this->whatsappStatus($client)),
