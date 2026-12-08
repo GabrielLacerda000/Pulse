@@ -19,6 +19,7 @@ import LeadNotesForm from '@/components/leads/LeadNotesForm.vue';
 import LeadStatusBadge from '@/components/leads/LeadStatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { usePhoneMask } from '@/composables/usePhoneMask';
+import { LOST_REASON_LABELS } from '@/constants/lostReason';
 import { dashboard } from '@/routes';
 import { edit as editLead, index } from '@/routes/leads';
 import type { Lead, LeadCadence, RenderedMessageTemplate } from '@/types';
@@ -145,6 +146,9 @@ const { formatPhoneDisplay } = usePhoneMask();
                 Status
             </h3>
             <LeadStatusBadge :status="lead.status" />
+            <p v-if="lead.lost_reason" class="text-sm text-muted-foreground">
+                Motivo: {{ LOST_REASON_LABELS[lead.lost_reason] }}
+            </p>
         </div>
 
         <LeadCadencePanel :lead-id="lead.id" :cadence="cadence" />

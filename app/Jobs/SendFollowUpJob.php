@@ -16,6 +16,7 @@ use App\Enums\PulseWppErrorCode;
 use App\Exceptions\PulseWppException;
 use App\Models\FollowUp;
 use App\Models\FollowUpBatch;
+use App\Models\FollowUpSetting;
 use App\Models\Lead;
 use App\Models\LeadCadence;
 use App\Services\PulseWppClient;
@@ -33,7 +34,9 @@ use Throwable;
  * claim, and failed() resolving its own Follow-up so the run is not stranded.
  *
  * Eligibility is checked again at send time, since a batch can take hours: a
- * Lead that is no longer due (it replied, left the Cadence...) is skipped.
+ * Lead that is no longer due (it replied, left the Cadence...) is skipped. An
+ * automatic batch also stops when its window closes or its daily limit is
+ * reached, leaving the rest due.
  */
 final class SendFollowUpJob implements ShouldQueue
 {
@@ -85,9 +88,18 @@ final class SendFollowUpJob implements ShouldQueue
             return;
         }
 
+        $batch = $this->followUp->batch;
+        $automation = $batch->is_automatic ? FollowUpSetting::forUser($batch->user_id) : null;
+
+        if ($automation !== null && ($reason = $this->automaticStopReason($automation, $batch->user_id)) !== null) {
+            $this->stopAutomaticBatch($reason);
+
+            return;
+        }
+
         $lead = $this->followUp->lead()->first();
 
-        if ($lead === null || ! $this->isStillDue($lead)) {
+        if ($lead === null || ! $this->isStillDue($lead, $automation)) {
             $this->recordOutcome(['status' => FollowUpStatus::SKIPPED]);
             $this->logEvent('follow_up.skipped', $this->logContext());
             $this->dispatchNextOrFinalize();
@@ -134,13 +146,47 @@ final class SendFollowUpJob implements ShouldQueue
         $this->dispatchNextOrFinalize();
     }
 
-    private function isStillDue(Lead $lead): bool
+    /**
+     * @param  FollowUpSetting|null  $automation  Null for a batch the User started.
+     */
+    private function isStillDue(Lead $lead, ?FollowUpSetting $automation): bool
     {
-        return $lead->canBeFollowedUp() && LeadCadence::query()
+        $cadence = LeadCadence::query()
             ->due()
             ->where('lead_id', $lead->id)
             ->where('steps_sent', $this->followUp->step)
-            ->exists();
+            ->first();
+
+        return $cadence !== null
+            && $lead->canBeFollowedUp()
+            && ($automation === null || $automation->covers($cadence));
+    }
+
+    private function automaticStopReason(FollowUpSetting $automation, int $userId): ?string
+    {
+        if (! $automation->isWindowOpen(now()->toImmutable())) {
+            return 'window_closed';
+        }
+
+        if (FollowUp::query()->sentToday($userId)->count() >= $automation->daily_limit) {
+            return 'daily_limit';
+        }
+
+        return null;
+    }
+
+    /**
+     * Skips this Follow-up and the ones after it, which stay due.
+     */
+    private function stopAutomaticBatch(string $reason): void
+    {
+        $this->logEvent('follow_up.batch.automatic_stopped', [...$this->batchLogContext($this->followUp->batch), 'reason' => $reason]);
+
+        $this->followUp->batch->followUps()
+            ->whereIn('status', [FollowUpStatus::PENDING, FollowUpStatus::PROCESSING])
+            ->update(['status' => FollowUpStatus::SKIPPED]);
+
+        $this->dispatchNextOrFinalize();
     }
 
     /**

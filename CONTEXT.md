@@ -48,6 +48,12 @@ _Avoid_: reminder, task
 **Follow-up batch**:
 One run of Follow-up sends the User starts: the chosen due Follow-ups, sent one at a time with a randomized delay, with the text fixed when it starts. It never runs at the same time as a Campaign.
 
+**Automatic sending**:
+Follow-ups sent without the User, on weekdays, within a window of Brasília time (default 09:00 to 18:00) and up to a daily limit (default 30) that also counts what the User sent that day. It covers all Leads or only the chosen ones. What does not fit stays overdue.
+
+**Lost reason**:
+Why Pulse moved a Lead to `lost` on its own: "sem resposta", when 3 days pass after the last Cadence step without a reply.
+
 **Opt-out**:
 A Lead's request to stop being messaged. Follow-ups and Campaigns skip that phone number until the User undoes it.
 _Avoid_: unsubscribe, block

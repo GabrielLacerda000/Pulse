@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Form, Link } from '@inertiajs/vue3';
+import LeadAutomaticFollowUp from '@/components/leads/LeadAutomaticFollowUp.vue';
 import { Button } from '@/components/ui/button';
 import { useCadenceSummary } from '@/composables/useCadenceSummary';
 import { edit as editCadence } from '@/routes/cadence';
@@ -34,6 +35,13 @@ const summary = useCadenceSummary(() => props.cadence);
                 <dd class="text-foreground">{{ item.value }}</dd>
             </template>
         </dl>
+
+        <LeadAutomaticFollowUp
+            v-if="cadence.status === 'active'"
+            :lead-id="leadId"
+            :is-automatic="cadence.is_automatic"
+            :automatic-for-all="cadence.automatic_for_all"
+        />
 
         <Form
             v-if="cadence.status === 'active'"

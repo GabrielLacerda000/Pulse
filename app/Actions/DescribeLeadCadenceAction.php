@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\CadenceStatus;
+use App\Models\FollowUpSetting;
 use App\Models\Lead;
 use App\Models\LeadCadence;
 use Carbon\CarbonImmutable;
@@ -26,6 +27,8 @@ final class DescribeLeadCadenceAction
      *     current_step: int|null,
      *     total_steps: int,
      *     can_add: bool,
+     *     is_automatic: bool,
+     *     automatic_for_all: bool,
      * }
      */
     public function execute(Lead $lead): array
@@ -42,6 +45,8 @@ final class DescribeLeadCadenceAction
             'current_step' => $nextFollowUpOn === null ? null : $cadence->steps_sent + 1,
             'total_steps' => $this->loadSteps->execute($lead->user_id)->count(),
             'can_add' => $lead->canBeFollowedUp() && $cadence?->status !== CadenceStatus::ACTIVE,
+            'is_automatic' => $cadence->is_automatic ?? false,
+            'automatic_for_all' => FollowUpSetting::forUser($lead->user_id)->automatic_for_all,
         ];
     }
 }
