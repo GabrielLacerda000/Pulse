@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\AiProvider;
+use App\Enums\ResponseMode;
+use App\Models\Scopes\AgentSettingOwnerScope;
+use Database\Factories\AgentSettingFactory;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Auth;
+
+/**
+ * A User's single set of Agent settings. Reached through {@see User::agentSetting()}.
+ *
+ * @property int $user_id
+ * @property AiProvider|null $provider
+ * @property string|null $model
+ * @property string|null $api_key
+ * @property string|null $name
+ * @property string|null $tone
+ * @property string|null $instructions
+ * @property ResponseMode $default_response_mode
+ */
+#[ScopedBy([AgentSettingOwnerScope::class])]
+class AgentSetting extends Model
+{
+    /** @use HasFactory<AgentSettingFactory> */
+    use HasFactory;
+
+    protected $fillable = [
+        'provider',
+        'model',
+        'name',
+        'tone',
+        'instructions',
+        'default_response_mode',
+    ];
+
+    protected $hidden = [
+        'api_key',
+    ];
+
+    protected $attributes = [
+        'default_response_mode' => ResponseMode::AUTOMATIC->value,
+    ];
+
+    /**
+     * The "booted" method of the model.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (AgentSetting $setting): void {
+            $setting->user_id ??= (int) Auth::id();
+        });
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'provider' => AiProvider::class,
+            'api_key' => 'encrypted',
+            'default_response_mode' => ResponseMode::class,
+        ];
+    }
+}
