@@ -77,6 +77,17 @@ test('another user\'s conversation is forbidden even when the owner scope is ski
     expect($conversation->messages()->withoutGlobalScopes()->count())->toBe(0);
 });
 
+test('creating a lead on another user\'s conversation is forbidden even when the owner scope is skipped', function (string $method, string $routeName) {
+    $conversation = Conversation::factory()->create(['user_id' => User::factory()->create()->id]);
+
+    $this->{$method}(route($routeName, $conversation))->assertForbidden();
+
+    expect(Lead::withoutGlobalScopes()->count())->toBe(0);
+})->with([
+    ['get', 'conversations.lead.create'],
+    ['post', 'conversations.lead.store'],
+]);
+
 test('bulk delete is forbidden when the owner scope is skipped and another user\'s lead is included', function () {
     $ownLead = Lead::factory()->create();
     $otherLead = Lead::factory()->create(['user_id' => User::factory()->create()->id]);

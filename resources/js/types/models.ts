@@ -167,6 +167,22 @@ export type WhatsAppConnection = {
     qr: string | null;
 };
 
+export type ResponseMode = 'automatic' | 'suggestion' | 'manual';
+
+export type AgentSettings = {
+    provider: string | null;
+    model: string | null;
+    name: string | null;
+    tone: string | null;
+    instructions: string | null;
+    default_response_mode: ResponseMode;
+};
+
+export type AiProviderOption = {
+    value: string;
+    label: string;
+};
+
 export type MessageDirection = 'inbound' | 'outbound';
 
 export type MessageType = 'text' | 'audio' | 'image' | 'other';
@@ -192,6 +208,10 @@ export type Conversation = {
     phone: string;
     lead: Pick<Lead, 'id' | 'company_name'> | null;
     last_message_at: string | null;
+};
+
+export type ConversationDetail = Omit<Conversation, 'lead'> & {
+    lead: Omit<Lead, 'message_templates'> | null;
 };
 
 export type ConversationListItem = Conversation & {

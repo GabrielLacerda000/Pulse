@@ -21,6 +21,11 @@ class ConversationPolicy
         return $conversation->user_id === $user->id;
     }
 
+    public function update(User $user, Conversation $conversation): bool
+    {
+        return $conversation->user_id === $user->id;
+    }
+
     public function reply(User $user, Conversation $conversation): bool
     {
         return $conversation->user_id === $user->id;
