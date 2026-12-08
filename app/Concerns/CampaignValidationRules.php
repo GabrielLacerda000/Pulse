@@ -9,11 +9,7 @@ use Illuminate\Validation\Rule;
 
 trait CampaignValidationRules
 {
-    /**
-     * The floor below which delay_min_seconds/delay_max_seconds cannot go,
-     * to keep sends from firing off in an unrealistic, bot-like burst.
-     */
-    private const int MIN_DELAY_SECONDS = 30;
+    use SendDelayValidationRules;
 
     /**
      * Get the validation rules used to validate a campaign's fields.
@@ -24,8 +20,7 @@ trait CampaignValidationRules
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'delay_min_seconds' => ['required', 'integer', 'min:'.self::MIN_DELAY_SECONDS],
-            'delay_max_seconds' => ['required', 'integer', 'min:'.self::MIN_DELAY_SECONDS, 'gte:delay_min_seconds'],
+            ...$this->sendDelayRules(),
             'lead_ids' => ['required', 'array', 'min:1'],
             'lead_ids.*' => [
                 'distinct',

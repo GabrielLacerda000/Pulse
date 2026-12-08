@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Form } from '@inertiajs/vue3';
 import { Play } from '@lucide/vue';
+import DisabledWithTooltip from '@/components/DisabledWithTooltip.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -17,11 +18,18 @@ import type { Campaign } from '@/types';
 
 defineProps<{
     campaign: Campaign;
+    blockedReason: string | null;
 }>();
 </script>
 
 <template>
-    <Dialog>
+    <DisabledWithTooltip v-if="blockedReason" :reason="blockedReason">
+        <Button variant="ghost" size="icon-sm" aria-label="Iniciar" disabled>
+            <Play class="size-4" />
+        </Button>
+    </DisabledWithTooltip>
+
+    <Dialog v-else>
         <DialogTrigger as-child>
             <Button
                 variant="ghost"

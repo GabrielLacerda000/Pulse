@@ -402,7 +402,7 @@ describe('as an authenticated user', function () {
         $response = $this->post(route('campaigns.start', $draft));
 
         $response->assertRedirect(route('campaigns.index'));
-        $response->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Você já tem uma campanha em andamento. Aguarde ela terminar antes de iniciar outra.']);
+        $response->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Você já tem uma campanha em andamento. Aguarde ela terminar antes de iniciar outro envio.']);
         expect($draft->fresh()->status)->toBe(CampaignStatus::DRAFT);
         Queue::assertNotPushed(SendCampaignRecipientJob::class);
     });

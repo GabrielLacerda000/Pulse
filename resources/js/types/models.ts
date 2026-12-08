@@ -235,3 +235,23 @@ export type ConversationDetail = Omit<Conversation, 'lead'> & {
 export type ConversationListItem = Conversation & {
     latest_message: Message | null;
 };
+
+export type DueFollowUp = {
+    lead_id: number;
+    company_name: string;
+    phone: string;
+    step: number;
+    step_number: number;
+    total_steps: number;
+    due_on: string;
+    is_overdue: boolean;
+    content: string;
+};
+
+export type FollowUpBatchProgress = {
+    sent: number;
+    failed: number;
+    skipped: number;
+    pending: number;
+    total: number;
+};

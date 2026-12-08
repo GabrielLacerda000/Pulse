@@ -7,6 +7,7 @@ use App\Actions\MarkLeadAsContactedAction;
 use App\Actions\RecordOutboundMessageAction;
 use App\Actions\RenderMessageTemplateAction;
 use App\Concerns\LogsStructuredEvents;
+use App\Concerns\RetriesOnDatabaseLock;
 use App\Concerns\RunsAsOwner;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\CampaignStatus;
@@ -17,10 +18,8 @@ use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Lead;
 use App\Services\PulseWppClient;
-use Closure;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
@@ -67,17 +66,13 @@ use Throwable;
  */
 final class SendCampaignRecipientJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, LogsStructuredEvents, Queueable, RunsAsOwner, SerializesModels;
+    use Dispatchable, InteractsWithQueue, LogsStructuredEvents, Queueable, RetriesOnDatabaseLock, RunsAsOwner, SerializesModels;
 
     public int $tries = 1;
 
     public int $timeout = 120;
 
     private const MAX_REQUEUES = 3;
-
-    private const LOCK_RETRY_ATTEMPTS = 3;
-
-    private const LOCK_RETRY_DELAY_MS = 200;
 
     /**
      * Not promoted: jobs already queued without this property must keep the
@@ -267,23 +262,6 @@ final class SendCampaignRecipientJob implements ShouldQueue
         }
 
         self::dispatch($next)->delay($this->randomDelaySeconds($campaign));
-    }
-
-    /**
-     * @template TReturn
-     *
-     * @param  Closure(): TReturn  $callback
-     * @return TReturn
-     */
-    private function retryOnDatabaseLock(Closure $callback): mixed
-    {
-        return retry(
-            self::LOCK_RETRY_ATTEMPTS,
-            $callback,
-            self::LOCK_RETRY_DELAY_MS,
-            fn (Throwable $exception) => $exception instanceof QueryException
-                && str_contains($exception->getMessage(), 'database is locked'),
-        );
     }
 
     public function failed(?Throwable $exception): void

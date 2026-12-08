@@ -45,6 +45,9 @@ One position in the Cadence: the day it falls on and the fixed text, with Variab
 A Cadence step due for one specific Lead on a specific date. By default the User starts the sending; automatic daily sending can be turned on for all Leads or for individual ones. A Lead never has two Follow-ups pending: when one is sent late, the next keeps its interval from the actual send date.
 _Avoid_: reminder, task
 
+**Follow-up batch**:
+One run of Follow-up sends the User starts: the chosen due Follow-ups, sent one at a time with a randomized delay, with the text fixed when it starts. It never runs at the same time as a Campaign.
+
 **Opt-out**:
 A Lead's request to stop being messaged. Follow-ups and Campaigns skip that phone number until the User undoes it.
 _Avoid_: unsubscribe, block

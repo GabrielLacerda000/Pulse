@@ -7,6 +7,7 @@ use App\Models\Scopes\LeadCadenceOwnerScope;
 use Carbon\CarbonImmutable;
 use Database\Factories\LeadCadenceFactory;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -67,6 +68,19 @@ class LeadCadence extends Model
     public function lead(): BelongsTo
     {
         return $this->belongsTo(Lead::class);
+    }
+
+    /**
+     * Cadences whose pending Follow-up is for today or overdue.
+     *
+     * @param  Builder<LeadCadence>  $query
+     * @return Builder<LeadCadence>
+     */
+    public function scopeDue(Builder $query): Builder
+    {
+        return $query
+            ->where('status', CadenceStatus::ACTIVE)
+            ->whereDate('next_follow_up_on', '<=', self::businessDate(now()->toImmutable()));
     }
 
     /**

@@ -5,27 +5,30 @@ namespace App\Actions;
 use App\Concerns\LogsStructuredEvents;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\CampaignStatus;
-use App\Enums\WhatsAppConnectionStatus;
+use App\Enums\RunningSend;
 use App\Exceptions\CampaignStartBlockedException;
-use App\Exceptions\PulseWppException;
 use App\Jobs\SendCampaignRecipientJob;
 use App\Models\Campaign;
 use App\Services\PulseWppClient;
-use Illuminate\Support\Facades\Cache;
+use App\Services\SendGuard;
 
 final class StartCampaignAction
 {
     use LogsStructuredEvents;
 
-    public function __construct(private readonly PulseWppClient $client) {}
+    public function __construct(
+        private readonly PulseWppClient $client,
+        private readonly SendGuard $guard,
+    ) {}
 
     /**
-     * Start a draft Campaign's send: guard against a concurrent run and a
-     * disconnected WhatsApp session, then dispatch the sequential sender.
+     * Start a draft Campaign's send: guard against a concurrent run (another
+     * Campaign or a Follow-up batch) and a disconnected WhatsApp session, then
+     * dispatch the sequential sender.
      *
-     * The concurrency guard and the running-flag update are wrapped in a
-     * lock keyed by owner, so two start requests fired at the same time
-     * can't both pass the guard before either marks its campaign running.
+     * The concurrency guard and the running-flag update happen inside the
+     * SendGuard lock, so two start requests fired at the same time can't both
+     * pass the guard before either marks itself running.
      *
      * Only the first recipient's job is dispatched here: each job claims
      * and sends to exactly one recipient, then dispatches the next one
@@ -35,19 +38,19 @@ final class StartCampaignAction
      */
     public function execute(Campaign $campaign): void
     {
-        Cache::lock('campaign-start:'.$campaign->user_id, 10)->block(5, function () use ($campaign): void {
-            if (Campaign::query()->where('status', CampaignStatus::RUNNING)->exists()) {
+        $this->guard->exclusively($campaign->user_id, function () use ($campaign): void {
+            $running = $this->guard->running($campaign->user_id);
+
+            if ($running !== null) {
                 $this->logEvent('campaign.start_blocked', [
                     ...$this->campaignLogContext($campaign),
-                    'reason' => 'concurrent_run',
+                    'reason' => $running === RunningSend::CAMPAIGN ? 'concurrent_run' : 'follow_up_batch_running',
                 ], 'notice');
 
-                throw new CampaignStartBlockedException(
-                    __('Você já tem uma campanha em andamento. Aguarde ela terminar antes de iniciar outra.')
-                );
+                throw new CampaignStartBlockedException($running->blockedMessage());
             }
 
-            if (! $this->isWhatsAppConnected()) {
+            if (! $this->client->isConnected()) {
                 $this->logEvent('campaign.start_blocked', [
                     ...$this->campaignLogContext($campaign),
                     'reason' => 'whatsapp_disconnected',
@@ -75,15 +78,6 @@ final class StartCampaignAction
         }
 
         SendCampaignRecipientJob::dispatch($firstRecipient);
-    }
-
-    private function isWhatsAppConnected(): bool
-    {
-        try {
-            return $this->client->status()->status === WhatsAppConnectionStatus::CONNECTED;
-        } catch (PulseWppException) {
-            return false;
-        }
     }
 
     /**
