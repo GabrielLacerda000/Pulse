@@ -54,7 +54,7 @@ final class MatchLeadByPhoneAction
             ->whereNotNull('phone')
             ->orderByDesc('id')
             ->get($columns)
-            ->filter(fn (Lead $lead): bool => in_array($lead->internationalPhone(), $variants, true));
+            ->filter(fn (Lead $lead): bool => in_array($lead->whatsapp_phone, $variants, true));
     }
 
     /**

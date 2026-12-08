@@ -17,7 +17,7 @@ class LeadOptOutController extends Controller
     {
         $this->authorize('update', $lead);
 
-        $phone = $lead->internationalPhone();
+        $phone = $lead->whatsapp_phone;
 
         if ($phone === null) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('Este lead não tem um telefone válido.')]);
@@ -36,7 +36,7 @@ class LeadOptOutController extends Controller
     {
         $this->authorize('update', $lead);
 
-        $action->execute($lead->internationalPhone(), $lead->whatsapp_phone);
+        $action->execute($lead->whatsapp_phone);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Opt-out desfeito.')]);
 

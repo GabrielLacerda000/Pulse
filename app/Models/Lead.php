@@ -62,21 +62,7 @@ class Lead extends Model
 
     public function isOptedOut(): bool
     {
-        return OptOut::covers($this->user_id, $this->internationalPhone(), $this->whatsapp_phone);
-    }
-
-    /**
-     * The number as digits with country code, as WhatsApp reports it. A leading
-     * "+" means the code is already there, which keeps foreign numbers from
-     * being read as Brazilian ones.
-     */
-    public function internationalPhone(): ?string
-    {
-        if (str_starts_with(trim((string) $this->phone), '+')) {
-            return preg_replace('/\D+/', '', (string) $this->phone) ?: null;
-        }
-
-        return $this->whatsapp_phone;
+        return OptOut::covers($this->user_id, $this->whatsapp_phone);
     }
 
     protected $appends = [
@@ -126,8 +112,8 @@ class Lead extends Model
     }
 
     /**
-     * The lead's phone normalized for the wa.me WhatsApp link, or null
-     * when the lead has no phone or it fails normalization.
+     * The number every send and Opt-out check uses, or null when the lead has
+     * no phone or it fails normalization.
      *
      * @return Attribute<string|null, never>
      */
@@ -249,8 +235,7 @@ class Lead extends Model
 
         return static::all()
             ->filter(fn (Lead $lead): bool => $lead->whatsapp_phone !== null
-                && ! $optedOut->has($lead->whatsapp_phone)
-                && ! $optedOut->has((string) $lead->internationalPhone()))
+                && ! $optedOut->has($lead->whatsapp_phone))
             ->values();
     }
 
