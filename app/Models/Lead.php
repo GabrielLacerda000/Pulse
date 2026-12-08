@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Actions\EndCadenceAction;
 use App\Actions\NormalizePhoneAction;
+use App\Enums\CadenceStatus;
 use App\Enums\LeadStatus;
 use App\Models\Scopes\LeadOwnerScope;
 use Database\Factories\LeadFactory;
@@ -33,6 +35,21 @@ class Lead extends Model
         static::creating(function (Lead $lead): void {
             $lead->user_id ??= (int) Auth::id();
         });
+
+        // Here so that every way of moving a Lead through the pipeline counts.
+        static::updated(function (Lead $lead): void {
+            if ($lead->wasChanged('status') && $lead->status->isClosed()) {
+                app(EndCadenceAction::class)->execute([$lead->id], CadenceStatus::CLOSED);
+            }
+        });
+    }
+
+    /**
+     * Whether Follow-ups may be sent to this Lead.
+     */
+    public function canBeFollowedUp(): bool
+    {
+        return ! $this->status->isClosed() && $this->whatsapp_phone !== null;
     }
 
     protected $appends = [

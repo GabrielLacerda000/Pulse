@@ -7,6 +7,7 @@ import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { toUrl } from '@/lib/utils';
 import { edit as editAgent } from '@/routes/agent';
 import { edit as editAppearance } from '@/routes/appearance';
+import { edit as editCadence } from '@/routes/cadence';
 import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
@@ -27,6 +28,10 @@ const sidebarNavItems: NavItem[] = [
     {
         title: 'Agente',
         href: editAgent(),
+    },
+    {
+        title: 'Cadência',
+        href: editCadence(),
     },
 ];
 

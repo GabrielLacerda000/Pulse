@@ -22,6 +22,8 @@ final class ReceivePulseWppMessageAction
         private readonly FindOrCreateConversationAction $findOrCreateConversation,
         private readonly RecordMessageAction $recordMessage,
         private readonly MatchLeadByPhoneAction $matchLead,
+        private readonly RegisterLeadReplyAction $registerLeadReply,
+        private readonly RecordCadenceContactAction $recordCadenceContact,
     ) {}
 
     public function execute(PulseWppMessageData $data): void
@@ -43,7 +45,7 @@ final class ReceivePulseWppMessageAction
 
             $this->linkLead($conversation, $data->phone);
 
-            return [$conversation, $this->recordMessage->execute($conversation, [
+            $message = $this->recordMessage->execute($conversation, [
                 'whatsapp_message_id' => $data->messageId,
                 'webhook_event_id' => $data->eventId,
                 'direction' => $data->direction,
@@ -51,7 +53,11 @@ final class ReceivePulseWppMessageAction
                 'type' => $data->type,
                 'content' => $data->text,
                 'sent_at' => $data->timestamp,
-            ])];
+            ]);
+
+            $this->updateCadence($conversation, $message);
+
+            return [$conversation, $message];
         });
 
         $this->logEvent('whatsapp.webhook.message_recorded', [
@@ -69,6 +75,29 @@ final class ReceivePulseWppMessageAction
 
         if ($lead !== null) {
             $conversation->update(['lead_id' => $lead->id]);
+        }
+    }
+
+    /**
+     * An inbound message is a reply. One typed on the phone is only a contact;
+     * Pulse's own echoes are left to the sending code.
+     */
+    private function updateCadence(Conversation $conversation, Message $message): void
+    {
+        if ($message->direction === MessageDirection::INBOUND) {
+            $this->registerLeadReply->execute($conversation);
+
+            return;
+        }
+
+        if ($message->author !== MessageAuthor::USER) {
+            return;
+        }
+
+        $lead = $conversation->lead()->first();
+
+        if ($lead !== null) {
+            $this->recordCadenceContact->execute($lead, $message->sent_at);
         }
     }
 

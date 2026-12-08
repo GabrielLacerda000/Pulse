@@ -18,7 +18,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class RecordOutboundMessageAction
 {
-    public function __construct(private readonly RecordMessageAction $recordMessage) {}
+    public function __construct(
+        private readonly RecordMessageAction $recordMessage,
+        private readonly EnterCadenceAction $enterCadence,
+    ) {}
 
     /**
      * @param  string|null  $whatsappMessageId  Null when the send failed.
@@ -56,6 +59,10 @@ final class RecordOutboundMessageAction
 
             if ($lead !== null) {
                 $conversation->update(['lead_id' => $lead->id]);
+
+                if ($message->status === MessageStatus::SENT) {
+                    $this->enterCadence->execute($lead, $conversation, $message);
+                }
             }
 
             return $message;

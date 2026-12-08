@@ -4,6 +4,7 @@ use App\Http\Controllers\CampaignController;
 use App\Http\Controllers\ConversationController;
 use App\Http\Controllers\ConversationLeadController;
 use App\Http\Controllers\ConversationMessageController;
+use App\Http\Controllers\LeadCadenceController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\LeadImportController;
 use App\Http\Controllers\MessageTemplateController;
@@ -36,6 +37,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('leads', LeadController::class);
     Route::patch('leads/{lead}/notes', [LeadController::class, 'updateNotes'])->name('leads.notes.update');
     Route::patch('leads/{lead}/status', [LeadController::class, 'updateStatus'])->name('leads.status.update');
+    Route::post('leads/{lead}/cadence', [LeadCadenceController::class, 'store'])->name('leads.cadence.store');
+    Route::delete('leads/{lead}/cadence', [LeadCadenceController::class, 'destroy'])->name('leads.cadence.destroy');
 
     Route::resource('message-templates', MessageTemplateController::class)->except('show');
 

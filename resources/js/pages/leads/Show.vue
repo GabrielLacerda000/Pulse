@@ -12,6 +12,7 @@ import {
 } from '@lucide/vue';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
+import LeadCadencePanel from '@/components/leads/LeadCadencePanel.vue';
 import LeadDeleteDialog from '@/components/leads/LeadDeleteDialog.vue';
 import LeadMessageTemplateSelector from '@/components/leads/LeadMessageTemplateSelector.vue';
 import LeadNotesForm from '@/components/leads/LeadNotesForm.vue';
@@ -20,10 +21,11 @@ import { Button } from '@/components/ui/button';
 import { usePhoneMask } from '@/composables/usePhoneMask';
 import { dashboard } from '@/routes';
 import { edit as editLead, index } from '@/routes/leads';
-import type { Lead, RenderedMessageTemplate } from '@/types';
+import type { Lead, LeadCadence, RenderedMessageTemplate } from '@/types';
 
 const props = defineProps<{
     lead: Lead;
+    cadence: LeadCadence;
     messageTemplates: RenderedMessageTemplate[];
 }>();
 
@@ -144,6 +146,8 @@ const { formatPhoneDisplay } = usePhoneMask();
             </h3>
             <LeadStatusBadge :status="lead.status" />
         </div>
+
+        <LeadCadencePanel :lead-id="lead.id" :cadence="cadence" />
 
         <div class="space-y-3 rounded-xl border border-border p-4">
             <h3 class="text-sm font-semibold text-muted-foreground uppercase">

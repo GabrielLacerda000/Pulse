@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Settings\AgentSettingController;
+use App\Http\Controllers\Settings\CadenceController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -28,6 +29,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('settings/agent', [AgentSettingController::class, 'edit'])->name('agent.edit');
     Route::put('settings/agent', [AgentSettingController::class, 'update'])->name('agent.update');
+
+    Route::get('settings/cadence', [CadenceController::class, 'edit'])->name('cadence.edit');
+    Route::put('settings/cadence', [CadenceController::class, 'update'])->name('cadence.update');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {

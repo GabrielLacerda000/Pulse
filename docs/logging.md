@@ -45,6 +45,9 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `whatsapp.webhook.write_failed` | error | `PulseWppWebhookController`, database error; answers 503. The exception itself is not logged: it carries message content | `user_id`, `event_id`, `sql_state` |
 | `whatsapp.webhook.duplicate` | info | `ReceivePulseWppMessageAction`, event id or WhatsApp message id already stored | `event_id` |
 | `whatsapp.webhook.message_recorded` | info | `ReceivePulseWppMessageAction` | `user_id`, `conversation_id`, `message_id`, `direction`, `type` |
+| `cadence.lead.entered` | info | `EnterCadenceAction`, a Lead's first message from Pulse (`status` is `replied` when it had already written) | `user_id`, `lead_id`, `status` |
+| `cadence.lead.added` | info | `AddLeadToCadenceAction`, added by hand | `user_id`, `lead_id` |
+| `cadence.lead.ended` | info | `EndCadenceAction`; `status` is `replied`, `removed` or `closed` | `user_id`, `lead_id`, `status` |
 
 `health()` on `PulseWppClient` intentionally bypasses logging — it's an infrastructure check, not a WhatsApp API call.
 
