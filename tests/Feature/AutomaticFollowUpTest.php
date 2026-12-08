@@ -13,6 +13,7 @@ use App\Models\FollowUp;
 use App\Models\FollowUpSetting;
 use App\Models\Lead;
 use App\Models\LeadCadence;
+use App\Models\OptOut;
 use App\Models\User;
 use App\Services\PulseWppClient;
 use Illuminate\Console\Scheduling\Schedule;
@@ -131,6 +132,18 @@ describe('automatic sending', function () {
 
         expect(queuedLeadIds())->toBe([$overdue->id, $today->id]);
         Queue::assertPushed(SendFollowUpJob::class, 1);
+    });
+
+    test('skips an opted-out number', function () {
+        fakeAutomationGateway();
+        Queue::fake();
+        automaticForAll();
+        OptOut::factory()->create(['user_id' => $this->owner->id, 'phone' => '5582999998888']);
+        automationLead();
+
+        runScheduledFollowUps();
+
+        Queue::assertNothingPushed();
     });
 
     test('sends only to the chosen Leads when not on for all', function () {

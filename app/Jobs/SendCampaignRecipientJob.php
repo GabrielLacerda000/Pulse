@@ -33,7 +33,7 @@ use Throwable;
  * this job), the job stops immediately with no send and no further
  * dispatch. That's what makes it safe for two overlapping instances of the
  * same job to exist without racing to send to (and record) the same
- * recipient.
+ * recipient. A number that opted out, even after the run started, is skipped.
  *
  * On success, the recipient moves processing -> sent, the message is recorded
  * in the number's Conversation, and its Lead, if still `new`, moves to
@@ -114,6 +114,15 @@ final class SendCampaignRecipientJob implements ShouldQueue
         }
 
         $campaign = $this->recipient->campaign;
+
+        if ($this->recipient->isOptedOut($campaign->user_id)) {
+            $this->recordOutcome(['status' => CampaignRecipientStatus::SKIPPED]);
+            $this->logEvent('campaign.recipient.skipped', $this->recipientLogContext());
+            $this->dispatchNextOrFinalize($campaign);
+
+            return;
+        }
+
         $message = $campaign->messages->random();
         $lead = $this->recipient->lead ?? new Lead(['company_name' => $this->recipient->company_name]);
         $rendered = $renderer->renderContent($message->content, $lead);

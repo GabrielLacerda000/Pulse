@@ -57,6 +57,14 @@ class CampaignRecipient extends Model
     }
 
     /**
+     * Checked by number: the snapshot's, and the Lead's as it is written now.
+     */
+    public function isOptedOut(int $userId): bool
+    {
+        return OptOut::covers($userId, $this->phone, $this->lead?->internationalPhone());
+    }
+
+    /**
      * The CampaignMessage drawn for this recipient, once a send is attempted.
      *
      * @return BelongsTo<CampaignMessage, $this>

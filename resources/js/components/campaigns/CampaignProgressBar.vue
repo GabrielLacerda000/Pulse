@@ -16,11 +16,12 @@ const emit = defineEmits<{
 
 const progress = ref<CampaignProgress>(props.initialProgress);
 
+// Skipped recipients are done with too, though nothing was sent to them.
 const percentage = () =>
     progress.value.total === 0
         ? 0
         : Math.round(
-              ((progress.value.sent + progress.value.failed) /
+              ((progress.value.total - progress.value.pending) /
                   progress.value.total) *
                   100,
           );
@@ -72,7 +73,9 @@ onUnmounted(() => {
         >
             <span
                 >{{ progress.sent + progress.failed }} de
-                {{ progress.total }} enviadas</span
+                {{ progress.total }} enviadas<template v-if="progress.skipped"
+                    >, {{ progress.skipped }} ignoradas por opt-out</template
+                ></span
             >
             <span>{{ percentage() }}%</span>
         </div>

@@ -201,13 +201,14 @@ class Conversation extends Model
      * Keeps the Agent's reply for the User to approve. Call it on the instance
      * read before the pending messages were marked as handled.
      */
-    public function suggest(string $content): void
+    public function suggest(string $content, bool $isOptOutConfirmation = false): void
     {
         // Replaced rather than updated, so an approval of the old draft misses.
         $this->suggestion()->delete();
         $this->suggestion()->create([
             'content' => $content,
             'previous_handled_message_id' => $this->agent_handled_message_id,
+            'is_opt_out_confirmation' => $isOptOutConfirmation,
         ]);
     }
 

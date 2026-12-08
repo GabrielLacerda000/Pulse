@@ -29,6 +29,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `campaign.recipient.claim_missed` | info | `SendCampaignRecipientJob::send()`, when the conditional `pending -> processing` claim affects 0 rows | `campaign_id`, `user_id`, `campaign_recipient_id` |
 | `campaign.recipient.sent` | info | `SendCampaignRecipientJob::send()`, success path | `campaign_id`, `user_id`, `campaign_recipient_id`, `campaign_message_id` |
 | `campaign.recipient.failed` | warning | `SendCampaignRecipientJob::send()`, non-auth failure path | `campaign_id`, `user_id`, `campaign_recipient_id`, `error_code` |
+| `campaign.recipient.skipped` | info | `StartCampaignAction` or `SendCampaignRecipientJob::send()`, the number opted out | `campaign_id`, `user_id`, `campaign_recipient_id` |
 | `campaign.recipient.outcome_write_failed` | error | `SendCampaignRecipientJob::recordOutcome()`, after the SQLite-lock retry (ADR 0004) is exhausted | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
 | `campaign.recipient.lead_status_write_failed` | error | `SendCampaignRecipientJob::markLeadAsContacted()`, when the Lead cannot be marked `contacted` after the SQLite-lock retry; the run continues | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
 | `campaign.recipient.conversation_write_failed` | error | `SendCampaignRecipientJob::recordInConversation()`, when a sent message cannot be recorded in its Conversation after the SQLite-lock retry; the run continues. The exception itself is not logged: it carries message content | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception_class` |
@@ -50,12 +51,14 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `cadence.lead.ended` | info | `EndCadenceAction`; `status` is `replied`, `removed` or `closed` | `user_id`, `lead_id`, `status` |
 | `cadence.lead.resumed` | info | `MarkAsAutomatedGreetingAction`, what had ended the Cadence was only an automated greeting | `user_id`, `lead_id` |
 | `cadence.lead.lost` | info | `CloseUnansweredLeadsAction`, no reply 3 days after the last step | `user_id`, `lead_id`, `reason` (`no_reply`) |
+| `opt_out.recorded` | info | `RecordOptOutAction`, a number opted out; `source` is `agent` or `user`. The number is not logged | `user_id`, `opt_out_id`, `source` |
+| `opt_out.undone` | info | `UndoOptOutAction`, undone by hand | `user_id`, `opt_out_id` |
 | `follow_up.batch.automatic_stopped` | info | `SendFollowUpJob`, an automatic batch reached the end of its window or its daily limit; the rest stays due | `follow_up_batch_id`, `user_id`, `reason` (`window_closed` \| `daily_limit`) |
 | `follow_up.batch.started` | info | `StartFollowUpBatchAction` | `follow_up_batch_id`, `user_id`, `total` |
 | `follow_up.batch.start_blocked` | notice | `StartFollowUpBatchAction` | `user_id`, `reason` (`concurrent_run` \| `whatsapp_disconnected` \| `nothing_due`) |
 | `follow_up.sent` | info | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id` |
 | `follow_up.failed` | warning | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `error_code` |
-| `follow_up.skipped` | info | `SendFollowUpJob`, the Lead is no longer due by its turn | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id` |
+| `follow_up.skipped` | info | `SendFollowUpJob`, the Lead is no longer due by its turn, or its number opted out | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id` |
 | `follow_up.claim_missed` | info | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id` |
 | `follow_up.outcome_write_failed` | error | `SendFollowUpJob` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception_class` |
 | `follow_up.cadence_write_failed` | error | `SendFollowUpJob`; the Lead may stay due for a step already sent | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception_class` |

@@ -9,6 +9,7 @@ import ConversationReplyForm from '@/components/conversations/ConversationReplyF
 import ConversationResponseModeSelect from '@/components/conversations/ConversationResponseModeSelect.vue';
 import ConversationSuggestion from '@/components/conversations/ConversationSuggestion.vue';
 import Heading from '@/components/Heading.vue';
+import LeadOptOutPanel from '@/components/leads/LeadOptOutPanel.vue';
 import { useConversationDisplay } from '@/composables/useConversationDisplay';
 import { dashboard } from '@/routes';
 import { index } from '@/routes/conversations';
@@ -23,6 +24,7 @@ const props = defineProps<{
     conversation: ConversationDetail;
     messages: Message[];
     suggestion: Suggestion | null;
+    isOptedOut: boolean;
     responseMode: ConversationResponseMode;
 }>();
 
@@ -39,7 +41,13 @@ defineOptions({
 const { conversationTitle, formatPhoneDisplay } = useConversationDisplay();
 
 usePoll(5000, {
-    only: ['conversation', 'messages', 'suggestion', 'responseMode'],
+    only: [
+        'conversation',
+        'messages',
+        'suggestion',
+        'isOptedOut',
+        'responseMode',
+    ],
 });
 
 const history = useTemplateRef<HTMLDivElement>('history');
@@ -111,6 +119,12 @@ watch(() => props.messages.length, scrollToLatest, { flush: 'post' });
                 />
 
                 <ConversationLeadPanel :conversation="props.conversation" />
+
+                <LeadOptOutPanel
+                    v-if="props.conversation.lead?.whatsapp_phone"
+                    :lead-id="props.conversation.lead.id"
+                    :is-opted-out="props.isOptedOut"
+                />
             </div>
         </div>
     </div>

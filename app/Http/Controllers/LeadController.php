@@ -74,6 +74,7 @@ class LeadController extends Controller
         return Inertia::render('leads/Show', [
             'lead' => $lead,
             'cadence' => $describeCadence->execute($lead),
+            'isOptedOut' => $lead->isOptedOut(),
             'messageTemplates' => $action->executeAllFor($lead, MessageTemplate::all()),
         ]);
     }

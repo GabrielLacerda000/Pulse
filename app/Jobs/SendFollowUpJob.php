@@ -19,6 +19,7 @@ use App\Models\FollowUpBatch;
 use App\Models\FollowUpSetting;
 use App\Models\Lead;
 use App\Models\LeadCadence;
+use App\Models\OptOut;
 use App\Services\PulseWppClient;
 use Closure;
 use Illuminate\Bus\Queueable;
@@ -159,6 +160,8 @@ final class SendFollowUpJob implements ShouldQueue
 
         return $cadence !== null
             && $lead->canBeFollowedUp()
+            // The batch's number, in case the Lead's was changed since.
+            && ! OptOut::covers($lead->user_id, $this->followUp->phone)
             && ($automation === null || $automation->covers($cadence));
     }
 
