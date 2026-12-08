@@ -12,6 +12,7 @@ use App\Models\Lead;
 use App\Models\User;
 use App\Services\PulseWppClient;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -260,17 +261,105 @@ test('a job that fails outright continues the chain when another recipient is st
     Queue::assertPushed(SendCampaignRecipientJob::class, fn ($job) => $job->recipient->is($recipientTwo));
 });
 
-test('a job that fails outright on an already-resolved recipient updates nothing and does not finalize the campaign again', function () {
+test('a job that fails outright on an already-resolved recipient updates nothing and does not finalize the campaign again', function (CampaignRecipientStatus $status) {
     Queue::fake();
 
     $campaign = Campaign::factory()->create(['status' => CampaignStatus::RUNNING]);
-    $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'status' => CampaignRecipientStatus::SENT]);
+    $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'status' => $status]);
 
     (new SendCampaignRecipientJob($recipient))->failed(new RuntimeException('boom'));
 
-    expect($recipient->fresh()->status)->toBe(CampaignRecipientStatus::SENT);
+    expect($recipient->fresh()->status)->toBe($status);
     expect($campaign->fresh()->status)->toBe(CampaignStatus::RUNNING);
     Queue::assertNothingPushed();
+})->with([CampaignRecipientStatus::SENT, CampaignRecipientStatus::FAILED]);
+
+test('a job that fails before claiming its recipient re-dispatches that same recipient with a delay in range', function () {
+    Queue::fake();
+
+    $campaign = Campaign::factory()->create(['status' => CampaignStatus::RUNNING, 'delay_min_seconds' => 10, 'delay_max_seconds' => 20]);
+    $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
+    CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
+
+    (new SendCampaignRecipientJob($recipient))->failed(new RuntimeException('database is locked'));
+
+    expect($recipient->fresh()->status)->toBe(CampaignRecipientStatus::PENDING);
+    Queue::assertCount(1);
+    Queue::assertPushed(SendCampaignRecipientJob::class, fn ($job) => $job->recipient->is($recipient)
+        && $job->delay >= 10 && $job->delay <= 20);
+    $this->channel->shouldHaveReceived('warning')->once()->withArgs(
+        fn (string $event, array $context) => $event === 'campaign.recipient.requeued'
+            && $context['campaign_id'] === $campaign->id
+            && $context['user_id'] === $campaign->user_id
+            && $context['campaign_recipient_id'] === $recipient->id
+            && $context['requeue_count'] === 1
+    );
+});
+
+test('a job that fails before claiming its recipient does not re-dispatch once the campaign stopped running', function () {
+    Queue::fake();
+
+    $campaign = Campaign::factory()->create(['status' => CampaignStatus::FAILED]);
+    $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
+
+    (new SendCampaignRecipientJob($recipient))->failed(new RuntimeException('boom'));
+
+    expect($recipient->fresh()->status)->toBe(CampaignRecipientStatus::PENDING);
+    Queue::assertNothingPushed();
+});
+
+test('a job stops re-dispatching its unclaimed recipient after three attempts', function () {
+    Queue::fake();
+
+    $campaign = Campaign::factory()->create(['status' => CampaignStatus::RUNNING]);
+    $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
+
+    (new SendCampaignRecipientJob($recipient, 3))->failed(new RuntimeException('boom'));
+
+    expect($recipient->fresh()->status)->toBe(CampaignRecipientStatus::PENDING);
+    Queue::assertNothingPushed();
+    $this->channel->shouldHaveReceived('error')->withArgs(
+        fn (string $event, array $context) => $event === 'campaign.recipient.requeue_exhausted'
+            && $context['campaign_id'] === $campaign->id
+            && $context['campaign_recipient_id'] === $recipient->id
+            && $context['requeue_count'] === 3
+    );
+});
+
+test('it retries the re-dispatch when the queue database is locked', function () {
+    $campaign = Campaign::factory()->create(['status' => CampaignStatus::RUNNING]);
+    $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
+
+    $attempts = 0;
+    Bus::shouldReceive('dispatch')->twice()->andReturnUsing(function () use (&$attempts) {
+        if (++$attempts === 1) {
+            throw new QueryException('sqlite', 'insert into "jobs" ...', [], new PDOException('database is locked'));
+        }
+    });
+
+    (new SendCampaignRecipientJob($recipient))->failed(new RuntimeException('boom'));
+
+    $this->channel->shouldHaveReceived('warning')->once()->withArgs(
+        fn (string $event) => $event === 'campaign.recipient.requeued'
+    );
+});
+
+test('it logs campaign.recipient.requeue_failed when the re-dispatch cannot be written', function () {
+    $campaign = Campaign::factory()->create(['status' => CampaignStatus::RUNNING]);
+    $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
+
+    Bus::shouldReceive('dispatch')->times(3)->andThrow(
+        new QueryException('sqlite', 'insert into "jobs" ...', [], new PDOException('database is locked'))
+    );
+
+    (new SendCampaignRecipientJob($recipient))->failed(new RuntimeException('boom'));
+
+    $this->channel->shouldHaveReceived('error')->withArgs(
+        fn (string $event, array $context) => $event === 'campaign.recipient.requeue_failed'
+            && $context['campaign_recipient_id'] === $recipient->id
+            && $context['exception'] instanceof QueryException
+    );
+    $this->channel->shouldNotHaveReceived('warning');
 });
 
 test('when some recipients failed and at least one sent, the campaign finalizes to partial', function () {

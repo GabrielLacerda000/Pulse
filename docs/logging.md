@@ -33,6 +33,9 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `campaign.aborted_auth_required` | warning | `SendCampaignRecipientJob::abortForAuthRequired()` | `campaign_id`, `user_id` |
 | `campaign.completed` | info | `SendCampaignRecipientJob::dispatchNextOrFinalize()`, no pending recipients left | `campaign_id`, `user_id` |
 | `campaign.job_failed` | error | `SendCampaignRecipientJob::failed()` | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
+| `campaign.recipient.requeued` | warning | `SendCampaignRecipientJob::failed()`, when the job failed before claiming its recipient | `campaign_id`, `user_id`, `campaign_recipient_id`, `requeue_count` |
+| `campaign.recipient.requeue_exhausted` | error | `SendCampaignRecipientJob::failed()`, when the requeue limit is reached; the run is stalled | `campaign_id`, `user_id`, `campaign_recipient_id`, `requeue_count` |
+| `campaign.recipient.requeue_failed` | error | `SendCampaignRecipientJob::failed()`, when the requeue cannot be written after the lock retry; the run is stalled | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
 | `whatsapp.api.request_failed` | warning | `PulseWppClient::authenticated()`, whenever a `PulseWppException` is caught around an HTTP call (`sendMessage`, `status`, `qr`, `connect`, `disconnect`) | `endpoint`, `error_code`, `error.message` |
 
 `health()` on `PulseWppClient` intentionally bypasses logging — it's an infrastructure check, not a WhatsApp API call.
