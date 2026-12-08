@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Concerns\LogsStructuredEvents;
+use App\Concerns\RetriesOnDatabaseLock;
 use App\Enums\AttentionTrigger;
 use App\Models\Conversation;
 
@@ -11,19 +12,19 @@ use App\Models\Conversation;
  */
 final class RequestAttentionAction
 {
-    use LogsStructuredEvents;
+    use LogsStructuredEvents, RetriesOnDatabaseLock;
 
     /**
      * @param  AttentionTrigger|null  $trigger  Null when the Agent asked.
      */
     public function execute(Conversation $conversation, string $reason, ?AttentionTrigger $trigger = null): void
     {
-        $conversation->requestAttention($reason);
+        $this->retryOnDatabaseLock(fn () => $conversation->requestAttention($reason));
 
         // Pulse sends nothing here, and an earlier draft no longer fits. When
         // the Agent asked, its own handover draft replaces that one instead.
         if ($trigger !== null) {
-            $conversation->suggestion()->delete();
+            $this->retryOnDatabaseLock(fn () => $conversation->suggestion()->delete());
         }
 
         // The Agent's reason may quote the Lead, so it is not logged.

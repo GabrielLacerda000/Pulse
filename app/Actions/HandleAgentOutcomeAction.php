@@ -2,8 +2,10 @@
 
 namespace App\Actions;
 
+use App\Concerns\RetriesOnDatabaseLock;
 use App\Data\AgentOutcomeData;
 use App\Enums\AgentOutcome;
+use App\Enums\AttentionTrigger;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageStatus;
 use App\Enums\ResponseMode;
@@ -18,6 +20,8 @@ use Illuminate\Database\Eloquent\Collection;
  */
 final class HandleAgentOutcomeAction
 {
+    use RetriesOnDatabaseLock;
+
     /** For the Lead, when the Agent hands over without saying so itself. */
     private const string HANDOVER_MESSAGE = 'Vou chamar uma pessoa para continuar o seu atendimento.';
 
@@ -63,7 +67,7 @@ final class HandleAgentOutcomeAction
 
         match ($mode) {
             ResponseMode::AUTOMATIC => $this->confirmOptOut($conversation, $optOut, $confirmation),
-            ResponseMode::SUGGESTION => $conversation->suggest($confirmation, isOptOutConfirmation: true),
+            ResponseMode::SUGGESTION => $this->retryOnDatabaseLock(fn () => $conversation->suggest($confirmation, isOptOutConfirmation: true)),
             ResponseMode::MANUAL => null,
         };
     }
@@ -80,7 +84,7 @@ final class HandleAgentOutcomeAction
             return;
         }
 
-        $message = $this->sendMessage->execute($conversation, $confirmation, MessageAuthor::AGENT);
+        $message = $this->send($conversation, $confirmation);
 
         if ($message->status === MessageStatus::FAILED) {
             OptOut::query()->whereKey($optOut->id)->update(['confirmed_at' => null]);
@@ -98,10 +102,26 @@ final class HandleAgentOutcomeAction
     private function reply(Conversation $conversation, string $reply, ResponseMode $mode): void
     {
         match ($mode) {
-            ResponseMode::AUTOMATIC => $this->sendMessage->execute($conversation, $reply, MessageAuthor::AGENT),
+            ResponseMode::AUTOMATIC => $this->send($conversation, $reply),
             // Nothing goes to the Lead without the User's approval.
-            ResponseMode::SUGGESTION => $conversation->suggest($reply),
+            ResponseMode::SUGGESTION => $this->retryOnDatabaseLock(fn () => $conversation->suggest($reply)),
             ResponseMode::MANUAL => null,
         };
+    }
+
+    /**
+     * A message that left no record would go unnoticed, so the User is told.
+     */
+    private function send(Conversation $conversation, string $content): Message
+    {
+        $message = $this->sendMessage->execute($conversation, $content, MessageAuthor::AGENT);
+
+        if (! $message->exists) {
+            $trigger = $message->status === MessageStatus::SENT ? AttentionTrigger::UNRECORDED_REPLY : AttentionTrigger::INTERRUPTED;
+
+            $this->requestAttention->execute($conversation, $trigger->reason(), $trigger);
+        }
+
+        return $message;
     }
 }

@@ -73,7 +73,12 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `agent.provider.request_failed` | warning | `AgentProvider::run()`, the AI provider could not be used. Neither the exception nor its message is logged: provider errors may quote the API key | `user_id`, `provider`, `status`, `exception_class` |
 | `agent.reply.decided` | info | `ReplyAsAgentJob`, the Agent's outcome is about to be acted on | `user_id`, `conversation_id`, `outcome` |
 | `agent.reply.failed` | warning | `ReplyAsAgentJob`, no usable answer: no provider configured, the request failed or the output was off-format. `error` is Pulse's own text, never the provider's | `user_id`, `conversation_id`, `error` |
-| `agent.attention.requested` | info | `RequestAttentionAction`; `trigger` is `agent`, `audio`, `image`, `unreadable`, `ai_failure`, `not_configured`, `loop_limit` or `late_delivery`. The reason is not logged: the Agent's may quote the Lead | `user_id`, `conversation_id`, `trigger` |
+| `agent.attention.requested` | info | `RequestAttentionAction`; `trigger` is `agent`, `audio`, `image`, `unreadable`, `ai_failure`, `not_configured`, `loop_limit`, `late_delivery`, `interrupted` or `unrecorded_reply`. The reason is not logged: the Agent's may quote the Lead | `user_id`, `conversation_id`, `trigger` |
+| `agent.reply.write_failed` | error | `ReplyAsAgentJob::handle()`, a database error after the SQLite-lock retry; an Attention request is raised if the Lead was left unanswered. The exception itself is not logged: it carries message content | `conversation_id`, `sql_state` |
+| `agent.reply.job_failed` | error | `ReplyAsAgentJob::failed()` | `conversation_id`, `exception_class` |
+| `agent.reply.attention_write_failed` | error | `ReplyAsAgentJob`, the Attention request of a failed job could not be raised | `conversation_id`, `exception_class` |
+| `conversation.message.record_failed` | error | `SendConversationMessageAction`, the gateway was called but the message could not be recorded after the SQLite-lock retry. The exception itself is not logged: it carries message content | `user_id`, `conversation_id`, `sql_state` |
+| `conversation.lead_status_write_failed` | error | `SendConversationMessageAction`, the Lead cannot be marked `contacted` after the SQLite-lock retry | `user_id`, `conversation_id`, `sql_state` |
 | `agent.knowledge.pdf_unreadable` | warning | `CompanyKnowledgeDocumentController::store()`, an uploaded PDF could not be parsed. Neither the file name nor the exception message is logged | `user_id`, `exception_class` |
 
 `health()` on `PulseWppClient` intentionally bypasses logging — it's an infrastructure check, not a WhatsApp API call.

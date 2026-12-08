@@ -15,6 +15,8 @@ enum AttentionTrigger: string
     case NOT_CONFIGURED = 'not_configured';
     case LOOP_LIMIT = 'loop_limit';
     case LATE_DELIVERY = 'late_delivery';
+    case INTERRUPTED = 'interrupted';
+    case UNRECORDED_REPLY = 'unrecorded_reply';
 
     /**
      * What the User reads.
@@ -29,6 +31,8 @@ enum AttentionTrigger: string
             self::NOT_CONFIGURED => 'O Agente não está configurado: salve o provedor, o modelo e a chave.',
             self::LOOP_LIMIT => 'O Agente respondeu 10 vezes nesta conversa em menos de 1 hora.',
             self::LATE_DELIVERY => 'Uma mensagem do Lead chegou com mais de 1 hora de atraso.',
+            self::INTERRUPTED => 'O Agente não conseguiu concluir a resposta.',
+            self::UNRECORDED_REPLY => 'O Agente enviou uma resposta que não ficou registrada na conversa.',
         };
     }
 }

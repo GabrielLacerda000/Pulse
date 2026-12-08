@@ -11,8 +11,8 @@ use App\Enums\MessageType;
 use App\Http\Requests\PulseWppWebhookRequest;
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\QueryException;
 use Illuminate\Http\Response;
+use PDOException;
 
 /**
  * Receives pulse-wpp's message reports. There is no authenticated user here:
@@ -37,8 +37,8 @@ class PulseWppWebhookController extends Controller
 
         try {
             $this->runAsOwner($ownerId, fn () => $action->execute($data));
-        } catch (QueryException $exception) {
-            // Not rethrown: a QueryException's message carries the bound
+        } catch (PDOException $exception) {
+            // Not rethrown: a database error's message carries the bound
             // values, and message content is never logged (ADR 0005).
             $this->logEvent('whatsapp.webhook.write_failed', [
                 'user_id' => $ownerId,

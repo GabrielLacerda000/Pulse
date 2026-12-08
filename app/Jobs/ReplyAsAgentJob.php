@@ -6,6 +6,7 @@ use App\Actions\HandleAgentOutcomeAction;
 use App\Actions\PromptAgentAction;
 use App\Actions\RequestAttentionAction;
 use App\Concerns\LogsStructuredEvents;
+use App\Concerns\RetriesOnDatabaseLock;
 use App\Concerns\RunsAsOwner;
 use App\Data\AgentOutcomeData;
 use App\Enums\AttentionTrigger;
@@ -21,14 +22,19 @@ use App\Models\Message;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Queue\Queueable;
+use PDOException;
+use Throwable;
 
 /**
  * Queued with a delay for every inbound message. Only the one for the latest
  * message of a Conversation acts, so a burst is answered at once.
+ *
+ * It claims the messages before answering and is never retried, so one that
+ * dies asks for the User instead (see failed()).
  */
 class ReplyAsAgentJob implements ShouldQueue
 {
-    use LogsStructuredEvents, Queueable, RunsAsOwner;
+    use LogsStructuredEvents, Queueable, RetriesOnDatabaseLock, RunsAsOwner;
 
     /** A retry could message the Lead twice. */
     public int $tries = 1;
@@ -49,13 +55,88 @@ class ReplyAsAgentJob implements ShouldQueue
         HandleAgentOutcomeAction $handleOutcome,
         RequestAttentionAction $requestAttention,
     ): void {
-        $userId = Conversation::query()->withoutGlobalScopes()->whereKey($this->conversationId)->value('user_id');
+        try {
+            $userId = $this->ownerId();
 
-        if ($userId === null) {
-            return;
+            if ($userId !== null) {
+                $this->runAsOwner($userId, fn () => $this->answer($promptAgent, $handleOutcome, $requestAttention));
+            }
+        } catch (PDOException $exception) {
+            // Not rethrown: a database error's message carries the bound
+            // values, and message content is never logged (ADR 0005).
+            $this->logEvent('agent.reply.write_failed', [
+                'conversation_id' => $this->conversationId,
+                'sql_state' => $exception->getCode(),
+            ], 'error');
+
+            $this->askForTheUser();
         }
+    }
 
-        $this->runAsOwner((int) $userId, fn () => $this->answer($promptAgent, $handleOutcome, $requestAttention));
+    public function failed(?Throwable $exception): void
+    {
+        $this->logEvent('agent.reply.job_failed', [
+            'conversation_id' => $this->conversationId,
+            'exception_class' => $exception === null ? null : $exception::class,
+        ], 'error');
+
+        $this->askForTheUser();
+    }
+
+    /**
+     * Read without the owner scope, since it is what decides who to run as.
+     */
+    private function ownerId(): ?int
+    {
+        $userId = $this->retryOnDatabaseLock(fn () => Conversation::query()
+            ->withoutGlobalScopes()
+            ->whereKey($this->conversationId)
+            ->value('user_id'));
+
+        return $userId === null ? null : (int) $userId;
+    }
+
+    /**
+     * Raises an Attention request if the Lead was left without an answer.
+     */
+    private function askForTheUser(): void
+    {
+        try {
+            $userId = $this->ownerId();
+
+            if ($userId === null) {
+                return;
+            }
+
+            $this->runAsOwner($userId, function (): void {
+                $conversation = Conversation::query()->findOrFail($this->conversationId);
+                $setting = $conversation->user()->firstOrFail()->agentSetting()->firstOrNew();
+
+                if (! $this->isLeftUnanswered($conversation, $setting)) {
+                    return;
+                }
+
+                $trigger = AttentionTrigger::INTERRUPTED;
+
+                app(RequestAttentionAction::class)->execute($conversation, $trigger->reason(), $trigger);
+            });
+        } catch (Throwable $exception) {
+            $this->logEvent('agent.reply.attention_write_failed', [
+                'conversation_id' => $this->conversationId,
+                'exception_class' => $exception::class,
+            ], 'error');
+        }
+    }
+
+    private function isLeftUnanswered(Conversation $conversation, AgentSetting $setting): bool
+    {
+        $hasAnswer = $conversation->suggestion()->exists() || $conversation->messages()
+            ->where('direction', MessageDirection::OUTBOUND)
+            ->where('status', MessageStatus::SENT)
+            ->where('id', '>', $this->messageId)
+            ->exists();
+
+        return ! $hasAnswer && $this->isLatestFromALead($conversation) && $this->mayAnswer($conversation, $setting);
     }
 
     private function answer(
@@ -321,11 +402,11 @@ class ReplyAsAgentJob implements ShouldQueue
      */
     private function claim(Conversation $conversation): bool
     {
-        return Conversation::query()
+        return $this->retryOnDatabaseLock(fn (): int => Conversation::query()
             ->whereKey($conversation->id)
             ->where(fn ($query) => $query
                 ->whereNull('agent_handled_message_id')
                 ->orWhere('agent_handled_message_id', '<', $this->messageId))
-            ->update(['agent_handled_message_id' => $this->messageId]) === 1;
+            ->update(['agent_handled_message_id' => $this->messageId])) === 1;
     }
 }

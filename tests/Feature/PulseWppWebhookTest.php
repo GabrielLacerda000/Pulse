@@ -10,6 +10,7 @@ use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\Message;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
@@ -342,4 +343,11 @@ describe('logging', function () {
         'stored and duplicated' => [false, 204],
         'database failure' => [true, 503],
     ]);
+
+    test('a database that stays locked inside a transaction answers 503 as any write failure', function () {
+        // Laravel rethrows a lock in a nested transaction as a DeadlockException.
+        Message::creating(fn () => throw new QueryException('sqlite', 'insert into ...', ['segredo'], new PDOException('database is locked')));
+
+        deliverToWebhook(gatewayEvent())->assertStatus(503);
+    });
 });
