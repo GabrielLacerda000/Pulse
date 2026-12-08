@@ -3,6 +3,7 @@
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageDirection;
+use App\Enums\MessageStatus;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Conversation;
@@ -12,6 +13,7 @@ use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -264,6 +266,52 @@ describe('matching Leads', function () {
 
         expect(Conversation::sole()->lead_id)->toBe($lead->id);
     });
+
+    test('a Lead messaged from the chat keeps the Conversation over one campaigned earlier', function () {
+        [$replied, $campaigned] = Lead::factory()->count(2)->create(['user_id' => $this->owner->id, 'phone' => '5582999998888']);
+        CampaignRecipient::factory()->create([
+            'campaign_id' => Campaign::factory()->create(['user_id' => $this->owner->id])->id,
+            'lead_id' => $campaigned->id,
+            'status' => CampaignRecipientStatus::SENT,
+            'updated_at' => now()->subDays(5),
+        ]);
+        $conversation = Conversation::factory()->create(['user_id' => $this->owner->id, 'phone' => '5582999998888', 'lead_id' => $replied->id]);
+        Message::factory()->create(['conversation_id' => $conversation->id, 'direction' => MessageDirection::OUTBOUND, 'lead_id' => $replied->id]);
+
+        deliverToWebhook(gatewayEvent())->assertSuccessful();
+
+        expect($conversation->fresh()->lead_id)->toBe($replied->id);
+    });
+});
+
+describe('echo of a message Pulse sent', function () {
+    beforeEach(function () {
+        Http::fake(['pulse-wpp.test/messages' => Http::response(['success' => true, 'messageId' => '3EB0SENT'])]);
+
+        $this->conversation = Conversation::factory()->create(['user_id' => $this->owner->id, 'phone' => '5582999998888']);
+        $this->echoEvent = gatewayEvent(['messageId' => '3EB0SENT', 'direction' => 'outbound', 'origin' => 'gatewayApi', 'text' => 'Bom dia!']);
+        $this->reply = fn () => $this->actingAs($this->owner)
+            ->post(route('conversations.messages.store', $this->conversation), ['content' => 'Bom dia!'])
+            ->assertRedirect();
+    });
+
+    test('arriving after the send response is not duplicated', function () {
+        ($this->reply)();
+
+        deliverToWebhook($this->echoEvent)->assertSuccessful();
+
+        expect(Message::sole()->author)->toBe(MessageAuthor::USER);
+    });
+
+    test('arriving before the send response is claimed by the sender', function (string $origin) {
+        deliverToWebhook([...$this->echoEvent, 'origin' => $origin])->assertSuccessful();
+
+        ($this->reply)();
+
+        expect(Message::sole()->author)->toBe(MessageAuthor::USER)
+            ->and(Message::sole()->status)->toBe(MessageStatus::SENT)
+            ->and(Conversation::count())->toBe(1);
+    })->with(['gatewayApi', 'phone']);
 });
 
 describe('logging', function () {

@@ -2,6 +2,7 @@
 import { Head, Link, usePoll } from '@inertiajs/vue3';
 import { onMounted, useTemplateRef, watch } from 'vue';
 import ConversationMessageBubble from '@/components/conversations/ConversationMessageBubble.vue';
+import ConversationReplyForm from '@/components/conversations/ConversationReplyForm.vue';
 import Heading from '@/components/Heading.vue';
 import { useConversationDisplay } from '@/composables/useConversationDisplay';
 import { dashboard } from '@/routes';
@@ -67,5 +68,10 @@ watch(() => props.messages.length, scrollToLatest, { flush: 'post' });
                 :message="message"
             />
         </div>
+
+        <ConversationReplyForm
+            :key="props.conversation.id"
+            :conversation-id="props.conversation.id"
+        />
     </div>
 </template>

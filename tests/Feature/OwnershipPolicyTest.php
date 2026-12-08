@@ -72,6 +72,9 @@ test('another user\'s conversation is forbidden even when the owner scope is ski
     $conversation = Conversation::factory()->create(['user_id' => User::factory()->create()->id]);
 
     $this->get(route('conversations.show', $conversation))->assertForbidden();
+    $this->post(route('conversations.messages.store', $conversation), ['content' => 'Oi'])->assertForbidden();
+
+    expect($conversation->messages()->withoutGlobalScopes()->count())->toBe(0);
 });
 
 test('bulk delete is forbidden when the owner scope is skipped and another user\'s lead is included', function () {

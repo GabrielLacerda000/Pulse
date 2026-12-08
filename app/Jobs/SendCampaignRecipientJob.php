@@ -2,13 +2,15 @@
 
 namespace App\Jobs;
 
+use App\Actions\FindOrCreateConversationAction;
+use App\Actions\MarkLeadAsContactedAction;
+use App\Actions\RecordOutboundMessageAction;
 use App\Actions\RenderMessageTemplateAction;
-use App\Actions\UpdateLeadStatusAction;
 use App\Concerns\LogsStructuredEvents;
 use App\Concerns\RunsAsOwner;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\CampaignStatus;
-use App\Enums\LeadStatus;
+use App\Enums\MessageAuthor;
 use App\Enums\PulseWppErrorCode;
 use App\Exceptions\PulseWppException;
 use App\Models\Campaign;
@@ -34,9 +36,10 @@ use Throwable;
  * same job to exist without racing to send to (and record) the same
  * recipient.
  *
- * On success, the recipient moves processing -> sent, and its Lead, if still
- * `new`, moves to `contacted`. On a non-auth failure, processing -> failed. A WHATSAPP_AUTH_REQUIRED error aborts the
- * whole run instead: it marks every still-pending (or currently claimed)
+ * On success, the recipient moves processing -> sent, the message is recorded
+ * in the number's Conversation, and its Lead, if still `new`, moves to
+ * `contacted`. On a non-auth failure, processing -> failed. A
+ * WHATSAPP_AUTH_REQUIRED error aborts the whole run instead: it marks every still-pending (or currently claimed)
  * recipient failed with that error code and leaves the campaign FAILED,
  * without setting completed_at.
  *
@@ -120,10 +123,11 @@ final class SendCampaignRecipientJob implements ShouldQueue
         $lead = $this->recipient->lead ?? new Lead(['company_name' => $this->recipient->company_name]);
         $rendered = $renderer->renderContent($message->content, $lead);
 
+        $whatsappMessageId = null;
         $errorCode = null;
 
         try {
-            $client->sendMessage($this->recipient->phone, $rendered);
+            $whatsappMessageId = $client->sendMessage($this->recipient->phone, $rendered)->messageId;
         } catch (PulseWppException $exception) {
             if ($exception->errorCode === PulseWppErrorCode::WHATSAPP_AUTH_REQUIRED) {
                 $this->abortForAuthRequired($campaign, $exception->errorCode);
@@ -147,6 +151,7 @@ final class SendCampaignRecipientJob implements ShouldQueue
                 'campaign_message_id' => $message->id,
             ]);
 
+            $this->recordInConversation($rendered, $whatsappMessageId);
             $this->markLeadAsContacted();
         } else {
             $this->logEvent('campaign.recipient.failed', [
@@ -195,9 +200,32 @@ final class SendCampaignRecipientJob implements ShouldQueue
     }
 
     /**
-     * Only a `new` Lead advances, so one further along the pipeline is never
-     * moved back. A failed write is logged and swallowed: the message already
-     * went out, and the rest of the run must still be dispatched.
+     * A failed write is logged and swallowed, as in markLeadAsContacted(). The
+     * exception itself is not logged: it carries the message content.
+     */
+    private function recordInConversation(string $content, ?string $whatsappMessageId): void
+    {
+        try {
+            $this->retryOnDatabaseLock(function () use ($content, $whatsappMessageId): void {
+                app(RecordOutboundMessageAction::class)->execute(
+                    app(FindOrCreateConversationAction::class)->execute($this->recipient->phone),
+                    $content,
+                    MessageAuthor::CAMPAIGN,
+                    $whatsappMessageId,
+                    $this->recipient->lead,
+                );
+            });
+        } catch (Throwable $exception) {
+            $this->logEvent('campaign.recipient.conversation_write_failed', [
+                ...$this->recipientLogContext(),
+                'exception_class' => $exception::class,
+            ], 'error');
+        }
+    }
+
+    /**
+     * A failed write is logged and swallowed: the message already went out, and
+     * the rest of the run must still be dispatched.
      */
     private function markLeadAsContacted(): void
     {
@@ -205,8 +233,8 @@ final class SendCampaignRecipientJob implements ShouldQueue
             $this->retryOnDatabaseLock(function (): void {
                 $lead = $this->recipient->lead()->first();
 
-                if ($lead?->status === LeadStatus::NEW) {
-                    (new UpdateLeadStatusAction)->execute($lead, LeadStatus::CONTACTED);
+                if ($lead !== null) {
+                    app(MarkLeadAsContactedAction::class)->execute($lead);
                 }
             });
         } catch (Throwable $exception) {

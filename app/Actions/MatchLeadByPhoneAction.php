@@ -3,8 +3,10 @@
 namespace App\Actions;
 
 use App\Enums\CampaignRecipientStatus;
+use App\Enums\MessageStatus;
 use App\Models\CampaignRecipient;
 use App\Models\Lead;
+use App\Models\Message;
 
 /**
  * Finds the authenticated user's Lead behind a number. Stored Lead phones are
@@ -38,16 +40,32 @@ final class MatchLeadByPhoneAction
             return $candidates->first();
         }
 
-        $lastMessagedId = CampaignRecipient::query()
-            ->whereIn('lead_id', $candidates->modelKeys())
+        return $candidates->firstWhere('id', $this->lastMessagedId($candidates->modelKeys()))
+            ?? $candidates->firstWhere('id', $currentLeadId)
+            ?? $candidates->first();
+    }
+
+    /**
+     * Campaigns sent before messages were recorded are only known by their
+     * recipients.
+     *
+     * @param  array<int, mixed>  $leadIds
+     */
+    private function lastMessagedId(array $leadIds): mixed
+    {
+        $lastInHistory = Message::query()
+            ->whereIn('lead_id', $leadIds)
+            ->where('status', MessageStatus::SENT)
+            ->latest('sent_at')
+            ->latest('id')
+            ->value('lead_id');
+
+        return $lastInHistory ?? CampaignRecipient::query()
+            ->whereIn('lead_id', $leadIds)
             ->where('status', CampaignRecipientStatus::SENT)
             ->latest('updated_at')
             ->latest('id')
             ->value('lead_id');
-
-        return $candidates->firstWhere('id', $lastMessagedId)
-            ?? $candidates->firstWhere('id', $currentLeadId)
-            ?? $candidates->first();
     }
 
     /**
