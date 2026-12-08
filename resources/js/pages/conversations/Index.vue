@@ -65,6 +65,15 @@ function goToPage(page: number) {
                             <p class="truncate text-muted-foreground">
                                 <span
                                     v-if="
+                                        conversation.latest_message?.status ===
+                                        'failed'
+                                    "
+                                    class="font-medium text-destructive"
+                                >
+                                    Falha no envio ·
+                                </span>
+                                <span
+                                    v-if="
                                         conversation.latest_message
                                             ?.direction === 'outbound'
                                     "

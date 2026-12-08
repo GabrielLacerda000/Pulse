@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Enums\MessageAuthor;
 use App\Enums\MessageDirection;
+use App\Enums\MessageStatus;
 use App\Enums\MessageType;
+use App\Enums\PulseWppErrorCode;
 use App\Models\Scopes\MessageOwnerScope;
 use Carbon\CarbonImmutable;
 use Database\Factories\MessageFactory;
@@ -22,6 +24,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property MessageType $type
  * @property string|null $content
  * @property CarbonImmutable $sent_at
+ * @property int|null $lead_id
+ * @property MessageStatus $status
+ * @property PulseWppErrorCode|null $error_code
  * @property-read string|null $media_label
  */
 #[ScopedBy([MessageOwnerScope::class])]
@@ -39,6 +44,13 @@ class Message extends Model
         'type',
         'content',
         'sent_at',
+        'lead_id',
+        'status',
+        'error_code',
+    ];
+
+    protected $attributes = [
+        'status' => MessageStatus::SENT->value,
     ];
 
     protected $hidden = [
@@ -57,6 +69,8 @@ class Message extends Model
             'author' => MessageAuthor::class,
             'type' => MessageType::class,
             'sent_at' => 'datetime',
+            'status' => MessageStatus::class,
+            'error_code' => PulseWppErrorCode::class,
         ];
     }
 

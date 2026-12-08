@@ -3,6 +3,7 @@ import { Head, usePoll } from '@inertiajs/vue3';
 import { onMounted, useTemplateRef, watch } from 'vue';
 import ConversationLeadPanel from '@/components/conversations/ConversationLeadPanel.vue';
 import ConversationMessageBubble from '@/components/conversations/ConversationMessageBubble.vue';
+import ConversationReplyForm from '@/components/conversations/ConversationReplyForm.vue';
 import Heading from '@/components/Heading.vue';
 import { useConversationDisplay } from '@/composables/useConversationDisplay';
 import { dashboard } from '@/routes';
@@ -49,14 +50,21 @@ watch(() => props.messages.length, scrollToLatest, { flush: 'post' });
         />
 
         <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <div
-                ref="history"
-                class="flex max-h-[65vh] flex-col gap-3 overflow-y-auto rounded-xl border border-border p-4"
-            >
-                <ConversationMessageBubble
-                    v-for="message in props.messages"
-                    :key="message.id"
-                    :message="message"
+            <div class="flex flex-col gap-3">
+                <div
+                    ref="history"
+                    class="flex max-h-[65vh] flex-col gap-3 overflow-y-auto rounded-xl border border-border p-4"
+                >
+                    <ConversationMessageBubble
+                        v-for="message in props.messages"
+                        :key="message.id"
+                        :message="message"
+                    />
+                </div>
+
+                <ConversationReplyForm
+                    :key="props.conversation.id"
+                    :conversation-id="props.conversation.id"
                 />
             </div>
 

@@ -189,6 +189,8 @@ export type MessageType = 'text' | 'audio' | 'image' | 'other';
 
 export type MessageAuthor = 'user' | 'agent' | 'campaign' | 'follow_up';
 
+export type MessageStatus = 'sent' | 'failed';
+
 export type Message = {
     id: number;
     direction: MessageDirection;
@@ -196,6 +198,8 @@ export type Message = {
     type: MessageType;
     content: string | null;
     media_label: string | null;
+    status: MessageStatus;
+    error_code: PulseWppErrorCode | null;
     sent_at: string;
 };
 
