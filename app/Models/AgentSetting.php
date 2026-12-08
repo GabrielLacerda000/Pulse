@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Auth;
  * @property int $user_id
  * @property AiProvider|null $provider
  * @property string|null $model
+ * @property string|null $base_url
+ * @property string|null $region
  * @property string|null $api_key
  * @property string|null $name
  * @property string|null $tone
@@ -33,6 +35,8 @@ class AgentSetting extends Model
     protected $fillable = [
         'provider',
         'model',
+        'base_url',
+        'region',
         'name',
         'tone',
         'instructions',
@@ -55,6 +59,18 @@ class AgentSetting extends Model
         static::creating(function (AgentSetting $setting): void {
             $setting->user_id ??= (int) Auth::id();
         });
+    }
+
+    /**
+     * Whether everything the provider needs has been saved.
+     */
+    public function isConfigured(): bool
+    {
+        return $this->provider !== null
+            && filled($this->model)
+            && (! $this->provider->requiresApiKey() || $this->getRawOriginal('api_key') !== null)
+            && (! $this->provider->requiresBaseUrl() || filled($this->base_url))
+            && (! $this->provider->requiresRegion() || filled($this->region));
     }
 
     /**
