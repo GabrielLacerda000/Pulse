@@ -46,6 +46,8 @@ class MessageTemplateController extends Controller
      */
     public function edit(MessageTemplate $messageTemplate): Response
     {
+        $this->authorize('update', $messageTemplate);
+
         return Inertia::render('message-templates/Edit', [
             'messageTemplate' => $messageTemplate,
         ]);
@@ -56,6 +58,8 @@ class MessageTemplateController extends Controller
      */
     public function update(UpdateMessageTemplateRequest $request, MessageTemplate $messageTemplate): RedirectResponse
     {
+        $this->authorize('update', $messageTemplate);
+
         $messageTemplate->update($request->validated());
 
         return to_route('message-templates.index');
@@ -66,6 +70,8 @@ class MessageTemplateController extends Controller
      */
     public function destroy(MessageTemplate $messageTemplate): RedirectResponse
     {
+        $this->authorize('delete', $messageTemplate);
+
         $messageTemplate->delete();
 
         return to_route('message-templates.index');

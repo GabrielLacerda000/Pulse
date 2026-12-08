@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Concerns\MessageTemplateValidationRules;
+use App\Models\MessageTemplate;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreMessageTemplateRequest extends FormRequest
@@ -14,7 +15,7 @@ class StoreMessageTemplateRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()->can('create', MessageTemplate::class);
     }
 
     /**

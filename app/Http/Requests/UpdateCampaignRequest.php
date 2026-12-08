@@ -18,7 +18,7 @@ class UpdateCampaignRequest extends FormRequest
         /** @var Campaign $campaign */
         $campaign = $this->route('campaign');
 
-        return $campaign->isEditable();
+        return $this->user()->can('update', $campaign) && $campaign->isEditable();
     }
 
     /**

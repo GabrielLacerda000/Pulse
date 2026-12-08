@@ -75,6 +75,8 @@ class CampaignController extends Controller
      */
     public function show(Request $request, Campaign $campaign): Response
     {
+        $this->authorize('view', $campaign);
+
         $filters = $request->only(['search', 'status']);
 
         return Inertia::render('campaigns/Show', [
@@ -98,6 +100,8 @@ class CampaignController extends Controller
      */
     public function progress(Campaign $campaign): JsonResponse
     {
+        $this->authorize('view', $campaign);
+
         return response()->json($campaign->progressCounts());
     }
 
@@ -106,6 +110,8 @@ class CampaignController extends Controller
      */
     public function edit(Campaign $campaign): Response
     {
+        $this->authorize('update', $campaign);
+
         abort_unless($campaign->isEditable(), 403);
 
         $leads = Lead::selectableForCampaigns();
@@ -123,6 +129,8 @@ class CampaignController extends Controller
      */
     public function update(UpdateCampaignRequest $request, Campaign $campaign, UpdateCampaignAction $action): RedirectResponse
     {
+        $this->authorize('update', $campaign);
+
         $action->execute($campaign, CampaignData::from($request->validated()));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Campanha ":name" atualizada.', ['name' => $campaign->name])]);
@@ -135,6 +143,8 @@ class CampaignController extends Controller
      */
     public function start(Campaign $campaign, StartCampaignAction $action): RedirectResponse
     {
+        $this->authorize('update', $campaign);
+
         abort_unless($campaign->isStartable(), 403);
 
         try {
@@ -155,6 +165,8 @@ class CampaignController extends Controller
      */
     public function destroy(Campaign $campaign): RedirectResponse
     {
+        $this->authorize('delete', $campaign);
+
         abort_unless($campaign->isDeletable(), 403);
 
         $campaign->delete();

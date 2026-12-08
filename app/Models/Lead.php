@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
 
 /**
  * @property int $user_id
+ * @property LeadStatus $status
  * @property-read string|null $whatsapp_phone
  */
 #[ScopedBy([LeadOwnerScope::class])]

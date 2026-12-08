@@ -8,7 +8,7 @@ update needed for catalog changes (see ADR 0005).
 
 - `App\Concerns\LogsStructuredEvents` trait exposes `logEvent(string $event, array $context = [], string $level = 'info'): void`.
 - Consuming classes (`StartCampaignAction`, `SendCampaignRecipientJob`, `PulseWppClient`) `use` the trait and may override `logChannel()`; all current consumers use the default `campaigns` channel.
-- No ambient context (e.g. `Auth::id()`) is injected by the trait — every call site passes its own relevant fields explicitly. This matters because `SendCampaignRecipientJob` runs in a queue worker with no authenticated session.
+- No ambient context (e.g. `Auth::id()`) is injected by the trait — every call site passes its own relevant fields explicitly. This matters because `SendCampaignRecipientJob` runs in a queue worker with no session; it authenticates the campaign owner only for the duration of the job (`RunsAsOwner`).
 
 ## Naming convention
 
@@ -26,10 +26,11 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 |---|---|---|---|
 | `campaign.started` | info | `StartCampaignAction::execute()`, after marking `RUNNING` | `campaign_id`, `user_id` |
 | `campaign.start_blocked` | notice | `StartCampaignAction::execute()`, both `CampaignStartBlockedException` branches | `campaign_id`, `user_id`, `reason` (`concurrent_run` \| `whatsapp_disconnected`) |
-| `campaign.recipient.claim_missed` | info | `SendCampaignRecipientJob::handle()`, when the conditional `pending -> processing` claim affects 0 rows | `campaign_id`, `user_id`, `campaign_recipient_id` |
-| `campaign.recipient.sent` | info | `SendCampaignRecipientJob::handle()`, success path | `campaign_id`, `user_id`, `campaign_recipient_id`, `campaign_message_id` |
-| `campaign.recipient.failed` | warning | `SendCampaignRecipientJob::handle()`, non-auth failure path | `campaign_id`, `user_id`, `campaign_recipient_id`, `error_code` |
+| `campaign.recipient.claim_missed` | info | `SendCampaignRecipientJob::send()`, when the conditional `pending -> processing` claim affects 0 rows | `campaign_id`, `user_id`, `campaign_recipient_id` |
+| `campaign.recipient.sent` | info | `SendCampaignRecipientJob::send()`, success path | `campaign_id`, `user_id`, `campaign_recipient_id`, `campaign_message_id` |
+| `campaign.recipient.failed` | warning | `SendCampaignRecipientJob::send()`, non-auth failure path | `campaign_id`, `user_id`, `campaign_recipient_id`, `error_code` |
 | `campaign.recipient.outcome_write_failed` | error | `SendCampaignRecipientJob::recordOutcome()`, after the SQLite-lock retry (ADR 0004) is exhausted | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
+| `campaign.recipient.lead_status_write_failed` | error | `SendCampaignRecipientJob::markLeadAsContacted()`, when the Lead cannot be marked `contacted` after the SQLite-lock retry; the run continues | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
 | `campaign.aborted_auth_required` | warning | `SendCampaignRecipientJob::abortForAuthRequired()` | `campaign_id`, `user_id` |
 | `campaign.completed` | info | `SendCampaignRecipientJob::dispatchNextOrFinalize()`, no pending recipients left | `campaign_id`, `user_id` |
 | `campaign.job_failed` | error | `SendCampaignRecipientJob::failed()` | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |

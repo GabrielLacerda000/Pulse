@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Lead;
 use Illuminate\Foundation\Http\FormRequest;
 
 class BulkDestroyLeadRequest extends FormRequest
@@ -11,7 +12,7 @@ class BulkDestroyLeadRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        return $this->user()->can('deleteAny', Lead::class);
     }
 
     /**
