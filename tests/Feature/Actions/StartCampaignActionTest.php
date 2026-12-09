@@ -34,11 +34,11 @@ test('starting a campaign logs campaign.started at info with campaign_id and use
 
     (new StartCampaignAction($this->client, app(SendGuard::class)))->execute($campaign);
 
-    $this->channel->shouldHaveReceived('info')->once()->withArgs(
+    $this->channel->shouldHaveReceived('info')->withArgs(
         fn (string $event, array $context) => $event === 'campaign.started'
             && $context['campaign_id'] === $campaign->id
             && $context['user_id'] === $campaign->user_id
-    );
+    )->once();
 });
 
 test('a blocked start due to a concurrent run logs campaign.start_blocked at notice with a distinguishing reason', function () {
