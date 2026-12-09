@@ -9,11 +9,6 @@ import {
     SheetTitle,
     SheetTrigger,
 } from '@/components/ui/sheet';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
 
 defineProps<{
     title: string;
@@ -24,16 +19,12 @@ defineProps<{
 
 <template>
     <Sheet>
-        <Tooltip>
-            <TooltipTrigger as-child>
-                <SheetTrigger as-child>
-                    <Button variant="ghost" size="icon" :aria-label="title">
-                        <component :is="icon" />
-                    </Button>
-                </SheetTrigger>
-            </TooltipTrigger>
-            <TooltipContent>{{ title }}</TooltipContent>
-        </Tooltip>
+        <SheetTrigger as-child>
+            <Button variant="outline" size="sm" class="rounded-full">
+                <component :is="icon" />
+                {{ title }}
+            </Button>
+        </SheetTrigger>
 
         <SheetContent class="gap-0">
             <SheetHeader>

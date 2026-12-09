@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, usePoll } from '@inertiajs/vue3';
 import { Bot, UserRound } from '@lucide/vue';
-import { computed, onMounted, useTemplateRef, watch } from 'vue';
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
 import ConversationAgentWait from '@/components/conversations/ConversationAgentWait.vue';
 import ConversationAttentionAlert from '@/components/conversations/ConversationAttentionAlert.vue';
 import ConversationAvatar from '@/components/conversations/ConversationAvatar.vue';
@@ -73,6 +73,16 @@ const timeline = computed(() =>
     }),
 );
 
+const isScrolling = ref(false);
+let hideScrollbarTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** The scrollbar only shows while the history is being scrolled. */
+function showScrollbar() {
+    isScrolling.value = true;
+    clearTimeout(hideScrollbarTimer);
+    hideScrollbarTimer = setTimeout(() => (isScrolling.value = false), 800);
+}
+
 const history = useTemplateRef<HTMLDivElement>('history');
 
 function scrollToLatest() {
@@ -140,7 +150,9 @@ watch(() => props.messages.length, scrollToLatest, { flush: 'post' });
 
             <div
                 ref="history"
-                class="flex flex-1 flex-col gap-2 overflow-y-auto bg-muted/30 p-4"
+                class="scrollbar-subtle flex flex-1 flex-col gap-2 overflow-y-auto bg-muted/30 p-4"
+                :class="{ 'is-scrolling': isScrolling }"
+                @scroll.passive="showScrollbar"
             >
                 <template
                     v-for="{ message, dayHeading } in timeline"
