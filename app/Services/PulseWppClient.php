@@ -55,6 +55,21 @@ final class PulseWppClient
         }
     }
 
+    /**
+     * Like isConnected(), but a monitoring probe: it emits no whatsapp.api.request_* event,
+     * so health checks stay out of the WhatsApp call log.
+     */
+    public function probeConnected(): bool
+    {
+        try {
+            $response = $this->response($this->send(fn (): Response => $this->request()->get('/whatsapp/status')));
+
+            return WhatsAppStatusData::from($response->json())->status === WhatsAppConnectionStatus::CONNECTED;
+        } catch (PulseWppException) {
+            return false;
+        }
+    }
+
     public function qr(): WhatsAppQrData
     {
         return WhatsAppQrData::from($this->get('/whatsapp/qr')->json());

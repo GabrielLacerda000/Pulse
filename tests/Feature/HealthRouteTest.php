@@ -3,6 +3,7 @@
 use App\Services\HealthCheck;
 use App\Services\PulseWppClient;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
     config(['health.token' => 'secret-token']);
@@ -25,6 +26,15 @@ test('correct token and degraded system returns 503 with the checks', function (
         ->assertStatus(503)
         ->assertJsonPath('healthy', false)
         ->assertJsonPath('checks.scheduler.status', 'degraded');
+});
+
+test('a broken database answers 503, not 500', function () {
+    HealthCheck::recordSchedulerHeartbeat();
+    Schema::drop('jobs');
+
+    $this->getJson(route('health'), ['Authorization' => 'Bearer secret-token'])
+        ->assertStatus(503)
+        ->assertJsonPath('checks.queue.status', 'degraded');
 });
 
 test('missing or wrong token is rejected without check details', function (?string $header) {

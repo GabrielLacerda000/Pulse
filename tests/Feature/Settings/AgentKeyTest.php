@@ -4,6 +4,7 @@ use App\Ai\Agents\ConnectionTestAgent;
 use App\Enums\AiProvider;
 use App\Models\AgentSetting;
 use App\Models\User;
+use App\Services\AgentProvider;
 use App\Services\PublicUrlGuard;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -65,6 +66,23 @@ test('a successful request logs its provider, duration and token usage, nothing 
             && ! str_contains(json_encode($context), 'ping')
             && ! str_contains(json_encode($context), 'resposta secreta'),
     );
+});
+
+test('a failure to log the success is not reported as a provider failure', function () {
+    AgentSetting::factory()->for($this->user)->create();
+
+    ConnectionTestAgent::fake(['ok'])->preventStrayPrompts();
+
+    $logger = Mockery::spy();
+    $logger->shouldReceive('info')->andThrow(new RuntimeException('disk full'));
+    Log::shouldReceive('channel')->with('events')->andReturn($logger);
+
+    expect(fn () => app(AgentProvider::class)->run(
+        $this->user->agentSetting,
+        fn (string $provider, string $model) => (new ConnectionTestAgent)->prompt('ping', provider: $provider, model: $model),
+    ))->toThrow(RuntimeException::class, 'disk full');
+
+    $logger->shouldNotHaveReceived('warning');
 });
 
 test('each test uses the key currently stored', function () {

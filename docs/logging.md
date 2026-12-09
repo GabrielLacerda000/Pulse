@@ -7,7 +7,7 @@ update needed for catalog changes (see ADR 0005).
 ## Mechanism
 
 - `App\Concerns\LogsStructuredEvents` trait exposes `logEvent(string $event, array $context = [], string $level = 'info'): void`.
-- Consuming classes (`StartCampaignAction`, `SendCampaignRecipientJob`, `PulseWppClient`) `use` the trait and may override `logChannel()`; all current consumers use the default `events` channel.
+- Consuming classes (`StartCampaignAction`, `SendCampaignRecipientJob`, `PulseWppClient`, `AgentProvider`, `OpsHealth`) `use` the trait and may override `logChannel()`; all current consumers use the default `events` channel.
 - The only ambient context is the correlation id `request_id` (ADR 0009): `AssignRequestId` (web middleware) generates it, never reading it from the client, and Laravel's `Context` puts it in `extra.request_id` of every log record and carries it into the jobs the request dispatched. It also returns as the `X-Request-Id` response header and shows on the 500 error page. Console commands and scheduled jobs have none.
 - No user data (e.g. `Auth::id()`) is injected by the trait — every call site passes its own relevant fields explicitly. This matters because `SendCampaignRecipientJob` runs in a queue worker with no session; it authenticates the campaign owner only for the duration of the job (`RunsAsOwner`).
 
@@ -87,7 +87,22 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `ops.health.degraded` | error | `ops:health`, only on the healthy -> degraded change (not on every run) | `failing` (check names: `scheduler`, `queue`, `failed_jobs`, `database`, `gateway`) |
 | `ops.health.recovered` | info | `ops:health`, only on the degraded -> healthy change | none |
 
-`health()` on `PulseWppClient` intentionally bypasses logging — it's an infrastructure check, not a WhatsApp API call.
+`health()` and `probeConnected()` (used by the gateway health check) on `PulseWppClient` intentionally bypass logging, so monitoring stays out of the WhatsApp call log.
+
+## Health checks
+
+`php artisan ops:health` (scheduled every five minutes) and `GET /health` run the same checks. A check that cannot run (database or cache down) counts as degraded.
+
+| Check | Degraded when | Threshold variable (default) |
+|---|---|---|
+| `scheduler` | no heartbeat, or one older than the limit | `HEALTH_SCHEDULER_MAX_AGE_MINUTES` (3) |
+| `queue` | the oldest available job has waited longer than the limit | `HEALTH_QUEUE_MAX_WAIT_MINUTES` (5) |
+| `failed_jobs` | any job failed within the window | `HEALTH_FAILED_JOBS_WINDOW_MINUTES` (60) |
+| `database` | `select 1` fails | none |
+| `gateway` | WhatsApp is disconnected while a campaign or follow-up batch is running | none |
+
+- `ops:health` exits non-zero when degraded and logs only changes of state (`ops.health.degraded`, `ops.health.recovered`). If the cache is down it cannot remember the state, so each run logs `ops.health.degraded` again.
+- `GET /health` requires `Authorization: Bearer <PULSE_HEALTH_TOKEN>` and answers 200 when healthy, 503 when degraded, 401 on a wrong token, and 404 when `PULSE_HEALTH_TOKEN` is empty.
 
 ## Channel and retention
 
@@ -95,6 +110,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 - Driver: `daily` (Monolog), path `storage/logs/events.log`.
 - Level: `env('LOG_EVENTS_LEVEL', 'debug')`.
 - Retention: `env('LOG_EVENTS_DAYS', 30)` days (`max_files`). Old `campaigns-*.log` files are kept as history.
+- `LOG_CAMPAIGNS_LEVEL` and `LOG_CAMPAIGNS_DAYS` were renamed to `LOG_EVENTS_LEVEL` and `LOG_EVENTS_DAYS`; update any existing `.env`.
 - Tail with `php artisan pail --filter=...`, or read the daily file directly — it's kept separate from `laravel.log` so it isn't lost in general framework/HTTP noise.
 
 ## Log format and exception log

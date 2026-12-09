@@ -18,6 +18,14 @@ final readonly class HealthReport
     }
 
     /**
+     * @return list<string> Names of the checks that are degraded.
+     */
+    public function failing(): array
+    {
+        return collect($this->checks)->reject(fn (HealthCheckResult $check): bool => $check->healthy)->keys()->all();
+    }
+
+    /**
      * @return array{healthy: bool, checks: array<string, array{status: string, detail: string}>}
      */
     public function toArray(): array

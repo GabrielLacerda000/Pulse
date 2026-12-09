@@ -9,6 +9,8 @@ use App\Services\PulseWppClient;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 function healthCheckService(): HealthCheck
 {
@@ -109,6 +111,57 @@ test('a disconnected gateway degrades while a follow-up batch is running', funct
     FollowUpBatch::factory()->create(['status' => FollowUpBatchStatus::RUNNING]);
 
     expect(healthCheckService()->run()->checks['gateway']->healthy)->toBeFalse();
+});
+
+test('the gateway check leaves no whatsapp.api event in the call log', function () {
+    fakeHealthGateway(true);
+    Campaign::factory()->create(['status' => CampaignStatus::RUNNING]);
+    $channel = Mockery::spy();
+    Log::shouldReceive('channel')->with('events')->andReturn($channel);
+
+    healthCheckService()->run();
+
+    $channel->shouldNotHaveReceived('info');
+    $channel->shouldNotHaveReceived('warning');
+});
+
+test('an unreachable gateway degrades without leaving a whatsapp.api event', function () {
+    Http::fake(['pulse-wpp.test/*' => Http::response([], 500)]);
+    app()->instance(PulseWppClient::class, new PulseWppClient('http://pulse-wpp.test', 'testing-api-key'));
+    Campaign::factory()->create(['status' => CampaignStatus::RUNNING]);
+    $channel = Mockery::spy();
+    Log::shouldReceive('channel')->with('events')->andReturn($channel);
+
+    expect(healthCheckService()->run()->checks['gateway']->healthy)->toBeFalse();
+    $channel->shouldNotHaveReceived('warning');
+});
+
+test('a broken database degrades the checks instead of throwing', function () {
+    Schema::drop('jobs');
+    Schema::drop('failed_jobs');
+
+    $report = healthCheckService()->run();
+
+    expect($report->checks['queue']->healthy)->toBeFalse()
+        ->and($report->checks['failed_jobs']->healthy)->toBeFalse()
+        ->and($report->checks['queue']->detail)->not->toContain('SQLSTATE')
+        ->and($report->failing())->toBe(['queue', 'failed_jobs']);
+});
+
+test('a broken cache degrades the scheduler check instead of throwing', function () {
+    Cache::shouldReceive('get')->andThrow(new RuntimeException('redis password leaked'));
+
+    $check = healthCheckService()->run()->checks['scheduler'];
+
+    expect($check->healthy)->toBeFalse()->and($check->detail)->not->toContain('redis');
+});
+
+test('a broken gateway lookup degrades instead of throwing', function () {
+    Schema::drop('campaigns');
+
+    $check = healthCheckService()->run()->checks['gateway'];
+
+    expect($check->healthy)->toBeFalse()->and($check->detail)->not->toContain('SQLSTATE');
 });
 
 test('a connected gateway is healthy while a campaign is running', function () {

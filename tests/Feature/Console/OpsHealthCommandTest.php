@@ -6,6 +6,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
     Http::fake(['pulse-wpp.test/whatsapp/status' => Http::response(['status' => 'connected'])]);
@@ -47,6 +48,29 @@ test('ops:health logs recovered once when it comes back', function () {
 
     $this->channel->shouldHaveReceived('info')
         ->withArgs(fn (string $event) => $event === 'ops.health.recovered')
+        ->once();
+});
+
+test('ops:health still logs degraded when the database is down', function () {
+    HealthCheck::recordSchedulerHeartbeat();
+    Schema::drop('jobs');
+
+    $this->artisan('ops:health')->assertFailed();
+
+    $this->channel->shouldHaveReceived('error')
+        ->withArgs(fn (string $event, array $context) => $event === 'ops.health.degraded' && $context['failing'] === ['queue'])
+        ->once();
+});
+
+test('ops:health survives a broken cache', function () {
+    Cache::shouldReceive('get')->andThrow(new RuntimeException('cache down'));
+    Cache::shouldReceive('forever')->andThrow(new RuntimeException('cache down'));
+    Cache::shouldReceive('forget')->andThrow(new RuntimeException('cache down'));
+
+    $this->artisan('ops:health')->assertFailed();
+
+    $this->channel->shouldHaveReceived('error')
+        ->withArgs(fn (string $event) => $event === 'ops.health.degraded')
         ->once();
 });
 

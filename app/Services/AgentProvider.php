@@ -52,15 +52,7 @@ class AgentProvider
 
             $startedAt = hrtime(true);
             $result = $callback($name, (string) $setting->model);
-
-            $this->logEvent('agent.provider.request_completed', [
-                'user_id' => $setting->user_id,
-                'provider' => $setting->provider?->value,
-                'duration_ms' => (int) round((hrtime(true) - $startedAt) / 1_000_000),
-                ...$this->tokenUsage($result),
-            ]);
-
-            return $result;
+            $durationMs = (int) round((hrtime(true) - $startedAt) / 1_000_000);
         } catch (Throwable $exception) {
             $failure = AgentProviderException::fromThrowable($exception);
 
@@ -77,6 +69,15 @@ class AgentProvider
             config(['ai.providers' => Arr::except(config('ai.providers'), $name)]);
             Ai::forgetInstance($name);
         }
+
+        $this->logEvent('agent.provider.request_completed', [
+            'user_id' => $setting->user_id,
+            'provider' => $setting->provider?->value,
+            'duration_ms' => $durationMs,
+            ...$this->tokenUsage($result),
+        ]);
+
+        return $result;
     }
 
     /**
