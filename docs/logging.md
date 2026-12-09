@@ -92,6 +92,12 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 - Retention: `env('LOG_EVENTS_DAYS', 30)` days (`max_files`). Old `campaigns-*.log` files are kept as history.
 - Tail with `php artisan pail --filter=...`, or read the daily file directly — it's kept separate from `laravel.log` so it isn't lost in general framework/HTTP noise.
 
+## Log format and exception log
+
+- `LOG_FORMAT` (`json` or `line`) picks the formatter of the `single`, `daily` and `events` channels. Unset, it is `json` when `APP_ENV=production` and `line` (the readable Monolog default) elsewhere.
+- `json` writes one JSON object per line (Monolog `JsonFormatter`): `message` (the event name), `level_name`, `datetime`, `channel` and `context`; exceptions include their stack trace. Query with `jq`.
+- `LOG_STACK` defaults to `daily` in production (`single` elsewhere), so unhandled exceptions go to `storage/logs/laravel-YYYY-MM-DD.log`, rotated daily. `LOG_DAILY_DAYS` (default 14) sets the retention.
+
 ## PII policy
 
 - Phone numbers, when logged, must be masked (e.g. `+55***1234`). The current catalog above logs no phone number in any event's context — none of the existing call sites pass one.
