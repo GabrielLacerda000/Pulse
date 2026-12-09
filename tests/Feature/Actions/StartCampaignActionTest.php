@@ -22,7 +22,7 @@ beforeEach(function () {
     );
 
     $this->channel = Mockery::spy();
-    Log::shouldReceive('channel')->with('campaigns')->andReturn($this->channel);
+    Log::shouldReceive('channel')->with('events')->andReturn($this->channel);
 });
 
 test('starting a campaign logs campaign.started at info with campaign_id and user_id', function () {

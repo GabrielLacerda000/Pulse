@@ -1,13 +1,13 @@
-# Structured campaign logging
+# Structured event logging
 
-Living catalog of structured log events for the campaign send / WhatsApp
-integration flow. Extend the table below when a new event is added — no ADR
+Living catalog of structured log events (campaigns, cadence, agent, opt-out,
+webhook and WhatsApp integration flows). Extend the table below when a new event is added — no ADR
 update needed for catalog changes (see ADR 0005).
 
 ## Mechanism
 
 - `App\Concerns\LogsStructuredEvents` trait exposes `logEvent(string $event, array $context = [], string $level = 'info'): void`.
-- Consuming classes (`StartCampaignAction`, `SendCampaignRecipientJob`, `PulseWppClient`) `use` the trait and may override `logChannel()`; all current consumers use the default `campaigns` channel.
+- Consuming classes (`StartCampaignAction`, `SendCampaignRecipientJob`, `PulseWppClient`) `use` the trait and may override `logChannel()`; all current consumers use the default `events` channel.
 - No ambient context (e.g. `Auth::id()`) is injected by the trait — every call site passes its own relevant fields explicitly. This matters because `SendCampaignRecipientJob` runs in a queue worker with no session; it authenticates the campaign owner only for the duration of the job (`RunsAsOwner`).
 
 ## Naming convention
@@ -86,10 +86,10 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 
 ## Channel and retention
 
-- Channel: `campaigns`, configured in `config/logging.php`.
-- Driver: `daily` (Monolog), path `storage/logs/campaigns.log`.
-- Level: `env('LOG_CAMPAIGNS_LEVEL', 'debug')`.
-- Retention: `env('LOG_CAMPAIGNS_DAYS', 30)` days (`max_files`).
+- Channel: `events`, configured in `config/logging.php`.
+- Driver: `daily` (Monolog), path `storage/logs/events.log`.
+- Level: `env('LOG_EVENTS_LEVEL', 'debug')`.
+- Retention: `env('LOG_EVENTS_DAYS', 30)` days (`max_files`). Old `campaigns-*.log` files are kept as history.
 - Tail with `php artisan pail --filter=...`, or read the daily file directly — it's kept separate from `laravel.log` so it isn't lost in general framework/HTTP noise.
 
 ## PII policy
@@ -102,7 +102,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 
 1. Pick a name following the `domain.subject.outcome` convention.
 2. Add a row to the catalog table above with its level, emission point, and minimum context fields.
-3. Call `$this->logEvent(...)` from the emitting class. If the class doesn't already `use LogsStructuredEvents`, add it (and override `logChannel()` only if the event doesn't belong on `campaigns`).
+3. Call `$this->logEvent(...)` from the emitting class. If the class doesn't already `use LogsStructuredEvents`, add it (and override `logChannel()` only if the event doesn't belong on `events`).
 4. Add a test asserting the log call (event name, level, key context fields) via `Log::spy()` + `Log::shouldHaveReceived(...)`, matching the pattern already used in `tests/Feature/Jobs/SendCampaignRecipientJobTest.php`, `tests/Feature/Actions/StartCampaignActionTest.php`, and `tests/Feature/Services/PulseWppClientTest.php`.
 
 No ADR update is required for catalog growth — see ADR 0005's expansion roadmap.

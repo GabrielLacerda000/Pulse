@@ -25,6 +25,6 @@ trait LogsStructuredEvents
      */
     protected function logChannel(): string
     {
-        return 'campaigns';
+        return 'events';
     }
 }

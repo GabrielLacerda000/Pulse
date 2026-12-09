@@ -105,7 +105,7 @@ test('a rejected key is reported without the key reaching the page or the logs',
     Http::fake(['api.anthropic.com/*' => Http::response(['error' => ['message' => 'invalid x-api-key sk-secret-123']], $status)]);
 
     $logger = Mockery::spy();
-    Log::shouldReceive('channel')->with('campaigns')->andReturn($logger);
+    Log::shouldReceive('channel')->with('events')->andReturn($logger);
     Log::shouldReceive('error', 'warning', 'log')->never();
 
     $this->actingAs($this->user)

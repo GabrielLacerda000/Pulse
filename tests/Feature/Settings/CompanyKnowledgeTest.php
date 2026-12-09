@@ -124,7 +124,7 @@ describe('as an authenticated user', function () {
 
     test('a PDF that cannot be read is rejected with an explanation', function () {
         Log::spy();
-        Log::shouldReceive('channel')->with('campaigns')->andReturn($channel = Mockery::spy());
+        Log::shouldReceive('channel')->with('events')->andReturn($channel = Mockery::spy());
 
         $this->post(route('agent.knowledge.documents.store'), ['file' => UploadedFile::fake()->createWithContent('quebrado.pdf', "%PDF-1.4\nlixo")])
             ->assertSessionHasErrors(['file' => 'Não foi possível ler este PDF. Verifique se o arquivo não está corrompido ou protegido por senha.']);

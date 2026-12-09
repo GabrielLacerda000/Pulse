@@ -73,11 +73,11 @@ return [
             'replace_placeholders' => true,
         ],
 
-        'campaigns' => [
+        'events' => [
             'driver' => 'daily',
-            'path' => storage_path('logs/campaigns.log'),
-            'level' => env('LOG_CAMPAIGNS_LEVEL', 'debug'),
-            'max_files' => env('LOG_CAMPAIGNS_DAYS', 30),
+            'path' => storage_path('logs/events.log'),
+            'level' => env('LOG_EVENTS_LEVEL', 'debug'),
+            'max_files' => env('LOG_EVENTS_DAYS', 30),
             'replace_placeholders' => true,
         ],
 

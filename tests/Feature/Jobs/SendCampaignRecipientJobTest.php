@@ -25,7 +25,7 @@ beforeEach(function () {
     $this->actingAs(User::factory()->create());
 
     $this->channel = Mockery::spy();
-    Log::shouldReceive('channel')->with('campaigns')->andReturn($this->channel);
+    Log::shouldReceive('channel')->with('events')->andReturn($this->channel);
 });
 
 test('it claims a pending recipient, sends to it, and dispatches the next one with a delay in range', function () {

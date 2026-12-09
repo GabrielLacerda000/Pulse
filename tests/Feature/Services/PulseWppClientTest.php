@@ -18,7 +18,7 @@ beforeEach(function () {
     );
 
     $this->channel = Mockery::spy();
-    Log::shouldReceive('channel')->with('campaigns')->andReturn($this->channel);
+    Log::shouldReceive('channel')->with('events')->andReturn($this->channel);
 });
 
 test('health returns a typed PulseWppHealthData without sending an auth header', function () {

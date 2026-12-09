@@ -317,7 +317,7 @@ describe('echo of a message Pulse sent', function () {
 
 describe('logging', function () {
     test('message content never reaches the logs', function (bool $databaseFails, int $status) {
-        config()->set('logging.channels.campaigns', ['driver' => 'monolog', 'handler' => NullHandler::class]);
+        config()->set('logging.channels.events', ['driver' => 'monolog', 'handler' => NullHandler::class]);
         $logged = [];
         Event::listen(MessageLogged::class, function (MessageLogged $log) use (&$logged): void {
             $logged[] = $log->message.json_encode($log->context);
