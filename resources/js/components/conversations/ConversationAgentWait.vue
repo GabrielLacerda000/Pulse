@@ -34,7 +34,10 @@ const progress = computed(() => {
         return 1;
     }
 
-    return Math.min(1, Math.max(0, (serverTime.value - startedAt.value) / total));
+    return Math.min(
+        1,
+        Math.max(0, (serverTime.value - startedAt.value) / total),
+    );
 });
 
 const dashOffset = computed(() => CIRCUMFERENCE * (1 - progress.value));
@@ -84,7 +87,9 @@ watch(() => props.wait, tick);
                 stroke-linecap="round"
                 class="text-primary"
                 :stroke-dasharray="CIRCUMFERENCE"
-                :stroke-dashoffset="isWriting ? CIRCUMFERENCE * 0.75 : dashOffset"
+                :stroke-dashoffset="
+                    isWriting ? CIRCUMFERENCE * 0.75 : dashOffset
+                "
             />
         </svg>
 
