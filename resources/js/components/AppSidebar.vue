@@ -38,52 +38,72 @@ import type { NavItem } from '@/types';
 
 const page = usePage();
 
-const mainNavItems = computed<NavItem[]>(() => [
+const navGroups = computed<{ title: string; items: NavItem[] }[]>(() => [
     {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
+        title: 'Atendimento',
+        items: [
+            {
+                title: 'Dashboard',
+                href: dashboard(),
+                icon: LayoutGrid,
+            },
+            {
+                title: 'Conversas',
+                href: conversationsIndex(),
+                icon: MessagesSquare,
+                badge: page.props.attentionCount,
+            },
+            {
+                title: 'Follow-ups',
+                href: followUpsIndex(),
+                icon: CalendarClock,
+            },
+        ],
     },
     {
-        title: 'Leads',
-        href: leadsIndex(),
-        icon: Users,
+        title: 'Vendas',
+        items: [
+            {
+                title: 'Leads',
+                href: leadsIndex(),
+                icon: Users,
+            },
+            {
+                title: 'Pipeline',
+                href: pipelineIndex(),
+                icon: Kanban,
+            },
+            {
+                title: 'Campanhas',
+                href: campaignsIndex(),
+                icon: Megaphone,
+            },
+        ],
     },
     {
-        title: 'Pipeline',
-        href: pipelineIndex(),
-        icon: Kanban,
+        title: 'Automação',
+        items: [
+            {
+                title: 'Agente',
+                href: agentEdit(),
+                icon: Bot,
+            },
+            {
+                title: 'Modelos de mensagem',
+                href: messageTemplatesIndex(),
+                icon: MessageSquareText,
+            },
+        ],
     },
     {
-        title: 'Conversas',
-        href: conversationsIndex(),
-        icon: MessagesSquare,
-        badge: page.props.attentionCount,
-    },
-    {
-        title: 'Follow-ups',
-        href: followUpsIndex(),
-        icon: CalendarClock,
-    },
-    {
-        title: 'Modelos de mensagem',
-        href: messageTemplatesIndex(),
-        icon: MessageSquareText,
-    },
-    {
-        title: 'Campanhas',
-        href: campaignsIndex(),
-        icon: Megaphone,
-    },
-    {
-        title: 'Agente',
-        href: agentEdit(),
-        icon: Bot,
-    },
-    {
-        title: 'WhatsApp',
-        href: whatsappShow(),
-        icon: MessageCircle,
+        title: 'Canais',
+        items: [
+            {
+                title: 'WhatsApp',
+                href: whatsappShow(),
+                icon: MessageCircle,
+            },
+        ],
     },
 ]);
 
@@ -116,7 +136,12 @@ const footerNavItems: NavItem[] = [
         </SidebarHeader>
 
         <SidebarContent>
-            <NavMain :items="mainNavItems" />
+            <NavMain
+                v-for="group in navGroups"
+                :key="group.title"
+                :title="group.title"
+                :items="group.items"
+            />
         </SidebarContent>
 
         <SidebarFooter>

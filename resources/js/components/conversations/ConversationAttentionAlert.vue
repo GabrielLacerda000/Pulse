@@ -37,9 +37,9 @@ defineProps<{
                 <TooltipContent class="max-w-xs">
                     Marcar como resolvida avisa o Pulse que você já cuidou desta
                     conversa: o alerta some e ela sai da lista “Precisam de
-                    você”. Nada é enviado ao lead. O agente continua pausado, e
-                    a conversa fica em modo manual até você escolher outra opção
-                    em “Quem responde”.
+                    você”. Nada é enviado ao contato. O agente continua pausado,
+                    e a conversa fica em modo manual até você escolher outra
+                    opção em “Quem responde”.
                 </TooltipContent>
             </Tooltip>
         </AlertTitle>

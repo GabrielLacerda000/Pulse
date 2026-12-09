@@ -60,17 +60,17 @@ const details = computed(() => {
                 :href="showLead(props.conversation.lead.id)"
                 class="text-sm text-info hover:underline"
             >
-                Ver lead
+                Ver contato
             </Link>
         </template>
 
         <template v-else>
             <p class="text-sm text-muted-foreground">
-                Este número ainda não é um lead.
+                Este número ainda não é um contato.
             </p>
             <Button as-child class="rounded-full">
                 <Link :href="createLead(props.conversation.id)">
-                    Criar lead
+                    Criar contato
                 </Link>
             </Button>
         </template>

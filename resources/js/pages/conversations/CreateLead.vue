@@ -21,19 +21,19 @@ defineOptions({
         breadcrumbs: [
             { title: 'Dashboard', href: dashboard() },
             { title: 'Conversas', href: index() },
-            { title: 'Novo lead', href: '' },
+            { title: 'Novo contato', href: '' },
         ],
     },
 });
 </script>
 
 <template>
-    <Head title="Novo lead" />
+    <Head title="Novo contato" />
 
     <div class="mx-auto flex w-full max-w-xl flex-col gap-6 p-6">
         <Heading
-            title="Novo lead"
-            description="O lead será vinculado a esta conversa. O status inicial será Novo."
+            title="Novo contato"
+            description="O contato será vinculado a esta conversa. O status inicial será Novo."
         />
 
         <Form
@@ -55,7 +55,7 @@ defineOptions({
                     :disabled="processing"
                     class="rounded-full"
                 >
-                    Salvar lead
+                    Salvar contato
                 </Button>
                 <Button as-child variant="secondary" class="rounded-full">
                     <Link :href="show(props.conversation.id)">Cancelar</Link>
