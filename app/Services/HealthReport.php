@@ -22,7 +22,7 @@ final readonly class HealthReport
      */
     public function failing(): array
     {
-        return collect($this->checks)->reject(fn (HealthCheckResult $check): bool => $check->healthy)->keys()->all();
+        return array_keys(array_filter($this->checks, fn (HealthCheckResult $check): bool => ! $check->healthy));
     }
 
     /**

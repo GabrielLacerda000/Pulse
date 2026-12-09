@@ -48,7 +48,7 @@ class HealthCheck
                 return new HealthCheckResult(false, 'no heartbeat recorded');
             }
 
-            $ageMinutes = (now()->timestamp - (int) $beatAt) / 60;
+            $ageMinutes = (now()->getTimestamp() - (int) $beatAt) / 60;
 
             return new HealthCheckResult(
                 $ageMinutes <= (int) config('health.scheduler_max_age_minutes'),
@@ -61,7 +61,7 @@ class HealthCheck
     {
         return $this->guarded(function (): HealthCheckResult {
             $oldest = DB::table('jobs')->whereNull('reserved_at')->where('available_at', '<=', now()->timestamp)->min('available_at');
-            $waitMinutes = $oldest === null ? 0 : (now()->timestamp - (int) $oldest) / 60;
+            $waitMinutes = $oldest === null ? 0 : (now()->getTimestamp() - (int) $oldest) / 60;
 
             return new HealthCheckResult(
                 $waitMinutes <= (int) config('health.queue_max_wait_minutes'),
