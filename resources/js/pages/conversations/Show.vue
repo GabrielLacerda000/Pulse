@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, usePoll } from '@inertiajs/vue3';
 import { onMounted, useTemplateRef, watch } from 'vue';
+import ConversationAgentWait from '@/components/conversations/ConversationAgentWait.vue';
 import ConversationAttentionAlert from '@/components/conversations/ConversationAttentionAlert.vue';
 import ConversationGreetingToggle from '@/components/conversations/ConversationGreetingToggle.vue';
 import ConversationLeadPanel from '@/components/conversations/ConversationLeadPanel.vue';
@@ -14,6 +15,7 @@ import { useConversationDisplay } from '@/composables/useConversationDisplay';
 import { dashboard } from '@/routes';
 import { index } from '@/routes/conversations';
 import type {
+    AgentWait,
     ConversationDetail,
     ConversationResponseMode,
     Message,
@@ -21,6 +23,7 @@ import type {
 } from '@/types';
 
 const props = defineProps<{
+    agentWait: AgentWait | null;
     conversation: ConversationDetail;
     messages: Message[];
     suggestion: Suggestion | null;
@@ -42,6 +45,7 @@ const { conversationTitle, formatPhoneDisplay } = useConversationDisplay();
 
 usePoll(5000, {
     only: [
+        'agentWait',
         'conversation',
         'messages',
         'suggestion',
@@ -98,6 +102,11 @@ watch(() => props.messages.length, scrollToLatest, { flush: 'post' });
                         />
                     </ConversationMessageBubble>
                 </div>
+
+                <ConversationAgentWait
+                    v-if="props.agentWait"
+                    :wait="props.agentWait"
+                />
 
                 <ConversationSuggestion
                     v-if="props.suggestion"

@@ -145,9 +145,14 @@ class Conversation extends Model
         ]);
     }
 
+    /**
+     * The Conversation turns manual: the Agent stays out until the User picks
+     * a mode again.
+     */
     public function requestAttention(string $reason): void
     {
         $this->update([
+            'response_mode' => ResponseMode::MANUAL,
             'attention_requested_at' => now(),
             'attention_reason' => $reason,
             'attention_message_id' => $this->messages()->max('id') ?? 0,

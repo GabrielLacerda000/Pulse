@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, router, usePoll } from '@inertiajs/vue3';
+import { TriangleAlert } from '@lucide/vue';
 import ConversationListRow from '@/components/conversations/ConversationListRow.vue';
 import ConversationMessagePreview from '@/components/conversations/ConversationMessagePreview.vue';
 import Heading from '@/components/Heading.vue';
@@ -89,13 +90,20 @@ function goToPage(page: number) {
                         <ConversationMessagePreview
                             :message="conversation.latest_message"
                         />
-                        <p
+                        <div
                             v-if="conversation.attention_request"
-                            class="truncate text-xs font-medium text-destructive"
+                            class="mt-2 flex min-w-0 items-center gap-2"
                         >
-                            Precisa de você:
-                            {{ conversation.attention_request.reason }}
-                        </p>
+                            <span
+                                class="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground"
+                            >
+                                <TriangleAlert class="size-3" />
+                                Precisa de você
+                            </span>
+                            <span class="truncate text-sm text-foreground">
+                                {{ conversation.attention_request.reason }}
+                            </span>
+                        </div>
                     </ConversationListRow>
                 </li>
             </ul>

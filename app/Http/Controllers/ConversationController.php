@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ResolveAgentWaitAction;
 use App\Models\Conversation;
 use App\Models\OptOut;
 use Illuminate\Database\Eloquent\Builder;
@@ -35,18 +36,21 @@ class ConversationController extends Controller
     /**
      * Display one Conversation's history.
      */
-    public function show(Request $request, Conversation $conversation): Response
+    public function show(Request $request, Conversation $conversation, ResolveAgentWaitAction $resolveAgentWait): Response
     {
         $this->authorize('view', $conversation);
 
+        $setting = $request->user()->agentSetting()->firstOrNew();
+
         return Inertia::render('conversations/Show', [
+            'agentWait' => $resolveAgentWait->execute($conversation, $setting),
             'conversation' => $conversation->load(['lead', 'attentionRequest']),
             'messages' => $conversation->messages()->orderBy('sent_at')->orderBy('id')->get(),
             'suggestion' => $conversation->suggestion()->first(),
             'isOptedOut' => $conversation->lead?->isOptedOut() ?? OptOut::covers($conversation->user_id, $conversation->phone),
             'responseMode' => [
                 'selected' => $conversation->selectedResponseMode(),
-                'default' => $request->user()->agentSetting()->firstOrNew()->default_response_mode,
+                'default' => $setting->default_response_mode,
             ],
         ]);
     }

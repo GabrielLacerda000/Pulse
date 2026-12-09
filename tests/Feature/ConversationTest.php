@@ -1,10 +1,15 @@
 <?php
 
+use App\Actions\ResolveAgentWaitAction;
+use App\Enums\MessageDirection;
 use App\Enums\MessageType;
+use App\Enums\ResponseMode;
+use App\Models\AgentSetting;
 use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\Message;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('guests are sent to login', function () {
@@ -48,6 +53,62 @@ describe('as a user', function () {
             ->where('messages.0.content', 'primeira')
             ->where('messages.1.content', 'segunda')
             ->where('messages.2.media_label', 'Áudio recebido'));
+    });
+
+    describe('the Agent wait', function () {
+        beforeEach(function () {
+            $this->setting = AgentSetting::factory()->create(['reply_delay_seconds' => 30]);
+            $this->conversation = Conversation::factory()->create(['lead_id' => Lead::factory()->create()->id]);
+        });
+
+        test('counts from the latest message of the Lead, restarting with each one', function () {
+            $this->freezeTime();
+            Message::factory()->create(['conversation_id' => $this->conversation->id, 'created_at' => now()->subSeconds(20)]);
+            $latest = Message::factory()->create(['conversation_id' => $this->conversation->id, 'created_at' => now()->subSeconds(5)]);
+
+            $this->get(route('conversations.show', $this->conversation))->assertInertia(fn (Assert $page) => $page
+                ->where('agentWait.startedAt', fn (string $value) => Carbon::parse($value)->equalTo($latest->created_at))
+                ->where('agentWait.dueAt', fn (string $value) => Carbon::parse($value)->equalTo($latest->created_at->addSeconds(30)))
+                ->where('agentWait.serverNow', fn (string $value) => Carbon::parse($value)->timestamp === now()->timestamp));
+        });
+
+        test('stays while the Agent writes after the wait, then gives up', function () {
+            $this->freezeTime();
+            $message = Message::factory()->create(['conversation_id' => $this->conversation->id, 'created_at' => now()->subSeconds(60)]);
+
+            $this->get(route('conversations.show', $this->conversation))
+                ->assertInertia(fn (Assert $page) => $page->has('agentWait'));
+
+            $this->travel(ResolveAgentWaitAction::WRITING_GRACE_SECONDS + 1)->seconds();
+
+            $this->get(route('conversations.show', $this->conversation))
+                ->assertInertia(fn (Assert $page) => $page->where('agentWait', null));
+
+            expect($message->exists)->toBeTrue();
+        });
+
+        test('is gone once the Agent or the User has answered', function () {
+            Message::factory()->create(['conversation_id' => $this->conversation->id]);
+            Message::factory()->create(['conversation_id' => $this->conversation->id, 'direction' => MessageDirection::OUTBOUND]);
+
+            $this->get(route('conversations.show', $this->conversation))
+                ->assertInertia(fn (Assert $page) => $page->where('agentWait', null));
+        });
+
+        test('is absent where the Agent will not answer', function (string $reason) {
+            Message::factory()->create(['conversation_id' => $this->conversation->id]);
+
+            match ($reason) {
+                'no lead' => $this->conversation->update(['lead_id' => null]),
+                'manual mode' => $this->conversation->update(['response_mode' => ResponseMode::MANUAL]),
+                'attention' => $this->conversation->update(['attention_requested_at' => now(), 'attention_reason' => 'x']),
+                'suggestion' => $this->conversation->suggest('rascunho'),
+                'not configured' => $this->setting->update(['model' => null]),
+            };
+
+            $this->get(route('conversations.show', $this->conversation))
+                ->assertInertia(fn (Assert $page) => $page->where('agentWait', null));
+        })->with(['no lead', 'manual mode', 'attention', 'suggestion', 'not configured']);
     });
 
     test('another user\'s Conversation is not found', function () {

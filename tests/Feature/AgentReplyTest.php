@@ -883,15 +883,40 @@ describe('Attention request raised by Pulse, sending nothing', function () {
 });
 
 describe('resolving an Attention request', function () {
-    test('the Agent answers again, leaving what the User already saw', function (string $how) {
+    test('asking for a person turns the Conversation manual', function () {
+        fakeAgentOutcomes();
+        reportToAgent(['type' => 'audio', 'text' => null]);
+        runAgentJob();
+
+        expect(theConversation()->selectedResponseMode())->toBe(ResponseMode::MANUAL);
+    });
+
+    test('marking it resolved keeps the Conversation manual, so the Agent stays out', function () {
         fakeAgentOutcomes();
         reportToAgent(['type' => 'audio', 'text' => null]);
         runAgentJob();
 
         $this->actingAs($this->owner);
-        $how === 'resolved'
-            ? $this->delete(route('conversations.attention.destroy', theConversation()))->assertRedirect()
-            : $this->put(route('conversations.response-mode.update', theConversation()), ['response_mode' => 'automatic']);
+        $this->delete(route('conversations.attention.destroy', theConversation()))->assertRedirect();
+
+        expect(attentionReason())->toBeNull()
+            ->and(theConversation()->selectedResponseMode())->toBe(ResponseMode::MANUAL);
+
+        $this->travel(1)->minutes();
+        reportToAgent(['text' => 'E o prazo?']);
+        runAgentJob();
+
+        // Still read for what it detects, but nothing goes to the Lead.
+        expect(messagesSentToGateway())->toBe([]);
+    });
+
+    test('handing the Conversation back lets the Agent answer again, leaving what the User already saw', function () {
+        fakeAgentOutcomes();
+        reportToAgent(['type' => 'audio', 'text' => null]);
+        runAgentJob();
+
+        $this->actingAs($this->owner);
+        $this->put(route('conversations.response-mode.update', theConversation()), ['response_mode' => 'automatic']);
 
         expect(attentionReason())->toBeNull();
 
@@ -901,7 +926,7 @@ describe('resolving an Attention request', function () {
 
         ConversationAgent::assertPrompted(fn (AgentPrompt $prompt): bool => $prompt->prompt === 'E o prazo?');
         expect(messagesSentToGateway())->toHaveCount(1);
-    })->with(['resolved', 'handed back']);
+    });
 });
 
 describe('Attention requests in suggestion mode', function () {
@@ -967,6 +992,8 @@ describe('Attention requests in suggestion mode', function () {
         fakeAgentOutcomes(['outcome' => 'needs_attention', 'reason' => 'Pediu uma pessoa'], []);
         askForAPerson();
         $this->delete(route('conversations.attention.destroy', theConversation()))->assertRedirect();
+        // Resolving leaves the Conversation manual: hand it back to the default.
+        $this->put(route('conversations.response-mode.update', theConversation()), ['response_mode' => null])->assertRedirect();
         $this->travel(1)->minutes();
 
         reportToAgent(['text' => 'E o prazo?']);

@@ -217,6 +217,13 @@ export type AgentSettings = {
     reply_delay_seconds: number;
 };
 
+/** ISO timestamps; `serverNow` is the server's clock when it was computed. */
+export type AgentWait = {
+    startedAt: string;
+    dueAt: string;
+    serverNow: string;
+};
+
 export type ConversationResponseMode = {
     /** Null while the Conversation follows the default. */
     selected: ResponseMode | null;
