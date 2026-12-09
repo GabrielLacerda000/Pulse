@@ -8,7 +8,8 @@ update needed for catalog changes (see ADR 0005).
 
 - `App\Concerns\LogsStructuredEvents` trait exposes `logEvent(string $event, array $context = [], string $level = 'info'): void`.
 - Consuming classes (`StartCampaignAction`, `SendCampaignRecipientJob`, `PulseWppClient`) `use` the trait and may override `logChannel()`; all current consumers use the default `events` channel.
-- No ambient context (e.g. `Auth::id()`) is injected by the trait — every call site passes its own relevant fields explicitly. This matters because `SendCampaignRecipientJob` runs in a queue worker with no session; it authenticates the campaign owner only for the duration of the job (`RunsAsOwner`).
+- The only ambient context is the correlation id `request_id` (ADR 0009): `AssignRequestId` (web middleware) generates it, never reading it from the client, and Laravel's `Context` puts it in `extra.request_id` of every log record and carries it into the jobs the request dispatched. It also returns as the `X-Request-Id` response header and shows on the 500 error page. Console commands and scheduled jobs have none.
+- No user data (e.g. `Auth::id()`) is injected by the trait — every call site passes its own relevant fields explicitly. This matters because `SendCampaignRecipientJob` runs in a queue worker with no session; it authenticates the campaign owner only for the duration of the job (`RunsAsOwner`).
 
 ## Naming convention
 
