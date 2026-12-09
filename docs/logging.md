@@ -81,6 +81,8 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `conversation.message.record_failed` | error | `SendConversationMessageAction`, the gateway was called but the message could not be recorded after the SQLite-lock retry. The exception itself is not logged: it carries message content | `user_id`, `conversation_id`, `sql_state` |
 | `conversation.lead_status_write_failed` | error | `SendConversationMessageAction`, the Lead cannot be marked `contacted` after the SQLite-lock retry | `user_id`, `conversation_id`, `sql_state` |
 | `agent.knowledge.pdf_unreadable` | warning | `CompanyKnowledgeDocumentController::store()`, an uploaded PDF could not be parsed. Neither the file name nor the exception message is logged | `user_id`, `exception_class` |
+| `ops.health.degraded` | error | `ops:health`, only on the healthy -> degraded change (not on every run) | `failing` (check names: `scheduler`, `queue`, `failed_jobs`, `database`, `gateway`) |
+| `ops.health.recovered` | info | `ops:health`, only on the degraded -> healthy change | none |
 
 `health()` on `PulseWppClient` intentionally bypasses logging — it's an infrastructure check, not a WhatsApp API call.
 
