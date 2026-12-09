@@ -65,7 +65,7 @@ function changeMode(value: unknown) {
         <p class="text-sm text-muted-foreground">
             {{
                 props.conversation.lead === null
-                    ? 'O agente não responde números que não são leads.'
+                    ? 'O agente não responde números que não são contatos.'
                     : 'Ao responder, por aqui ou pelo celular, a conversa passa para manual até você devolver.'
             }}
         </p>

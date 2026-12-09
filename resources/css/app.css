@@ -244,4 +244,11 @@
     body {
         @apply bg-background text-foreground;
     }
+    button:not(:disabled),
+    [role='button']:not([aria-disabled='true']),
+    [role='combobox']:not(:disabled),
+    [role='tab']:not([aria-disabled='true']),
+    summary {
+        cursor: pointer;
+    }
 }

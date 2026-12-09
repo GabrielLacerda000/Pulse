@@ -19,7 +19,7 @@ defineProps<{
             {{
                 isOptedOut
                     ? 'Este número pediu para não receber mensagens: campanhas e follow-ups o ignoram.'
-                    : 'Marque se o lead pediu para não receber mais mensagens. Ele será movido para perdido.'
+                    : 'Marque se o contato pediu para não receber mais mensagens. Ele será movido para perdido.'
             }}
         </p>
 

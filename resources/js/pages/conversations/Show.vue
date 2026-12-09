@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { Head, usePoll } from '@inertiajs/vue3';
-import { onMounted, useTemplateRef, watch } from 'vue';
+import { Bot, UserRound } from '@lucide/vue';
+import { computed, onMounted, useTemplateRef, watch } from 'vue';
 import ConversationAgentWait from '@/components/conversations/ConversationAgentWait.vue';
 import ConversationAttentionAlert from '@/components/conversations/ConversationAttentionAlert.vue';
+import ConversationAvatar from '@/components/conversations/ConversationAvatar.vue';
 import ConversationGreetingToggle from '@/components/conversations/ConversationGreetingToggle.vue';
 import ConversationLeadPanel from '@/components/conversations/ConversationLeadPanel.vue';
 import ConversationMessageBubble from '@/components/conversations/ConversationMessageBubble.vue';
 import ConversationReplyForm from '@/components/conversations/ConversationReplyForm.vue';
 import ConversationResponseModeSelect from '@/components/conversations/ConversationResponseModeSelect.vue';
+import ConversationSidePanel from '@/components/conversations/ConversationSidePanel.vue';
 import ConversationSuggestion from '@/components/conversations/ConversationSuggestion.vue';
-import Heading from '@/components/Heading.vue';
 import LeadOptOutPanel from '@/components/leads/LeadOptOutPanel.vue';
 import { useConversationDisplay } from '@/composables/useConversationDisplay';
 import { dashboard } from '@/routes';
@@ -41,7 +43,8 @@ defineOptions({
     },
 });
 
-const { conversationTitle, formatPhoneDisplay } = useConversationDisplay();
+const { conversationTitle, formatDayHeading, formatPhoneDisplay } =
+    useConversationDisplay();
 
 usePoll(5000, {
     only: [
@@ -53,6 +56,22 @@ usePoll(5000, {
         'responseMode',
     ],
 });
+
+/** Messages in order, each flagged when it opens a new day. */
+const timeline = computed(() =>
+    props.messages.map((message, position) => {
+        const previous = props.messages[position - 1];
+        const startsDay =
+            !previous ||
+            new Date(previous.sent_at).toDateString() !==
+                new Date(message.sent_at).toDateString();
+
+        return {
+            message,
+            dayHeading: startsDay ? formatDayHeading(message.sent_at) : null,
+        };
+    }),
+);
 
 const history = useTemplateRef<HTMLDivElement>('history');
 
@@ -68,29 +87,72 @@ watch(() => props.messages.length, scrollToLatest, { flush: 'post' });
 <template>
     <Head :title="conversationTitle(props.conversation)" />
 
-    <div class="flex flex-col gap-6 p-6">
-        <Heading
-            :title="conversationTitle(props.conversation)"
-            :description="formatPhoneDisplay(props.conversation.phone)"
-        />
+    <div class="p-4">
+        <div
+            class="mx-auto flex h-[calc(100svh-7rem)] min-h-96 max-w-4xl flex-col overflow-hidden rounded-xl border border-border"
+        >
+            <header
+                class="flex items-center gap-3 border-b border-border px-4 py-3"
+            >
+                <ConversationAvatar />
+                <div class="min-w-0 flex-1">
+                    <h1 class="truncate font-semibold text-foreground">
+                        {{ conversationTitle(props.conversation) }}
+                    </h1>
+                    <p class="truncate text-xs text-muted-foreground">
+                        {{ formatPhoneDisplay(props.conversation.phone) }}
+                    </p>
+                </div>
 
-        <ConversationAttentionAlert
-            v-if="props.conversation.attention_request"
-            :conversation-id="props.conversation.id"
-            :attention-request="props.conversation.attention_request"
-        />
-
-        <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <div class="flex flex-col gap-3">
-                <div
-                    ref="history"
-                    class="flex max-h-[65vh] flex-col gap-3 overflow-y-auto rounded-xl border border-border p-4"
+                <ConversationSidePanel
+                    title="Quem responde"
+                    description="Escolha se o agente ou você responde esta conversa."
+                    :icon="Bot"
                 >
-                    <ConversationMessageBubble
-                        v-for="message in props.messages"
-                        :key="message.id"
-                        :message="message"
+                    <ConversationResponseModeSelect
+                        :key="props.conversation.id"
+                        :conversation="props.conversation"
+                        :response-mode="props.responseMode"
+                    />
+                </ConversationSidePanel>
+
+                <ConversationSidePanel
+                    title="Contato"
+                    description="Dados do contato e preferências de mensagem."
+                    :icon="UserRound"
+                >
+                    <ConversationLeadPanel :conversation="props.conversation" />
+
+                    <LeadOptOutPanel
+                        v-if="props.conversation.lead?.whatsapp_phone"
+                        :lead-id="props.conversation.lead.id"
+                        :is-opted-out="props.isOptedOut"
+                    />
+                </ConversationSidePanel>
+            </header>
+
+            <ConversationAttentionAlert
+                v-if="props.conversation.attention_request"
+                class="m-3 w-auto"
+                :conversation-id="props.conversation.id"
+                :attention-request="props.conversation.attention_request"
+            />
+
+            <div
+                ref="history"
+                class="flex flex-1 flex-col gap-2 overflow-y-auto bg-muted/30 p-4"
+            >
+                <template
+                    v-for="{ message, dayHeading } in timeline"
+                    :key="message.id"
+                >
+                    <p
+                        v-if="dayHeading"
+                        class="mx-auto my-2 rounded-full bg-background px-3 py-1 text-xs text-muted-foreground capitalize shadow-xs"
                     >
+                        {{ dayHeading }}
+                    </p>
+                    <ConversationMessageBubble :message="message">
                         <!-- Only a Lead has a Cadence for a greeting to spare. -->
                         <ConversationGreetingToggle
                             v-if="
@@ -101,8 +163,10 @@ watch(() => props.messages.length, scrollToLatest, { flush: 'post' });
                             :message="message"
                         />
                     </ConversationMessageBubble>
-                </div>
+                </template>
+            </div>
 
+            <div class="flex flex-col gap-3 border-t border-border p-3">
                 <ConversationAgentWait
                     v-if="props.agentWait"
                     :wait="props.agentWait"
@@ -117,22 +181,6 @@ watch(() => props.messages.length, scrollToLatest, { flush: 'post' });
                 <ConversationReplyForm
                     :key="props.conversation.id"
                     :conversation-id="props.conversation.id"
-                />
-            </div>
-
-            <div class="flex flex-col gap-6">
-                <ConversationResponseModeSelect
-                    :key="props.conversation.id"
-                    :conversation="props.conversation"
-                    :response-mode="props.responseMode"
-                />
-
-                <ConversationLeadPanel :conversation="props.conversation" />
-
-                <LeadOptOutPanel
-                    v-if="props.conversation.lead?.whatsapp_phone"
-                    :lead-id="props.conversation.lead.id"
-                    :is-opted-out="props.isOptedOut"
                 />
             </div>
         </div>

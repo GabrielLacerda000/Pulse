@@ -9,12 +9,12 @@ const props = defineProps<{
     message: Message;
 }>();
 
-const { formatMessageTime } = useConversationDisplay();
+const { formatBubbleTime } = useConversationDisplay();
 
 const isOutbound = computed(() => props.message.direction === 'outbound');
 
 const footer = computed(() => {
-    const time = formatMessageTime(props.message.sent_at);
+    const time = formatBubbleTime(props.message.sent_at);
 
     return props.message.author
         ? `${MESSAGE_AUTHOR_LABELS[props.message.author]} · ${time}`
@@ -35,10 +35,12 @@ const failureNotice = computed(() => {
 <template>
     <div class="flex" :class="isOutbound ? 'justify-end' : 'justify-start'">
         <div
-            class="max-w-[80%] rounded-xl border px-4 py-2 text-sm"
+            class="max-w-[80%] rounded-2xl px-3.5 py-2 text-sm shadow-xs"
             :class="[
-                isOutbound ? 'bg-primary/15' : 'bg-muted',
-                failureNotice ? 'border-destructive' : 'border-border',
+                isOutbound
+                    ? 'rounded-br-sm bg-primary/15'
+                    : 'rounded-bl-sm bg-muted',
+                failureNotice ? 'ring-1 ring-destructive' : '',
             ]"
         >
             <p
@@ -59,7 +61,7 @@ const failureNotice = computed(() => {
             >
                 {{ failureNotice }}
             </p>
-            <p class="mt-1 text-right text-xs text-muted-foreground">
+            <p class="mt-1 text-right text-[11px] text-muted-foreground">
                 {{ footer }}
             </p>
             <slot />
