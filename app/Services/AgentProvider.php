@@ -10,6 +10,7 @@ use Closure;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Laravel\Ai\Ai;
+use Laravel\Ai\Responses\Data\Usage;
 use Throwable;
 
 /**
@@ -49,7 +50,17 @@ class AgentProvider
             Ai::forgetInstance($name);
             Http::globalOptions($httpOptions);
 
-            return $callback($name, (string) $setting->model);
+            $startedAt = hrtime(true);
+            $result = $callback($name, (string) $setting->model);
+
+            $this->logEvent('agent.provider.request_completed', [
+                'user_id' => $setting->user_id,
+                'provider' => $setting->provider?->value,
+                'duration_ms' => (int) round((hrtime(true) - $startedAt) / 1_000_000),
+                ...$this->tokenUsage($result),
+            ]);
+
+            return $result;
         } catch (Throwable $exception) {
             $failure = AgentProviderException::fromThrowable($exception);
 
@@ -66,6 +77,23 @@ class AgentProvider
             config(['ai.providers' => Arr::except(config('ai.providers'), $name)]);
             Ai::forgetInstance($name);
         }
+    }
+
+    /**
+     * Token counts, only when the SDK response exposes them. Nothing else of
+     * the response is read.
+     *
+     * @return array{prompt_tokens?: int, completion_tokens?: int}
+     */
+    private function tokenUsage(mixed $result): array
+    {
+        $usage = is_object($result) ? ($result->usage ?? null) : null;
+
+        if (! $usage instanceof Usage) {
+            return [];
+        }
+
+        return ['prompt_tokens' => $usage->promptTokens, 'completion_tokens' => $usage->completionTokens];
     }
 
     /**

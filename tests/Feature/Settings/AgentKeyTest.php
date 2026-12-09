@@ -43,6 +43,30 @@ test('the stored key is tested against the chosen provider and model', function 
     expect(config('ai.providers'))->not->toHaveKey('agent-user-'.$this->user->id);
 });
 
+test('a successful request logs its provider, duration and token usage, nothing sensitive', function () {
+    AgentSetting::factory()->for($this->user)->create(['api_key' => 'sk-secret-123']);
+
+    ConnectionTestAgent::fake(['resposta secreta do provedor'])->preventStrayPrompts();
+
+    $logger = Mockery::spy();
+    Log::shouldReceive('channel')->with('events')->andReturn($logger);
+
+    $this->actingAs($this->user)->post(route('agent.test'));
+
+    $logger->shouldHaveReceived('info')->once()->withArgs(
+        fn (string $event, array $context): bool => $event === 'agent.provider.request_completed'
+            && $context['user_id'] === $this->user->id
+            && $context['provider'] === 'anthropic'
+            && is_int($context['duration_ms'])
+            && $context['duration_ms'] >= 0
+            && is_int($context['prompt_tokens'])
+            && is_int($context['completion_tokens'])
+            && ! str_contains(json_encode($context), 'sk-secret-123')
+            && ! str_contains(json_encode($context), 'ping')
+            && ! str_contains(json_encode($context), 'resposta secreta'),
+    );
+});
+
 test('each test uses the key currently stored', function () {
     $setting = AgentSetting::factory()->for($this->user)->create(['api_key' => 'sk-first']);
     $keys = [];
