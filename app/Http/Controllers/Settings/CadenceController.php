@@ -19,7 +19,7 @@ class CadenceController extends Controller
      */
     public function edit(Request $request, LoadCadenceStepsAction $loadSteps): Response
     {
-        return Inertia::render('settings/Cadence', [
+        return Inertia::render('follow-ups/Cadence', [
             'steps' => $loadSteps->execute($request->user()->id),
             'automation' => FollowUpSetting::forUser($request->user()->id)
                 ->only(['automatic_for_all', 'start_time', 'end_time', 'daily_limit']),

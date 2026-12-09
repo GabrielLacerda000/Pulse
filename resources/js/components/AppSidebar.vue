@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import {
+    Bot,
     CalendarClock,
     Kanban,
     LayoutGrid,
@@ -25,6 +26,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { edit as agentEdit } from '@/routes/agent';
 import { index as campaignsIndex } from '@/routes/campaigns';
 import { index as conversationsIndex } from '@/routes/conversations';
 import { index as followUpsIndex } from '@/routes/follow-ups';
@@ -72,6 +74,11 @@ const mainNavItems = computed<NavItem[]>(() => [
         title: 'Campanhas',
         href: campaignsIndex(),
         icon: Megaphone,
+    },
+    {
+        title: 'Agente',
+        href: agentEdit(),
+        icon: Bot,
     },
     {
         title: 'WhatsApp',

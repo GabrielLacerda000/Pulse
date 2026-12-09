@@ -20,6 +20,7 @@ import {
     RESPONSE_MODE_LABELS,
     RESPONSE_MODE_ORDER,
 } from '@/constants/responseMode';
+import { dashboard } from '@/routes';
 import { edit, test, update } from '@/routes/agent';
 import type {
     AgentSettings,
@@ -43,7 +44,10 @@ const selectedProvider = computed(() =>
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'Agente', href: edit() }],
+        breadcrumbs: [
+            { title: 'Dashboard', href: dashboard() },
+            { title: 'Agente', href: edit() },
+        ],
     },
 });
 </script>
@@ -51,11 +55,8 @@ defineOptions({
 <template>
     <Head title="Agente" />
 
-    <h1 class="sr-only">Configurações do agente</h1>
-
-    <div class="flex flex-col space-y-6">
+    <div class="mx-auto flex w-full max-w-xl flex-col space-y-6 p-6">
         <Heading
-            variant="small"
             title="Agente"
             description="Escolha quem responde pelo agente e como ele se apresenta"
         />

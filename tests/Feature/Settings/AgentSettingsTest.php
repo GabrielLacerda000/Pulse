@@ -19,7 +19,7 @@ test('a new user sees the agent settings page with automatic as the default resp
         ->get(route('agent.edit'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->component('settings/Agent')
+            ->component('agent/Edit')
             ->where('settings.provider', null)
             ->where('settings.default_response_mode', 'automatic')
             ->where('hasApiKey', false));

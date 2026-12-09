@@ -21,7 +21,7 @@ class AgentSettingController extends Controller
     {
         $setting = $request->user()->agentSetting()->firstOrNew();
 
-        return Inertia::render('settings/Agent', [
+        return Inertia::render('agent/Edit', [
             'settings' => [
                 'provider' => $setting->provider,
                 'model' => $setting->model,

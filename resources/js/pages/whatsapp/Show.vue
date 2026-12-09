@@ -238,11 +238,19 @@ onUnmounted(clearPoll);
                         <div
                             class="flex flex-col items-center gap-4 rounded-lg border border-border bg-muted/40 p-6"
                         >
-                            <QrcodeVue
+                            <div
                                 v-if="props.connection.qr"
-                                :value="props.connection.qr"
-                                :size="220"
-                            />
+                                class="rounded-lg bg-white p-2"
+                            >
+                                <QrcodeVue
+                                    :value="props.connection.qr"
+                                    :size="280"
+                                    :margin="4"
+                                    level="L"
+                                    background="#ffffff"
+                                    foreground="#000000"
+                                />
+                            </div>
                             <Spinner v-else class="size-6" />
 
                             <p

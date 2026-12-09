@@ -19,7 +19,7 @@ function shownSteps(): array
     $steps = [];
 
     test()->get(route('cadence.edit'))->assertInertia(function (Assert $page) use (&$steps): void {
-        $page->component('settings/Cadence');
+        $page->component('follow-ups/Cadence');
         $steps = array_map(
             fn (array $step): array => ['day' => $step['day'], 'content' => $step['content']],
             $page->toArray()['props']['steps'],

@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { Head, usePoll } from '@inertiajs/vue3';
-import { TriangleAlert } from '@lucide/vue';
+import { Head, Link, usePoll } from '@inertiajs/vue3';
+import { Settings2, TriangleAlert } from '@lucide/vue';
 import { computed, watch } from 'vue';
 import FollowUpListItem from '@/components/follow-ups/FollowUpListItem.vue';
 import FollowUpSendDialog from '@/components/follow-ups/FollowUpSendDialog.vue';
 import Heading from '@/components/Heading.vue';
 import SendProgressSummary from '@/components/SendProgressSummary.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { useFollowUpSelection } from '@/composables/useFollowUpSelection';
 import { dashboard } from '@/routes';
+import { edit as editCadence } from '@/routes/cadence';
 import { index } from '@/routes/follow-ups';
 import type { DelaySeconds, DueFollowUp, FollowUpBatchProgress } from '@/types';
 
@@ -58,11 +60,19 @@ watch(
                 title="Follow-ups"
                 description="Mensagens da cadência para hoje e em atraso"
             />
-            <FollowUpSendDialog
-                :lead-ids="selectedIds"
-                :blocked-reason="blockedReason"
-                :delay-seconds="delaySeconds"
-            />
+            <div class="flex flex-wrap items-center gap-2">
+                <Button variant="outline" as-child>
+                    <Link :href="editCadence()">
+                        <Settings2 class="size-4" />
+                        Cadência
+                    </Link>
+                </Button>
+                <FollowUpSendDialog
+                    :lead-ids="selectedIds"
+                    :blocked-reason="blockedReason"
+                    :delay-seconds="delaySeconds"
+                />
+            </div>
         </div>
 
         <Alert v-if="runningBatch">

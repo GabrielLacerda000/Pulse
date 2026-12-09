@@ -31,21 +31,21 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
 
-    Route::get('settings/agent', [AgentSettingController::class, 'edit'])->name('agent.edit');
-    Route::put('settings/agent', [AgentSettingController::class, 'update'])->name('agent.update');
-    Route::post('settings/agent/test', [AgentKeyTestController::class, 'store'])
+    Route::get('agente', [AgentSettingController::class, 'edit'])->name('agent.edit');
+    Route::put('agente', [AgentSettingController::class, 'update'])->name('agent.update');
+    Route::post('agente/test', [AgentKeyTestController::class, 'store'])
         ->middleware('throttle:6,1')
         ->name('agent.test');
-    Route::put('settings/agent/knowledge', [CompanyKnowledgeController::class, 'update'])->name('agent.knowledge.update');
-    Route::post('settings/agent/knowledge/documents', [CompanyKnowledgeDocumentController::class, 'store'])
+    Route::put('agente/knowledge', [CompanyKnowledgeController::class, 'update'])->name('agent.knowledge.update');
+    Route::post('agente/knowledge/documents', [CompanyKnowledgeDocumentController::class, 'store'])
         ->middleware('throttle:20,1')
         ->name('agent.knowledge.documents.store');
-    Route::delete('settings/agent/knowledge/documents/{company_knowledge}', [CompanyKnowledgeDocumentController::class, 'destroy'])
+    Route::delete('agente/knowledge/documents/{company_knowledge}', [CompanyKnowledgeDocumentController::class, 'destroy'])
         ->name('agent.knowledge.documents.destroy');
 
-    Route::get('settings/cadence', [CadenceController::class, 'edit'])->name('cadence.edit');
-    Route::put('settings/cadence', [CadenceController::class, 'update'])->name('cadence.update');
-    Route::put('settings/cadence/automation', [AutomaticFollowUpController::class, 'update'])->name('cadence.automation.update');
+    Route::get('follow-ups/cadencia', [CadenceController::class, 'edit'])->name('cadence.edit');
+    Route::put('follow-ups/cadencia', [CadenceController::class, 'update'])->name('cadence.update');
+    Route::put('follow-ups/cadencia/automation', [AutomaticFollowUpController::class, 'update'])->name('cadence.automation.update');
 });
 
 Route::get('.well-known/passkey-endpoints', function () {
