@@ -9,6 +9,7 @@ use App\Http\Controllers\ConversationResponseModeController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FollowUpBatchController;
 use App\Http\Controllers\FollowUpController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\LeadAutomaticFollowUpController;
 use App\Http\Controllers\LeadCadenceController;
 use App\Http\Controllers\LeadController;
@@ -32,6 +33,11 @@ Route::post('webhooks/pulse-wpp', PulseWppWebhookController::class)
     ->withoutMiddleware('web')
     ->middleware(VerifyPulseWppSignature::class)
     ->name('webhooks.pulse-wpp');
+
+// Called by an external monitor or curl: the bearer token (PULSE_HEALTH_TOKEN) is the authentication.
+Route::get('health', HealthController::class)
+    ->withoutMiddleware('web')
+    ->name('health');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');

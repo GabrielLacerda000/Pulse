@@ -8,6 +8,7 @@ use App\Concerns\RunsAsOwner;
 use App\Enums\CadenceStatus;
 use App\Models\Lead;
 use App\Models\LeadCadence;
+use App\Services\HealthCheck;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -24,6 +25,8 @@ class RunFollowUps extends Command
 
     public function handle(CloseUnansweredLeadsAction $closeUnansweredLeads, StartAutomaticFollowUpsAction $startAutomaticFollowUps): int
     {
+        HealthCheck::recordSchedulerHeartbeat();
+
         foreach ($this->usersWithActiveCadences() as $userId) {
             // One User's failure must not hold back the others.
             rescue(fn () => $this->runAsOwner($userId, function () use ($closeUnansweredLeads, $startAutomaticFollowUps): void {
