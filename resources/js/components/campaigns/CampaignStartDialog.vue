@@ -17,27 +17,37 @@ import { start } from '@/routes/campaigns';
 import type { Campaign } from '@/types';
 
 defineProps<{
-    campaign: Campaign;
+    campaign: Pick<Campaign, 'id' | 'name'>;
     blockedReason: string | null;
+    labeled?: boolean;
+    returnTo?: 'show';
 }>();
 </script>
 
 <template>
     <DisabledWithTooltip v-if="blockedReason" :reason="blockedReason">
-        <Button variant="ghost" size="icon-sm" aria-label="Iniciar" disabled>
+        <Button
+            :variant="labeled ? 'default' : 'ghost'"
+            :size="labeled ? 'sm' : 'icon-sm'"
+            :class="{ 'rounded-full': labeled }"
+            aria-label="Iniciar"
+            disabled
+        >
             <Play class="size-4" />
+            <template v-if="labeled">Iniciar campanha</template>
         </Button>
     </DisabledWithTooltip>
 
     <Dialog v-else>
         <DialogTrigger as-child>
             <Button
-                variant="ghost"
-                size="icon-sm"
+                :variant="labeled ? 'default' : 'ghost'"
+                :size="labeled ? 'sm' : 'icon-sm'"
+                :class="['cursor-pointer', { 'rounded-full': labeled }]"
                 title="Iniciar"
-                class="cursor-pointer"
             >
                 <Play class="size-4" />
+                <template v-if="labeled">Iniciar campanha</template>
             </Button>
         </DialogTrigger>
         <DialogContent>
@@ -57,6 +67,12 @@ defineProps<{
                 :options="{ preserveScroll: true }"
                 v-slot="{ processing }"
             >
+                <input
+                    v-if="returnTo"
+                    type="hidden"
+                    name="return_to"
+                    :value="returnTo"
+                />
                 <DialogFooter class="gap-2">
                     <DialogClose as-child>
                         <Button variant="secondary">Cancelar</Button>

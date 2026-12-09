@@ -76,7 +76,7 @@ class CampaignController extends Controller
     /**
      * Display a running, completed, or failed campaign's send progress.
      */
-    public function show(Request $request, Campaign $campaign): Response
+    public function show(Request $request, Campaign $campaign, SendGuard $guard): Response
     {
         $this->authorize('view', $campaign);
 
@@ -91,6 +91,7 @@ class CampaignController extends Controller
                 ->paginate(15, ['id', 'lead_id', 'company_name', 'phone', 'status', 'error_code', 'rendered_content'])
                 ->withQueryString(),
             'filters' => $filters,
+            'startBlockedReason' => $guard->blockedReason((int) Auth::id()),
             'failedRecipients' => $campaign->recipients()
                 ->where('status', CampaignRecipientStatus::FAILED)
                 ->get(['id', 'lead_id', 'company_name', 'phone', 'error_code']),
@@ -144,23 +145,27 @@ class CampaignController extends Controller
     /**
      * Start the specified campaign's send.
      */
-    public function start(Campaign $campaign, StartCampaignAction $action): RedirectResponse
+    public function start(Request $request, Campaign $campaign, StartCampaignAction $action): RedirectResponse
     {
         $this->authorize('update', $campaign);
 
         abort_unless($campaign->isStartable(), 403);
+
+        $destination = $request->input('return_to') === 'show'
+            ? to_route('campaigns.show', $campaign)
+            : to_route('campaigns.index');
 
         try {
             $action->execute($campaign);
         } catch (CampaignStartBlockedException $exception) {
             Inertia::flash('toast', ['type' => 'error', 'message' => $exception->getMessage()]);
 
-            return to_route('campaigns.index');
+            return $destination;
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Campanha ":name" iniciada.', ['name' => $campaign->name])]);
 
-        return to_route('campaigns.index');
+        return $destination;
     }
 
     /**
