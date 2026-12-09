@@ -107,13 +107,13 @@ test('sendMessage returns a typed SendMessageResultData', function () {
         ]),
     ]);
 
-    $result = $this->client->sendMessage('5582999999999', 'Olá!');
+    $result = $this->client->sendMessage('5582999999999', 'OlÃ¡!');
 
     expect($result)->toBeInstanceOf(SendMessageResultData::class);
     expect($result->messageId)->toBe('msg-123');
 
     Http::assertSent(fn ($request) => $request['phone'] === '5582999999999'
-        && $request['message'] === 'Olá!');
+        && $request['message'] === 'OlÃ¡!');
 });
 
 test('each stable error code is mapped to the local enum, never matched on error.message', function (string $code, int $status) {
@@ -297,4 +297,69 @@ test('a connection failure also logs whatsapp.api.request_failed with the PROVID
             && $context['endpoint'] === '/whatsapp/status'
             && $context['error_code'] === 'PROVIDER_UNREACHABLE'
     );
+});
+
+test('a successful call logs whatsapp.api.request_completed at info with endpoint, status and duration_ms', function () {
+    Http::fake([
+        'pulse-wpp.test/whatsapp/status' => Http::response([
+            'status' => 'connected',
+        ]),
+    ]);
+
+    $this->client->status();
+
+    $this->channel->shouldHaveReceived('info')->once()->withArgs(
+        fn (string $event, array $context) => $event === 'whatsapp.api.request_completed'
+            && $context['endpoint'] === '/whatsapp/status'
+            && $context['status'] === 200
+            && is_int($context['duration_ms'])
+            && $context['duration_ms'] >= 0
+    );
+    $this->channel->shouldNotHaveReceived('warning');
+});
+
+test('a failed call does not log whatsapp.api.request_completed', function () {
+    Http::fake([
+        'pulse-wpp.test/whatsapp/status' => Http::response([
+            'success' => false,
+            'error' => ['code' => 'INTERNAL_ERROR', 'message' => 'boom'],
+        ], 500),
+    ]);
+
+    try {
+        $this->client->status();
+    } catch (PulseWppException) {
+        // expected
+    }
+
+    $this->channel->shouldNotHaveReceived('info');
+});
+
+test('a successful sendMessage logs request_completed without the phone number or message body', function () {
+    Http::fake([
+        'pulse-wpp.test/messages' => Http::response([
+            'success' => true,
+            'messageId' => 'msg-123',
+        ]),
+    ]);
+
+    $this->client->sendMessage('5582999999999', 'segredo do corpo da mensagem');
+
+    $this->channel->shouldHaveReceived('info')->once()->withArgs(
+        function (string $event, array $context) {
+            expect(json_encode($context))
+                ->not->toContain('5582999999999')
+                ->not->toContain('segredo do corpo da mensagem');
+
+            return $event === 'whatsapp.api.request_completed' && $context['endpoint'] === '/messages';
+        }
+    );
+});
+
+test('health does not log request_completed', function () {
+    Http::fake(['pulse-wpp.test/health' => Http::response(['status' => 'ok'])]);
+
+    $this->client->health();
+
+    $this->channel->shouldNotHaveReceived('info');
 });
