@@ -8,5 +8,6 @@ export const PULSE_WPP_ERROR_CODE_LABELS: Record<PulseWppErrorCode, string> = {
     MESSAGE_SEND_FAILED: 'Falha ao enviar a mensagem',
     PROVIDER_UNAVAILABLE: 'Serviço de envio indisponível',
     PROVIDER_UNREACHABLE: 'Serviço de envio inacessível',
+    NOT_GATEWAY_OWNER: 'WhatsApp de outro usuário',
     INTERNAL_ERROR: 'Erro interno',
 };

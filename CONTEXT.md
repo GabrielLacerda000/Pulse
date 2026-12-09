@@ -31,7 +31,7 @@ One candidate message text in a Campaign's message pool, containing Variables th
 _Avoid_: template (a CampaignMessage is not a MessageTemplate and isn't reusable outside the campaign), variant
 
 **CampaignRecipient**:
-The record of one Lead's outcome within a Campaign: which CampaignMessage was drawn for them (with Variables already substituted, i.e. the exact text that was — or would be — sent), and a status: `pending` (not yet attempted), `sent`, or `failed` (with the pulse-wpp error code, if the send was attempted and rejected). `processing` is an internal, non-user-facing state a recipient briefly holds while a send-job dispatch has claimed it — it exists only to make that claim atomic and prevent double-sends, and is folded into "pending" everywhere user-facing (progress count, summary, UI). One CampaignRecipient per Lead in the Lead snapshot. Drives both the live progress count and the final success/failure summary.
+The record of one Lead's outcome within a Campaign: which CampaignMessage was drawn for them (with Variables already substituted, i.e. the exact text that was — or would be — sent), and a status: `pending` (not yet attempted), `sent`, `skipped` (never attempted because of an Opt-out), or `failed` (with the pulse-wpp error code, if the send was attempted and rejected). `processing` is an internal, non-user-facing state a recipient briefly holds while a send-job dispatch has claimed it — it exists only to make that claim atomic and prevent double-sends, and is folded into "pending" everywhere user-facing (progress count, summary, UI). One CampaignRecipient per Lead in the Lead snapshot. Drives both the live progress count and the final success/failure summary.
 _Avoid_: CampaignLead (drop the underlying Lead concept once it's in the campaign — call it a Recipient), send, delivery
 
 **Cadence**:
@@ -45,8 +45,17 @@ One position in the Cadence: the day it falls on and the fixed text, with Variab
 A Cadence step due for one specific Lead on a specific date. By default the User starts the sending; automatic daily sending can be turned on for all Leads or for individual ones. A Lead never has two Follow-ups pending: when one is sent late, the next keeps its interval from the actual send date.
 _Avoid_: reminder, task
 
+**Follow-up batch**:
+One run of Follow-up sends the User starts: the chosen due Follow-ups, sent one at a time with a randomized delay, with the text fixed when it starts. It never runs at the same time as a Campaign.
+
+**Automatic sending**:
+Follow-ups sent without the User, on weekdays, within a window of Brasília time (default 09:00 to 18:00) and up to a daily limit (default 30) that also counts what the User sent that day. It covers all Leads or only the chosen ones. What does not fit stays overdue.
+
+**Lost reason**:
+Why a Lead is `lost`, other than the User dragging it there: "sem resposta", when 3 days pass after the last Cadence step without a reply, or an Opt-out.
+
 **Opt-out**:
-A Lead's request to stop being messaged. Follow-ups and Campaigns skip that phone number until the User undoes it.
+A Lead's request to stop being messaged, detected by the Agent or marked by the User. It belongs to the phone number: the Lead moves to `lost`, and Follow-ups and Campaigns skip the number until the User undoes it.
 _Avoid_: unsubscribe, block
 
 **Conversation**:
@@ -61,7 +70,7 @@ _Avoid_: bot, assistant, SDR
 Who answers a Conversation: `automatic` (the Agent sends), `suggestion` (the Agent drafts and the User approves) or `manual` (the User writes). A User-wide default applies unless the Conversation overrides it. A reply written by the User puts the Conversation in `manual` until handed back.
 
 **Attention request**:
-The Agent's signal that a Conversation needs the User, with the reason. Shown to the User as "precisa de você".
+The Agent's signal that a Conversation needs the User, with the reason. Shown to the User as "precisa de você". While it is open the Agent does not answer; a reply by the User, marking it resolved or changing the Response mode closes it.
 _Avoid_: handoff, escalation, ticket
 
 **Company knowledge**:

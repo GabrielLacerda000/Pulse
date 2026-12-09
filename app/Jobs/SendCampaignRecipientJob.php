@@ -2,23 +2,25 @@
 
 namespace App\Jobs;
 
+use App\Actions\FindOrCreateConversationAction;
+use App\Actions\MarkLeadAsContactedAction;
+use App\Actions\RecordOutboundMessageAction;
 use App\Actions\RenderMessageTemplateAction;
-use App\Actions\UpdateLeadStatusAction;
 use App\Concerns\LogsStructuredEvents;
+use App\Concerns\RetriesOnDatabaseLock;
 use App\Concerns\RunsAsOwner;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\CampaignStatus;
-use App\Enums\LeadStatus;
+use App\Enums\MessageAuthor;
 use App\Enums\PulseWppErrorCode;
 use App\Exceptions\PulseWppException;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Lead;
 use App\Services\PulseWppClient;
-use Closure;
+use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
@@ -32,11 +34,13 @@ use Throwable;
  * this job), the job stops immediately with no send and no further
  * dispatch. That's what makes it safe for two overlapping instances of the
  * same job to exist without racing to send to (and record) the same
- * recipient.
+ * recipient. A number that opted out, even after the run started, is skipped.
  *
- * On success, the recipient moves processing -> sent, and its Lead, if still
- * `new`, moves to `contacted`. On a non-auth failure, processing -> failed. A WHATSAPP_AUTH_REQUIRED error aborts the
- * whole run instead: it marks every still-pending (or currently claimed)
+ * On success, the recipient moves processing -> sent, the message is recorded
+ * in the number's Conversation, and its Lead, if still `new`, moves to
+ * `contacted`. On a non-auth failure, processing -> failed. A failed send is
+ * also recorded, but only where the number already has a Conversation. A
+ * WHATSAPP_AUTH_REQUIRED error aborts the whole run instead: it marks every still-pending (or currently claimed)
  * recipient failed with that error code and leaves the campaign FAILED,
  * without setting completed_at.
  *
@@ -64,17 +68,13 @@ use Throwable;
  */
 final class SendCampaignRecipientJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, LogsStructuredEvents, Queueable, RunsAsOwner, SerializesModels;
+    use Dispatchable, InteractsWithQueue, LogsStructuredEvents, Queueable, RetriesOnDatabaseLock, RunsAsOwner, SerializesModels;
 
     public int $tries = 1;
 
     public int $timeout = 120;
 
     private const MAX_REQUEUES = 3;
-
-    private const LOCK_RETRY_ATTEMPTS = 3;
-
-    private const LOCK_RETRY_DELAY_MS = 200;
 
     /**
      * Not promoted: jobs already queued without this property must keep the
@@ -116,16 +116,30 @@ final class SendCampaignRecipientJob implements ShouldQueue
         }
 
         $campaign = $this->recipient->campaign;
+
+        if ($this->recipient->isOptedOut($campaign->user_id)) {
+            $this->recordOutcome(['status' => CampaignRecipientStatus::SKIPPED]);
+            $this->logEvent('campaign.recipient.skipped', $this->recipientLogContext());
+            $this->dispatchNextOrFinalize($campaign);
+
+            return;
+        }
+
         $message = $campaign->messages->random();
         $lead = $this->recipient->lead ?? new Lead(['company_name' => $this->recipient->company_name]);
         $rendered = $renderer->renderContent($message->content, $lead);
 
+        $this->snapshotContent($message->id, $rendered);
+
+        $whatsappMessageId = null;
         $errorCode = null;
+        $sentAt = now()->toImmutable();
 
         try {
-            $client->sendMessage($this->recipient->phone, $rendered);
+            $whatsappMessageId = $client->sendMessage($this->recipient->phone, $rendered)->messageId;
         } catch (PulseWppException $exception) {
             if ($exception->errorCode === PulseWppErrorCode::WHATSAPP_AUTH_REQUIRED) {
+                $this->recordInConversation($rendered, null, $sentAt, $exception->errorCode);
                 $this->abortForAuthRequired($campaign, $exception->errorCode);
 
                 return;
@@ -147,15 +161,36 @@ final class SendCampaignRecipientJob implements ShouldQueue
                 'campaign_message_id' => $message->id,
             ]);
 
+            $this->recordInConversation($rendered, $whatsappMessageId, $sentAt);
             $this->markLeadAsContacted();
         } else {
             $this->logEvent('campaign.recipient.failed', [
                 ...$this->recipientLogContext(),
                 'error_code' => $errorCode,
             ], 'warning');
+
+            $this->recordInConversation($rendered, null, $sentAt, $errorCode);
         }
 
         $this->dispatchNextOrFinalize($campaign);
+    }
+
+    /**
+     * Kept before sending, so failed() knows the text of a send it interrupted.
+     * Without the model's events, as it is not the outcome.
+     */
+    private function snapshotContent(int $campaignMessageId, string $content): void
+    {
+        try {
+            $this->retryOnDatabaseLock(fn () => CampaignRecipient::query()
+                ->whereKey($this->recipient->id)
+                ->update(['campaign_message_id' => $campaignMessageId, 'rendered_content' => $content]));
+        } catch (Throwable $exception) {
+            $this->logEvent('campaign.recipient.content_write_failed', [
+                ...$this->recipientLogContext(),
+                'exception_class' => $exception::class,
+            ], 'error');
+        }
     }
 
     /**
@@ -195,9 +230,45 @@ final class SendCampaignRecipientJob implements ShouldQueue
     }
 
     /**
-     * Only a `new` Lead advances, so one further along the pipeline is never
-     * moved back. A failed write is logged and swallowed: the message already
-     * went out, and the rest of the run must still be dispatched.
+     * A failed write is logged and swallowed, as in markLeadAsContacted(). The
+     * exception itself is not logged: it carries the message content.
+     */
+    private function recordInConversation(string $content, ?string $whatsappMessageId, CarbonImmutable $sentAt, ?PulseWppErrorCode $errorCode = null): void
+    {
+        try {
+            $this->retryOnDatabaseLock(function () use ($content, $whatsappMessageId, $sentAt, $errorCode): void {
+                $conversations = app(FindOrCreateConversationAction::class);
+
+                // A send that failed opens no Conversation.
+                $conversation = $errorCode === null
+                    ? $conversations->execute($this->recipient->phone)
+                    : $conversations->find($this->recipient->phone);
+
+                if ($conversation === null) {
+                    return;
+                }
+
+                app(RecordOutboundMessageAction::class)->execute(
+                    $conversation,
+                    $content,
+                    MessageAuthor::CAMPAIGN,
+                    $whatsappMessageId,
+                    $sentAt,
+                    $this->recipient->lead,
+                    $errorCode,
+                );
+            });
+        } catch (Throwable $exception) {
+            $this->logEvent('campaign.recipient.conversation_write_failed', [
+                ...$this->recipientLogContext(),
+                'exception_class' => $exception::class,
+            ], 'error');
+        }
+    }
+
+    /**
+     * A failed write is logged and swallowed: the message already went out, and
+     * the rest of the run must still be dispatched.
      */
     private function markLeadAsContacted(): void
     {
@@ -205,8 +276,8 @@ final class SendCampaignRecipientJob implements ShouldQueue
             $this->retryOnDatabaseLock(function (): void {
                 $lead = $this->recipient->lead()->first();
 
-                if ($lead?->status === LeadStatus::NEW) {
-                    (new UpdateLeadStatusAction)->execute($lead, LeadStatus::CONTACTED);
+                if ($lead !== null) {
+                    app(MarkLeadAsContactedAction::class)->execute($lead);
                 }
             });
         } catch (Throwable $exception) {
@@ -241,23 +312,6 @@ final class SendCampaignRecipientJob implements ShouldQueue
         self::dispatch($next)->delay($this->randomDelaySeconds($campaign));
     }
 
-    /**
-     * @template TReturn
-     *
-     * @param  Closure(): TReturn  $callback
-     * @return TReturn
-     */
-    private function retryOnDatabaseLock(Closure $callback): mixed
-    {
-        return retry(
-            self::LOCK_RETRY_ATTEMPTS,
-            $callback,
-            self::LOCK_RETRY_DELAY_MS,
-            fn (Throwable $exception) => $exception instanceof QueryException
-                && str_contains($exception->getMessage(), 'database is locked'),
-        );
-    }
-
     public function failed(?Throwable $exception): void
     {
         $this->runAsOwner($this->ownerId(), fn () => $this->resolveFailure($exception));
@@ -279,6 +333,12 @@ final class SendCampaignRecipientJob implements ShouldQueue
             $this->requeueIfNeverClaimed();
 
             return;
+        }
+
+        $content = $this->recipient->refresh()->rendered_content;
+
+        if ($content !== null) {
+            $this->recordInConversation($content, null, now()->toImmutable(), PulseWppErrorCode::INTERNAL_ERROR);
         }
 
         $this->dispatchNextOrFinalize($this->recipient->campaign);

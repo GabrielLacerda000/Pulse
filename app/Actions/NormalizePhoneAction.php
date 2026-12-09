@@ -2,14 +2,19 @@
 
 namespace App\Actions;
 
+/**
+ * The one reading of a free-text phone number, used for every send and Opt-out
+ * check.
+ */
 final class NormalizePhoneAction
 {
     private const string DEFAULT_COUNTRY_CODE = '55';
 
     /**
      * Normalize a phone number to the international digits-only format
-     * expected by wa.me links, applying the default country code (55,
-     * Brazil) when the number doesn't already carry one.
+     * expected by WhatsApp. A leading "+" means the country code is already
+     * there, which keeps foreign numbers from being read as Brazilian ones;
+     * otherwise the default one (55, Brazil) is applied when missing.
      *
      * Returns null when the phone is empty or cannot be normalized into
      * a valid number.
@@ -26,11 +31,15 @@ final class NormalizePhoneAction
             return null;
         }
 
+        if (str_starts_with(trim($phone), '+')) {
+            return $this->isValidInternational($digits) ? $digits : null;
+        }
+
         if (! $this->hasCountryCode($digits)) {
             $digits = self::DEFAULT_COUNTRY_CODE.$digits;
         }
 
-        return $this->isValid($digits) ? $digits : null;
+        return $this->isValidBrazilian($digits) ? $digits : null;
     }
 
     /**
@@ -43,10 +52,20 @@ final class NormalizePhoneAction
     private function hasCountryCode(string $digits): bool
     {
         return str_starts_with($digits, self::DEFAULT_COUNTRY_CODE)
-            && $this->isValid($digits);
+            && $this->isValidBrazilian($digits);
     }
 
-    private function isValid(string $digits): bool
+    private function isValidInternational(string $digits): bool
+    {
+        if (str_starts_with($digits, self::DEFAULT_COUNTRY_CODE)) {
+            return $this->isValidBrazilian($digits);
+        }
+
+        // E.164 allows up to 15 digits.
+        return strlen($digits) >= 8 && strlen($digits) <= 15;
+    }
+
+    private function isValidBrazilian(string $digits): bool
     {
         return in_array(strlen($digits), [12, 13], true);
     }

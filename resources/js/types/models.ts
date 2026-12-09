@@ -7,6 +7,8 @@ export type LeadStatus =
     | 'won'
     | 'lost';
 
+export type LostReason = 'no_reply' | 'opt_out';
+
 export type Lead = {
     id: number;
     company_name: string;
@@ -22,6 +24,7 @@ export type Lead = {
     city: string | null;
     state: string | null;
     status: LeadStatus;
+    lost_reason: LostReason | null;
     type: string | null;
     score: number | null;
     rating: string | null;
@@ -88,7 +91,7 @@ export type CampaignStatus =
     'draft' | 'running' | 'completed' | 'partial' | 'failed';
 
 export type CampaignRecipientStatus =
-    'pending' | 'processing' | 'sent' | 'failed';
+    'pending' | 'processing' | 'sent' | 'failed' | 'skipped';
 
 export type Campaign = {
     id: number;
@@ -116,6 +119,7 @@ export type PulseWppErrorCode =
     | 'MESSAGE_SEND_FAILED'
     | 'PROVIDER_UNAVAILABLE'
     | 'PROVIDER_UNREACHABLE'
+    | 'NOT_GATEWAY_OWNER'
     | 'INTERNAL_ERROR';
 
 export type CampaignRecipient = {
@@ -130,12 +134,13 @@ export type CampaignRecipient = {
 
 export type CampaignRecipientFilters = {
     search?: string;
-    status?: 'pending' | 'sent' | 'failed' | '';
+    status?: 'pending' | 'sent' | 'failed' | 'skipped' | '';
 };
 
 export type CampaignProgress = {
     sent: number;
     failed: number;
+    skipped: number;
     pending: number;
     total: number;
     status: CampaignStatus;
@@ -165,4 +170,183 @@ export type WhatsAppConnection = {
     status: WhatsAppConnectionStatus;
     phone: string | null;
     qr: string | null;
+};
+
+export type CadenceStatus = 'active' | 'replied' | 'removed' | 'closed';
+
+export type LeadCadence = {
+    /** Null when the Lead never entered the Cadence. */
+    status: CadenceStatus | null;
+    first_contact_at: string | null;
+    last_contact_at: string | null;
+    next_follow_up_on: string | null;
+    current_step: number | null;
+    total_steps: number;
+    can_add: boolean;
+    /** Chosen for automatic sending on its own. */
+    is_automatic: boolean;
+    automatic_for_all: boolean;
+    /** The business's clock, for showing instants as its days. */
+    timezone: string;
+};
+
+export type FollowUpAutomation = {
+    automatic_for_all: boolean;
+    /** "HH:mm" in Brasília time. */
+    start_time: string;
+    end_time: string;
+    daily_limit: number;
+};
+
+export type CadenceStep = {
+    day: number;
+    content: string;
+};
+
+export type ResponseMode = 'automatic' | 'suggestion' | 'manual';
+
+export type AgentSettings = {
+    provider: string | null;
+    model: string | null;
+    base_url: string | null;
+    region: string | null;
+    name: string | null;
+    tone: string | null;
+    instructions: string | null;
+    default_response_mode: ResponseMode;
+    reply_delay_seconds: number;
+};
+
+/** ISO timestamps; `serverNow` is the server's clock when it was computed. */
+export type AgentWait = {
+    startedAt: string;
+    dueAt: string;
+    serverNow: string;
+};
+
+export type ConversationResponseMode = {
+    /** Null while the Conversation follows the default. */
+    selected: ResponseMode | null;
+    default: ResponseMode;
+};
+
+export type AiProviderOption = {
+    value: string;
+    label: string;
+    requiresBaseUrl: boolean;
+    requiresRegion: boolean;
+};
+
+export type MessageDirection = 'inbound' | 'outbound';
+
+export type MessageType = 'text' | 'audio' | 'image' | 'other';
+
+export type MessageAuthor = 'user' | 'agent' | 'campaign' | 'follow_up';
+
+export type MessageStatus = 'sent' | 'failed';
+
+export type Message = {
+    id: number;
+    direction: MessageDirection;
+    author: MessageAuthor | null;
+    type: MessageType;
+    content: string | null;
+    media_label: string | null;
+    status: MessageStatus;
+    error_code: PulseWppErrorCode | null;
+    /** A business's automation wrote it, so it does not count as a reply. */
+    is_automated_greeting: boolean;
+    sent_at: string;
+};
+
+/** Why the Conversation needs the User. */
+export type AttentionRequest = {
+    reason: string;
+};
+
+export type Conversation = {
+    id: number;
+    phone: string;
+    lead: Pick<Lead, 'id' | 'company_name'> | null;
+    last_message_at: string | null;
+    attention_request?: AttentionRequest | null;
+};
+
+export type ConversationDetail = Omit<Conversation, 'lead'> & {
+    lead: Omit<Lead, 'message_templates'> | null;
+};
+
+export type ConversationListItem = Conversation & {
+    latest_message: Message | null;
+};
+
+export type Suggestion = {
+    id: number;
+    content: string;
+    created_at: string;
+};
+
+export type PendingSuggestion = Suggestion & {
+    conversation: Conversation;
+};
+
+/** Seconds between the messages of a bulk send. */
+export type DelaySeconds = {
+    floor: number;
+    min: number;
+    max: number;
+};
+
+export type DueFollowUp = {
+    lead_id: number;
+    company_name: string;
+    phone: string;
+    step: number;
+    step_number: number;
+    total_steps: number;
+    due_on: string;
+    is_overdue: boolean;
+    content: string;
+};
+
+export type FollowUpBatchProgress = {
+    sent: number;
+    failed: number;
+    skipped: number;
+    pending: number;
+    total: number;
+};
+
+export type WhatsAppStatus = Pick<WhatsAppConnection, 'status' | 'phone'>;
+
+export type FailedFollowUp = {
+    id: number;
+    lead_id: number;
+    company_name: string;
+    step_number: number;
+    error_code: PulseWppErrorCode | null;
+};
+
+export type RunningSend = {
+    type: 'campaign' | 'follow_up_batch';
+    campaign_id: number | null;
+    campaign_name: string | null;
+    sent: number;
+    failed: number;
+    pending: number;
+    total: number;
+};
+
+export type CompanyKnowledgeDocument = {
+    id: number;
+    file_name: string;
+    content: string;
+};
+
+export type CompanyKnowledge = {
+    text: string | null;
+    documents: CompanyKnowledgeDocument[];
+    characters: number;
+    maxCharacters: number;
+    maxPdfKilobytes: number;
 };

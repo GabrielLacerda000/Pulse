@@ -7,7 +7,7 @@ import { usePhoneMask } from '@/composables/usePhoneMask';
 import { dashboard } from '@/routes';
 import { index, store } from '@/routes/leads';
 
-const { stripPhoneDigits } = usePhoneMask();
+const { toSubmittedPhone } = usePhoneMask();
 
 defineOptions({
     layout: {
@@ -34,7 +34,7 @@ defineOptions({
             :transform="
                 (data) => ({
                     ...data,
-                    phone: stripPhoneDigits(data.phone as string),
+                    phone: toSubmittedPhone(data.phone as string),
                 })
             "
             class="space-y-6"

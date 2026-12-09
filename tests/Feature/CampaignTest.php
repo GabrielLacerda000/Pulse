@@ -377,6 +377,27 @@ describe('as an authenticated user', function () {
         expect(Campaign::find($campaign->id))->not->toBeNull();
     });
 
+    test('starting a campaign from its own page returns to that page', function () {
+        Queue::fake();
+        Http::fake([
+            'pulse-wpp.test/whatsapp/status' => Http::response(['status' => 'connected', 'phone' => '5582999999999']),
+        ]);
+        $campaign = Campaign::factory()->create(['status' => CampaignStatus::DRAFT]);
+        CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
+
+        $response = $this->post(route('campaigns.start', $campaign), ['return_to' => 'show']);
+
+        $response->assertRedirect(route('campaigns.show', $campaign));
+        expect($campaign->fresh()->status)->toBe(CampaignStatus::RUNNING);
+    });
+
+    test('the campaign page tells whether starting is blocked', function () {
+        $campaign = Campaign::factory()->create(['status' => CampaignStatus::DRAFT]);
+
+        $this->get(route('campaigns.show', $campaign))
+            ->assertInertia(fn ($page) => $page->has('startBlockedReason'));
+    });
+
     test('starting a draft campaign dispatches the sender job and marks it running', function () {
         Queue::fake();
         Http::fake([
@@ -402,7 +423,7 @@ describe('as an authenticated user', function () {
         $response = $this->post(route('campaigns.start', $draft));
 
         $response->assertRedirect(route('campaigns.index'));
-        $response->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Você já tem uma campanha em andamento. Aguarde ela terminar antes de iniciar outra.']);
+        $response->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Você já tem uma campanha em andamento. Aguarde ela terminar antes de iniciar outro envio.']);
         expect($draft->fresh()->status)->toBe(CampaignStatus::DRAFT);
         Queue::assertNotPushed(SendCampaignRecipientJob::class);
     });

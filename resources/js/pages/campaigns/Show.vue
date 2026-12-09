@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import CampaignProgressBar from '@/components/campaigns/CampaignProgressBar.vue';
 import CampaignRecipientMessageDialog from '@/components/campaigns/CampaignRecipientMessageDialog.vue';
 import CampaignRecipientsFilterBar from '@/components/campaigns/CampaignRecipientsFilterBar.vue';
 import CampaignRecipientStatusBadge from '@/components/campaigns/CampaignRecipientStatusBadge.vue';
+import CampaignStartDialog from '@/components/campaigns/CampaignStartDialog.vue';
 import Heading from '@/components/Heading.vue';
 import LeadsPagination from '@/components/LeadsPagination.vue';
 import { Badge } from '@/components/ui/badge';
@@ -41,6 +42,7 @@ const props = defineProps<{
     recipients: Paginated<CampaignRecipient>;
     filters: CampaignRecipientFilters;
     failedRecipients: FailedCampaignRecipient[];
+    startBlockedReason: string | null;
 }>();
 
 const retryLeadIds = computed(() =>
@@ -61,6 +63,19 @@ defineOptions({
 
 const currentStatus = ref(props.campaign.status);
 const liveProgress = ref<CampaignProgress>(props.progress);
+
+watch(
+    () => props.campaign.status,
+    (status) => {
+        currentStatus.value = status;
+    },
+);
+watch(
+    () => props.progress,
+    (progress) => {
+        liveProgress.value = progress;
+    },
+);
 
 const { filters, goToPage } = useCampaignRecipientFilters(
     show.url({ campaign: props.campaign.id }),
@@ -141,16 +156,28 @@ function handleProgressUpdate(data: CampaignProgress) {
                 :title="props.campaign.name"
                 description="Progresso do disparo da campanha"
             />
-            <div class="flex flex-col items-end gap-1">
-                <Badge
-                    :variant="CAMPAIGN_STATUS_VARIANTS[currentStatus]"
-                    :class="CAMPAIGN_STATUS_CLASSES[currentStatus]"
-                >
-                    {{ CAMPAIGN_STATUS_LABELS[currentStatus] }}
-                </Badge>
-                <p v-if="startedAtLabel" class="text-xs text-muted-foreground">
-                    Executada em {{ startedAtLabel }}
-                </p>
+            <div class="flex items-center gap-3">
+                <CampaignStartDialog
+                    v-if="props.campaign.status === 'draft'"
+                    :campaign="props.campaign"
+                    :blocked-reason="startBlockedReason"
+                    return-to="show"
+                    labeled
+                />
+                <div class="flex flex-col items-end gap-1">
+                    <Badge
+                        :variant="CAMPAIGN_STATUS_VARIANTS[currentStatus]"
+                        :class="CAMPAIGN_STATUS_CLASSES[currentStatus]"
+                    >
+                        {{ CAMPAIGN_STATUS_LABELS[currentStatus] }}
+                    </Badge>
+                    <p
+                        v-if="startedAtLabel"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Executada em {{ startedAtLabel }}
+                    </p>
+                </div>
             </div>
         </div>
 

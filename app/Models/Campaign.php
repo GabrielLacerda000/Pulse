@@ -138,7 +138,7 @@ class Campaign extends Model
      * The recipient send counters plus the campaign's own status, as
      * consumed by the campaigns/{campaign}/progress endpoint.
      *
-     * @return array{sent: int, failed: int, pending: int, total: int, status: CampaignStatus}
+     * @return array{sent: int, failed: int, skipped: int, pending: int, total: int, status: CampaignStatus}
      */
     public function progressCounts(): array
     {
@@ -149,14 +149,16 @@ class Campaign extends Model
 
         $sent = (int) ($counts[CampaignRecipientStatus::SENT->value] ?? 0);
         $failed = (int) ($counts[CampaignRecipientStatus::FAILED->value] ?? 0);
+        $skipped = (int) ($counts[CampaignRecipientStatus::SKIPPED->value] ?? 0);
         $pending = (int) ($counts[CampaignRecipientStatus::PENDING->value] ?? 0)
             + (int) ($counts[CampaignRecipientStatus::PROCESSING->value] ?? 0);
 
         return [
             'sent' => $sent,
             'failed' => $failed,
+            'skipped' => $skipped,
             'pending' => $pending,
-            'total' => $sent + $failed + $pending,
+            'total' => $sent + $failed + $skipped + $pending,
             'status' => $this->status,
         ];
     }

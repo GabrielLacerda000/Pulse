@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use App\Actions\EndCadenceAction;
 use App\Actions\NormalizePhoneAction;
+use App\Enums\CadenceStatus;
 use App\Enums\LeadStatus;
+use App\Enums\LostReason;
 use App\Models\Scopes\LeadOwnerScope;
 use Database\Factories\LeadFactory;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
@@ -17,6 +20,7 @@ use Illuminate\Support\Facades\Auth;
 /**
  * @property int $user_id
  * @property LeadStatus $status
+ * @property LostReason|null $lost_reason
  * @property-read string|null $whatsapp_phone
  */
 #[ScopedBy([LeadOwnerScope::class])]
@@ -33,6 +37,32 @@ class Lead extends Model
         static::creating(function (Lead $lead): void {
             $lead->user_id ??= (int) Auth::id();
         });
+
+        // Here so that every way of moving a Lead through the pipeline counts.
+        static::updating(function (Lead $lead): void {
+            if ($lead->isDirty('status') && $lead->status !== LeadStatus::LOST) {
+                $lead->lost_reason = null;
+            }
+        });
+
+        static::updated(function (Lead $lead): void {
+            if ($lead->wasChanged('status') && $lead->status->isClosed()) {
+                app(EndCadenceAction::class)->execute([$lead->id], CadenceStatus::CLOSED);
+            }
+        });
+    }
+
+    /**
+     * Whether Follow-ups may be sent to this Lead.
+     */
+    public function canBeFollowedUp(): bool
+    {
+        return ! $this->status->isClosed() && $this->whatsapp_phone !== null && ! $this->isOptedOut();
+    }
+
+    public function isOptedOut(): bool
+    {
+        return OptOut::covers($this->user_id, $this->whatsapp_phone);
     }
 
     protected $appends = [
@@ -53,6 +83,7 @@ class Lead extends Model
         'city',
         'state',
         'status',
+        'lost_reason',
         'type',
         'responsible',
         'score',
@@ -69,6 +100,7 @@ class Lead extends Model
     {
         return [
             'status' => LeadStatus::class,
+            'lost_reason' => LostReason::class,
             'has_website' => 'boolean',
             'has_instagram' => 'boolean',
             'likely_whatsapp' => 'boolean',
@@ -80,8 +112,8 @@ class Lead extends Model
     }
 
     /**
-     * The lead's phone normalized for the wa.me WhatsApp link, or null
-     * when the lead has no phone or it fails normalization.
+     * The number every send and Opt-out check uses, or null when the lead has
+     * no phone or it fails normalization.
      *
      * @return Attribute<string|null, never>
      */
@@ -192,14 +224,18 @@ class Lead extends Model
 
     /**
      * The leads eligible to be selected into a Campaign's Lead snapshot:
-     * those with a phone NormalizePhoneAction can turn into a WhatsApp number.
+     * those with a phone NormalizePhoneAction can turn into a WhatsApp number
+     * that has not opted out.
      *
      * @return Collection<int, Lead>
      */
     public static function selectableForCampaigns(): Collection
     {
+        $optedOut = OptOut::numbersOf((int) Auth::id());
+
         return static::all()
-            ->filter(fn (Lead $lead): bool => $lead->whatsapp_phone !== null)
+            ->filter(fn (Lead $lead): bool => $lead->whatsapp_phone !== null
+                && ! $optedOut->has($lead->whatsapp_phone))
             ->values();
     }
 

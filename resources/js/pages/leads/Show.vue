@@ -12,18 +12,23 @@ import {
 } from '@lucide/vue';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
+import LeadCadencePanel from '@/components/leads/LeadCadencePanel.vue';
 import LeadDeleteDialog from '@/components/leads/LeadDeleteDialog.vue';
 import LeadMessageTemplateSelector from '@/components/leads/LeadMessageTemplateSelector.vue';
 import LeadNotesForm from '@/components/leads/LeadNotesForm.vue';
+import LeadOptOutPanel from '@/components/leads/LeadOptOutPanel.vue';
 import LeadStatusBadge from '@/components/leads/LeadStatusBadge.vue';
 import { Button } from '@/components/ui/button';
 import { usePhoneMask } from '@/composables/usePhoneMask';
+import { LOST_REASON_LABELS } from '@/constants/lostReason';
 import { dashboard } from '@/routes';
 import { edit as editLead, index } from '@/routes/leads';
-import type { Lead, RenderedMessageTemplate } from '@/types';
+import type { Lead, LeadCadence, RenderedMessageTemplate } from '@/types';
 
 const props = defineProps<{
     lead: Lead;
+    cadence: LeadCadence;
+    isOptedOut: boolean;
     messageTemplates: RenderedMessageTemplate[];
 }>();
 
@@ -143,7 +148,18 @@ const { formatPhoneDisplay } = usePhoneMask();
                 Status
             </h3>
             <LeadStatusBadge :status="lead.status" />
+            <p v-if="lead.lost_reason" class="text-sm text-muted-foreground">
+                Motivo: {{ LOST_REASON_LABELS[lead.lost_reason] }}
+            </p>
         </div>
+
+        <LeadCadencePanel :lead-id="lead.id" :cadence="cadence" />
+
+        <LeadOptOutPanel
+            v-if="lead.whatsapp_phone"
+            :lead-id="lead.id"
+            :is-opted-out="isOptedOut"
+        />
 
         <div class="space-y-3 rounded-xl border border-border p-4">
             <h3 class="text-sm font-semibold text-muted-foreground uppercase">

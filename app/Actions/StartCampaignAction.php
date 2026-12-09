@@ -5,27 +5,31 @@ namespace App\Actions;
 use App\Concerns\LogsStructuredEvents;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\CampaignStatus;
-use App\Enums\WhatsAppConnectionStatus;
+use App\Enums\RunningSend;
 use App\Exceptions\CampaignStartBlockedException;
-use App\Exceptions\PulseWppException;
 use App\Jobs\SendCampaignRecipientJob;
 use App\Models\Campaign;
+use App\Models\CampaignRecipient;
 use App\Services\PulseWppClient;
-use Illuminate\Support\Facades\Cache;
+use App\Services\SendGuard;
 
 final class StartCampaignAction
 {
     use LogsStructuredEvents;
 
-    public function __construct(private readonly PulseWppClient $client) {}
+    public function __construct(
+        private readonly PulseWppClient $client,
+        private readonly SendGuard $guard,
+    ) {}
 
     /**
-     * Start a draft Campaign's send: guard against a concurrent run and a
-     * disconnected WhatsApp session, then dispatch the sequential sender.
+     * Start a draft Campaign's send: guard against a concurrent run (another
+     * Campaign or a Follow-up batch) and a disconnected WhatsApp session, then
+     * dispatch the sequential sender.
      *
-     * The concurrency guard and the running-flag update are wrapped in a
-     * lock keyed by owner, so two start requests fired at the same time
-     * can't both pass the guard before either marks its campaign running.
+     * The concurrency guard and the running-flag update happen inside the
+     * SendGuard lock, so two start requests fired at the same time can't both
+     * pass the guard before either marks itself running.
      *
      * Only the first recipient's job is dispatched here: each job claims
      * and sends to exactly one recipient, then dispatches the next one
@@ -35,19 +39,28 @@ final class StartCampaignAction
      */
     public function execute(Campaign $campaign): void
     {
-        Cache::lock('campaign-start:'.$campaign->user_id, 10)->block(5, function () use ($campaign): void {
-            if (Campaign::query()->where('status', CampaignStatus::RUNNING)->exists()) {
+        $this->guard->exclusively($campaign->user_id, function () use ($campaign): void {
+            if (! $this->client->maySend($campaign->user_id)) {
                 $this->logEvent('campaign.start_blocked', [
                     ...$this->campaignLogContext($campaign),
-                    'reason' => 'concurrent_run',
+                    'reason' => 'not_gateway_owner',
                 ], 'notice');
 
-                throw new CampaignStartBlockedException(
-                    __('Você já tem uma campanha em andamento. Aguarde ela terminar antes de iniciar outra.')
-                );
+                throw new CampaignStartBlockedException(__(PulseWppClient::NOT_OWNER_MESSAGE));
             }
 
-            if (! $this->isWhatsAppConnected()) {
+            $running = $this->guard->running($campaign->user_id);
+
+            if ($running !== null) {
+                $this->logEvent('campaign.start_blocked', [
+                    ...$this->campaignLogContext($campaign),
+                    'reason' => $running === RunningSend::CAMPAIGN ? 'concurrent_run' : 'follow_up_batch_running',
+                ], 'notice');
+
+                throw new CampaignStartBlockedException($running->blockedMessage());
+            }
+
+            if (! $this->client->isConnected()) {
                 $this->logEvent('campaign.start_blocked', [
                     ...$this->campaignLogContext($campaign),
                     'reason' => 'whatsapp_disconnected',
@@ -63,6 +76,8 @@ final class StartCampaignAction
             $this->logEvent('campaign.started', $this->campaignLogContext($campaign));
         });
 
+        $this->skipOptedOut($campaign);
+
         $firstRecipient = $campaign->recipients()
             ->where('status', CampaignRecipientStatus::PENDING)
             ->orderBy('id')
@@ -77,13 +92,25 @@ final class StartCampaignAction
         SendCampaignRecipientJob::dispatch($firstRecipient);
     }
 
-    private function isWhatsAppConnected(): bool
+    /**
+     * Left out before the run, so no delay is spent on them. The job checks
+     * again, for numbers that opt out while it runs.
+     */
+    private function skipOptedOut(Campaign $campaign): void
     {
-        try {
-            return $this->client->status()->status === WhatsAppConnectionStatus::CONNECTED;
-        } catch (PulseWppException) {
-            return false;
-        }
+        $campaign->recipients()
+            ->with('lead')
+            ->where('status', CampaignRecipientStatus::PENDING)
+            ->get()
+            ->filter(fn (CampaignRecipient $recipient): bool => $recipient->isOptedOut($campaign->user_id))
+            ->each(function (CampaignRecipient $recipient) use ($campaign): void {
+                $recipient->update(['status' => CampaignRecipientStatus::SKIPPED]);
+
+                $this->logEvent('campaign.recipient.skipped', [
+                    ...$this->campaignLogContext($campaign),
+                    'campaign_recipient_id' => $recipient->id,
+                ]);
+            });
     }
 
     /**

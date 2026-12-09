@@ -1,8 +1,12 @@
 <?php
 
 use App\Models\Campaign;
+use App\Models\CompanyKnowledge;
+use App\Models\Conversation;
 use App\Models\Lead;
+use App\Models\Message;
 use App\Models\MessageTemplate;
+use App\Models\Suggestion;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
@@ -17,7 +21,7 @@ use Illuminate\Support\Facades\Route;
 beforeEach(function () {
     $this->actingAs(User::factory()->create());
 
-    foreach (['lead' => Lead::class, 'campaign' => Campaign::class, 'message_template' => MessageTemplate::class] as $parameter => $model) {
+    foreach (['lead' => Lead::class, 'campaign' => Campaign::class, 'message_template' => MessageTemplate::class, 'conversation' => Conversation::class, 'company_knowledge' => CompanyKnowledge::class, 'suggestion' => Suggestion::class] as $parameter => $model) {
         Route::bind($parameter, fn (string $id) => $model::withoutGlobalScopes()->findOrFail($id));
     }
 });
@@ -35,6 +39,11 @@ test('another user\'s lead is forbidden even when the owner scope is skipped', f
     ['put', 'leads.update'],
     ['patch', 'leads.notes.update'],
     ['patch', 'leads.status.update'],
+    ['post', 'leads.cadence.store'],
+    ['post', 'leads.opt-out.store'],
+    ['delete', 'leads.opt-out.destroy'],
+    ['delete', 'leads.cadence.destroy'],
+    ['put', 'leads.cadence.automatic.update'],
     ['delete', 'leads.destroy'],
 ]);
 
@@ -66,6 +75,60 @@ test('another user\'s message template is forbidden even when the owner scope is
     ['put', 'message-templates.update'],
     ['delete', 'message-templates.destroy'],
 ]);
+
+test('another user\'s conversation is forbidden even when the owner scope is skipped', function () {
+    $conversation = Conversation::factory()->create(['user_id' => User::factory()->create()->id]);
+
+    $this->get(route('conversations.show', $conversation))->assertForbidden();
+    $this->post(route('conversations.messages.store', $conversation), ['content' => 'Oi'])->assertForbidden();
+    $this->put(route('conversations.response-mode.update', $conversation), ['response_mode' => 'manual'])->assertForbidden();
+    $this->delete(route('conversations.attention.destroy', $conversation))->assertForbidden();
+
+    expect($conversation->messages()->withoutGlobalScopes()->count())->toBe(0);
+});
+
+test('classifying a message in another user\'s conversation is forbidden even when the owner scope is skipped', function (string $method, string $routeName) {
+    $message = Message::factory()->create([
+        'conversation_id' => Conversation::factory()->create(['user_id' => User::factory()->create()->id])->id,
+    ]);
+    // The message is looked up through its Conversation, with the owner scope on.
+    Route::bind('message', fn (string $id) => Message::withoutGlobalScopes()->findOrFail($id));
+
+    $this->{$method}(route($routeName, [$message->conversation_id, $message]))->assertForbidden();
+})->with([
+    ['put', 'conversations.messages.automated-greeting.update'],
+    ['delete', 'conversations.messages.automated-greeting.destroy'],
+]);
+
+test('another user\'s suggestion is forbidden even when the owner scope is skipped', function () {
+    $suggestion = Suggestion::factory()->create([
+        'conversation_id' => Conversation::factory()->create(['user_id' => User::factory()->create()->id])->id,
+    ]);
+
+    $this->post(route('suggestions.approval.store', $suggestion), ['content' => 'Oi'])->assertForbidden();
+    $this->delete(route('suggestions.destroy', $suggestion))->assertForbidden();
+
+    expect(Suggestion::withoutGlobalScopes()->find($suggestion->id))->not->toBeNull();
+});
+
+test('creating a lead on another user\'s conversation is forbidden even when the owner scope is skipped', function (string $method, string $routeName) {
+    $conversation = Conversation::factory()->create(['user_id' => User::factory()->create()->id]);
+
+    $this->{$method}(route($routeName, $conversation))->assertForbidden();
+
+    expect(Lead::withoutGlobalScopes()->count())->toBe(0);
+})->with([
+    ['get', 'conversations.lead.create'],
+    ['post', 'conversations.lead.store'],
+]);
+
+test('removing another user\'s company knowledge is forbidden even when the owner scope is skipped', function () {
+    $document = CompanyKnowledge::factory()->pdf()->create(['user_id' => User::factory()->create()->id]);
+
+    $this->delete(route('agent.knowledge.documents.destroy', $document))->assertForbidden();
+
+    expect(CompanyKnowledge::withoutGlobalScopes()->find($document->id))->not->toBeNull();
+});
 
 test('bulk delete is forbidden when the owner scope is skipped and another user\'s lead is included', function () {
     $ownLead = Lead::factory()->create();

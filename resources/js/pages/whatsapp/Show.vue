@@ -9,9 +9,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { usePhoneMask } from '@/composables/usePhoneMask';
+import {
+    WHATSAPP_STATUS_DOT_CLASSES,
+    WHATSAPP_STATUS_LABELS,
+} from '@/constants/whatsAppStatus';
 import { dashboard } from '@/routes';
 import { connect, disconnect, show } from '@/routes/whatsapp';
-import type { WhatsAppConnection, WhatsAppConnectionStatus } from '@/types';
+import type { WhatsAppConnection } from '@/types';
 
 const props = defineProps<{
     connection: WhatsAppConnection | null;
@@ -36,22 +40,6 @@ defineOptions({
         ],
     },
 });
-
-const statusLabels: Record<WhatsAppConnectionStatus, string> = {
-    disconnected: 'Desconectado',
-    connecting: 'Conectando...',
-    qr_required: 'Aguardando leitura do QR Code',
-    connected: 'Conectado',
-    logged_out: 'Sessão encerrada',
-};
-
-const statusDotClasses: Record<WhatsAppConnectionStatus, string> = {
-    connected: 'bg-green-500',
-    connecting: 'bg-yellow-500',
-    qr_required: 'bg-blue-500',
-    disconnected: 'bg-muted-foreground',
-    logged_out: 'bg-red-500',
-};
 
 const cardTitle = computed(() => {
     if (!props.connection) {
@@ -130,14 +118,18 @@ onUnmounted(clearPoll);
                             <span
                                 class="relative inline-flex size-2.5 rounded-full"
                                 :class="
-                                    statusDotClasses[props.connection.status]
+                                    WHATSAPP_STATUS_DOT_CLASSES[
+                                        props.connection.status
+                                    ]
                                 "
                             />
                         </span>
                         <span
                             class="text-sm font-medium text-muted-foreground uppercase"
                         >
-                            {{ statusLabels[props.connection.status] }}
+                            {{
+                                WHATSAPP_STATUS_LABELS[props.connection.status]
+                            }}
                         </span>
                     </div>
                 </CardHeader>
@@ -246,11 +238,19 @@ onUnmounted(clearPoll);
                         <div
                             class="flex flex-col items-center gap-4 rounded-lg border border-border bg-muted/40 p-6"
                         >
-                            <QrcodeVue
+                            <div
                                 v-if="props.connection.qr"
-                                :value="props.connection.qr"
-                                :size="220"
-                            />
+                                class="rounded-lg bg-white p-2"
+                            >
+                                <QrcodeVue
+                                    :value="props.connection.qr"
+                                    :size="280"
+                                    :margin="4"
+                                    level="L"
+                                    background="#ffffff"
+                                    foreground="#000000"
+                                />
+                            </div>
                             <Spinner v-else class="size-6" />
 
                             <p

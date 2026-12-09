@@ -1,0 +1,126 @@
+<?php
+
+use App\Enums\LeadStatus;
+use App\Enums\MessageAuthor;
+use App\Enums\MessageDirection;
+use App\Enums\MessageStatus;
+use App\Enums\PulseWppErrorCode;
+use App\Models\Conversation;
+use App\Models\Lead;
+use App\Models\Message;
+use App\Models\User;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function () {
+    $this->actingAs(User::factory()->create());
+});
+
+function fakeGatewaySend(string $messageId = '3EB0REPLY'): void
+{
+    Http::fake(['pulse-wpp.test/messages' => Http::response(['success' => true, 'messageId' => $messageId])]);
+}
+
+test('a reply is sent through the gateway and appears in the history', function () {
+    fakeGatewaySend();
+    $conversation = Conversation::factory()->create(['phone' => '5582999998888', 'last_message_at' => now()->subDay()]);
+
+    $this->from(route('conversations.show', $conversation))
+        ->post(route('conversations.messages.store', $conversation), ['content' => 'Bom dia!'])
+        ->assertRedirect(route('conversations.show', $conversation));
+
+    Http::assertSent(fn (Request $request) => $request['phone'] === '5582999998888' && $request['message'] === 'Bom dia!');
+
+    $this->get(route('conversations.show', $conversation))->assertInertia(fn (Assert $page) => $page
+        ->has('messages', 1)
+        ->where('messages.0.content', 'Bom dia!')
+        ->where('messages.0.direction', MessageDirection::OUTBOUND->value)
+        ->where('messages.0.author', MessageAuthor::USER->value)
+        ->where('messages.0.status', MessageStatus::SENT->value));
+
+    expect(Message::sole()->whatsapp_message_id)->toBe('3EB0REPLY')
+        ->and($conversation->fresh()->last_message_at->isToday())->toBeTrue();
+});
+
+test('a send failure is visible on the message', function () {
+    Http::fake(['pulse-wpp.test/messages' => Http::response([
+        'success' => false,
+        'error' => ['code' => 'MESSAGE_SEND_FAILED', 'message' => 'nope'],
+    ], 502)]);
+    $lead = Lead::factory()->create(['status' => LeadStatus::NEW]);
+    $conversation = Conversation::factory()->create(['lead_id' => $lead->id]);
+
+    $this->post(route('conversations.messages.store', $conversation), ['content' => 'Bom dia!'])->assertRedirect();
+
+    $this->get(route('conversations.show', $conversation))->assertInertia(fn (Assert $page) => $page
+        ->where('messages.0.content', 'Bom dia!')
+        ->where('messages.0.status', MessageStatus::FAILED->value)
+        ->where('messages.0.error_code', PulseWppErrorCode::MESSAGE_SEND_FAILED->value));
+
+    expect($lead->fresh()->status)->toBe(LeadStatus::NEW);
+});
+
+test('each attempt while the gateway is unreachable is kept as a failed message', function () {
+    Http::fake(fn () => throw new ConnectionException('down'));
+    $conversation = Conversation::factory()->create();
+
+    $this->post(route('conversations.messages.store', $conversation), ['content' => 'um'])->assertRedirect();
+    $this->post(route('conversations.messages.store', $conversation), ['content' => 'dois'])->assertRedirect();
+
+    expect($conversation->messages()->pluck('status')->all())->toBe([MessageStatus::FAILED, MessageStatus::FAILED])
+        ->and($conversation->messages()->first()->error_code)->toBe(PulseWppErrorCode::PROVIDER_UNREACHABLE);
+});
+
+test('the first reply to a new Lead marks it as contacted', function () {
+    fakeGatewaySend();
+    $lead = Lead::factory()->create(['status' => LeadStatus::NEW]);
+    $conversation = Conversation::factory()->create(['lead_id' => $lead->id]);
+
+    $this->post(route('conversations.messages.store', $conversation), ['content' => 'Oi']);
+
+    expect($lead->fresh()->status)->toBe(LeadStatus::CONTACTED)
+        ->and(Message::sole()->lead_id)->toBe($lead->id);
+});
+
+test('a reply does not move back a Lead further in the pipeline', function () {
+    fakeGatewaySend();
+    $lead = Lead::factory()->create(['status' => LeadStatus::MEETING]);
+    $conversation = Conversation::factory()->create(['lead_id' => $lead->id]);
+
+    $this->post(route('conversations.messages.store', $conversation), ['content' => 'Oi']);
+
+    expect($lead->fresh()->status)->toBe(LeadStatus::MEETING);
+});
+
+test('a reply links the Conversation to a Lead registered after it was opened', function () {
+    fakeGatewaySend();
+    $conversation = Conversation::factory()->create(['phone' => '5582999998888']);
+    $lead = Lead::factory()->create(['phone' => '(82) 99999-8888', 'status' => LeadStatus::NEW]);
+
+    $this->post(route('conversations.messages.store', $conversation), ['content' => 'Oi']);
+
+    expect($conversation->fresh()->lead_id)->toBe($lead->id)
+        ->and($lead->fresh()->status)->toBe(LeadStatus::CONTACTED);
+});
+
+test('an empty or oversized reply is not sent', function (string $content) {
+    Http::fake();
+    $conversation = Conversation::factory()->create();
+
+    $this->post(route('conversations.messages.store', $conversation), ['content' => $content])
+        ->assertSessionHasErrors('content');
+
+    Http::assertNothingSent();
+    expect(Message::count())->toBe(0);
+})->with(['empty' => '', 'blank' => '   ', 'too long' => str_repeat('a', 4097)]);
+
+test('nothing is sent to another user\'s Conversation', function () {
+    Http::fake();
+    $conversation = Conversation::factory()->create(['user_id' => User::factory()->create()->id]);
+
+    $this->post(route('conversations.messages.store', $conversation), ['content' => 'Oi'])->assertNotFound();
+
+    Http::assertNothingSent();
+});

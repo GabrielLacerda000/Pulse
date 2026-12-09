@@ -29,3 +29,12 @@ test('blank phone normalizes to null', function () {
 test('a phone missing the area code is invalid and normalizes to null', function () {
     expect($this->action->execute('7554'))->toBeNull();
 });
+
+test('a leading "+" means the number already carries its country code', function () {
+    expect($this->action->execute('+1 (415) 555-1234'))->toBe('14155551234')
+        ->and($this->action->execute('+55 (81) 99999-9999'))->toBe('5581999999999');
+});
+
+test('a "+" number too short or too long to be one normalizes to null', function (string $phone) {
+    expect($this->action->execute($phone))->toBeNull();
+})->with(['+7554', '+1234567890123456', '+55 99999-9999']);

@@ -1,0 +1,411 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Actions\HandleAgentOutcomeAction;
+use App\Actions\PromptAgentAction;
+use App\Actions\RequestAttentionAction;
+use App\Concerns\LogsStructuredEvents;
+use App\Concerns\RetriesOnDatabaseLock;
+use App\Concerns\RunsAsOwner;
+use App\Data\AgentOutcomeData;
+use App\Enums\AttentionTrigger;
+use App\Enums\MessageAuthor;
+use App\Enums\MessageDirection;
+use App\Enums\MessageStatus;
+use App\Enums\MessageType;
+use App\Enums\ResponseMode;
+use App\Exceptions\AgentProviderException;
+use App\Models\AgentSetting;
+use App\Models\Conversation;
+use App\Models\Message;
+use App\Services\PulseWppClient;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Foundation\Queue\Queueable;
+use PDOException;
+use Throwable;
+
+/**
+ * Queued with a delay for every inbound message. Only the one for the latest
+ * message of a Conversation acts, so a burst is answered at once.
+ *
+ * It claims the messages before answering and is never retried, so one that
+ * dies asks for the User instead (see failed()).
+ */
+class ReplyAsAgentJob implements ShouldQueue
+{
+    use LogsStructuredEvents, Queueable, RetriesOnDatabaseLock, RunsAsOwner;
+
+    /** A retry could message the Lead twice. */
+    public int $tries = 1;
+
+    /** Below the queue's retry_after. */
+    public int $timeout = 120;
+
+    public function __construct(
+        public readonly int $conversationId,
+        public readonly int $messageId,
+    ) {}
+
+    public function handle(
+        PromptAgentAction $promptAgent,
+        HandleAgentOutcomeAction $handleOutcome,
+        RequestAttentionAction $requestAttention,
+    ): void {
+        try {
+            $userId = $this->ownerId();
+
+            if ($userId !== null) {
+                $this->runAsOwner($userId, fn () => $this->answer($promptAgent, $handleOutcome, $requestAttention));
+            }
+        } catch (PDOException $exception) {
+            // Not rethrown: a database error's message carries the bound
+            // values, and message content is never logged (ADR 0005).
+            $this->logEvent('agent.reply.write_failed', [
+                'conversation_id' => $this->conversationId,
+                'sql_state' => $exception->getCode(),
+            ], 'error');
+
+            $this->askForTheUser();
+        }
+    }
+
+    public function failed(?Throwable $exception): void
+    {
+        $this->logEvent('agent.reply.job_failed', [
+            'conversation_id' => $this->conversationId,
+            'exception_class' => $exception === null ? null : $exception::class,
+        ], 'error');
+
+        $this->askForTheUser();
+    }
+
+    /**
+     * Read without the owner scope, since it is what decides who to run as.
+     */
+    private function ownerId(): ?int
+    {
+        $userId = $this->retryOnDatabaseLock(fn () => Conversation::query()
+            ->withoutGlobalScopes()
+            ->whereKey($this->conversationId)
+            ->value('user_id'));
+
+        return $userId === null ? null : (int) $userId;
+    }
+
+    /**
+     * Raises an Attention request if the Lead was left without an answer.
+     */
+    private function askForTheUser(): void
+    {
+        try {
+            $userId = $this->ownerId();
+
+            if ($userId === null) {
+                return;
+            }
+
+            $this->runAsOwner($userId, function (): void {
+                $conversation = Conversation::query()->findOrFail($this->conversationId);
+                $setting = $conversation->user()->firstOrFail()->agentSetting()->firstOrNew();
+
+                if (! $this->isLeftUnanswered($conversation, $setting)) {
+                    return;
+                }
+
+                $trigger = AttentionTrigger::INTERRUPTED;
+
+                app(RequestAttentionAction::class)->execute($conversation, $trigger->reason(), $trigger);
+            });
+        } catch (Throwable $exception) {
+            $this->logEvent('agent.reply.attention_write_failed', [
+                'conversation_id' => $this->conversationId,
+                'exception_class' => $exception::class,
+            ], 'error');
+        }
+    }
+
+    private function isLeftUnanswered(Conversation $conversation, AgentSetting $setting): bool
+    {
+        $hasAnswer = $conversation->suggestion()->exists() || $conversation->messages()
+            ->where('direction', MessageDirection::OUTBOUND)
+            ->where('status', MessageStatus::SENT)
+            ->where('id', '>', $this->messageId)
+            ->exists();
+
+        return ! $hasAnswer && $this->isLatestFromALead($conversation) && $this->mayAnswer($conversation, $setting);
+    }
+
+    private function answer(
+        PromptAgentAction $promptAgent,
+        HandleAgentOutcomeAction $handleOutcome,
+        RequestAttentionAction $requestAttention,
+    ): void {
+        $conversation = Conversation::query()->findOrFail($this->conversationId);
+        $setting = $conversation->user()->firstOrFail()->agentSetting()->firstOrNew();
+
+        if (! $this->isLatestFromALead($conversation)) {
+            return;
+        }
+
+        $mayAnswer = $this->mayAnswer($conversation, $setting);
+
+        // Where the Agent does not answer, it is only asked what it detects.
+        if (! $mayAnswer && ! $setting->isConfigured()) {
+            return;
+        }
+
+        $pending = $this->pendingMessages($conversation);
+
+        $trigger = $mayAnswer ? $this->systemTrigger($conversation, $pending) : null;
+
+        if ($trigger !== null) {
+            $this->raiseAndDetect($trigger, $conversation, $setting, $pending, $promptAgent, $handleOutcome, $requestAttention);
+
+            return;
+        }
+
+        if (! $mayAnswer) {
+            $pending = $this->textToDetectIn($conversation, $pending);
+        }
+
+        // Nothing to read.
+        if ($pending->doesntContain(fn (Message $message): bool => filled($message->content))) {
+            return;
+        }
+
+        try {
+            $outcome = $promptAgent->execute($conversation, $setting, $pending);
+        } catch (AgentProviderException $exception) {
+            $this->logFailure($conversation, $exception);
+
+            if ($this->takeTurn($conversation, $setting)) {
+                $trigger = $setting->isConfigured() ? AttentionTrigger::AI_FAILURE : AttentionTrigger::NOT_CONFIGURED;
+                // The exception's text is Pulse's own, safe to show.
+                $detail = $trigger === AttentionTrigger::AI_FAILURE ? ' '.$exception->getMessage() : '';
+
+                $requestAttention->execute($conversation, $trigger->reason().$detail, $trigger);
+            }
+
+            return;
+        }
+
+        if (! $this->takeTurn($conversation, $setting, $outcome->outcome->isDetection())) {
+            return;
+        }
+
+        $this->logDecision($conversation, $outcome);
+
+        // Where the Agent does not answer, nothing goes to the Lead.
+        $mode = $this->mayAnswer($conversation, $setting) ? $this->modeOf($conversation, $setting) : ResponseMode::MANUAL;
+
+        $handleOutcome->execute($conversation, $outcome, $mode, $pending);
+    }
+
+    /**
+     * Pulse itself asks for the User and nothing goes to the Lead. What the
+     * Lead wrote is still read, for what is detected whoever answers.
+     *
+     * @param  Collection<int, Message>  $pending
+     */
+    private function raiseAndDetect(
+        AttentionTrigger $trigger,
+        Conversation $conversation,
+        AgentSetting $setting,
+        Collection $pending,
+        PromptAgentAction $promptAgent,
+        HandleAgentOutcomeAction $handleOutcome,
+        RequestAttentionAction $requestAttention,
+    ): void {
+        $text = $this->textToDetectIn($conversation, $pending);
+        $detection = null;
+
+        if ($text->isNotEmpty() && $setting->isConfigured()) {
+            try {
+                $outcome = $promptAgent->execute($conversation, $setting, $text);
+                $detection = $outcome->outcome->isDetection() ? $outcome : null;
+            } catch (AgentProviderException $exception) {
+                $this->logFailure($conversation, $exception);
+            }
+        }
+
+        if (! $this->takeTurn($conversation, $setting, $detection !== null)) {
+            return;
+        }
+
+        // The User may have taken over while the provider was thinking.
+        if ($this->mayAnswer($conversation, $setting)) {
+            $requestAttention->execute($conversation, $trigger->reason(), $trigger);
+        }
+
+        if ($detection !== null) {
+            $this->logDecision($conversation, $detection);
+            $handleOutcome->execute($conversation, $detection, ResponseMode::MANUAL, $text);
+        }
+    }
+
+    /**
+     * The text to look for a detection in. This job's own message counts even
+     * when something was sent after it was written.
+     *
+     * @param  Collection<int, Message>  $pending
+     * @return Collection<int, Message>
+     */
+    private function textToDetectIn(Conversation $conversation, Collection $pending): Collection
+    {
+        return $pending
+            ->concat($conversation->messages()->whereKey($this->messageId)->get())
+            ->unique('id')
+            ->filter(fn (Message $message): bool => filled($message->content))
+            ->values();
+    }
+
+    private function logDecision(Conversation $conversation, AgentOutcomeData $outcome): void
+    {
+        $this->logEvent('agent.reply.decided', [
+            'user_id' => $conversation->user_id,
+            'conversation_id' => $conversation->id,
+            'outcome' => $outcome->outcome->value,
+        ]);
+    }
+
+    private function logFailure(Conversation $conversation, AgentProviderException $exception): void
+    {
+        $this->logEvent('agent.reply.failed', [
+            'user_id' => $conversation->user_id,
+            'conversation_id' => $conversation->id,
+            'error' => $exception->getMessage(),
+        ], 'warning');
+    }
+
+    /**
+     * Whether to act, claiming the messages when the Agent is the one answering.
+     * Checked again right before acting: the provider takes a while, and the
+     * Lead may have written again or the User taken over.
+     *
+     * @param  bool  $isDetection  A detection is acted on even where the Agent
+     *                             does not answer, claiming nothing.
+     */
+    private function takeTurn(Conversation $conversation, AgentSetting $setting, bool $isDetection = false): bool
+    {
+        $conversation->refresh();
+
+        if (! $this->isLatestFromALead($conversation)) {
+            return false;
+        }
+
+        return $this->mayAnswer($conversation, $setting) ? $this->claim($conversation) : $isDetection;
+    }
+
+    /**
+     * Whether this job still speaks for the Conversation. One without a Lead is
+     * left alone.
+     */
+    private function isLatestFromALead(Conversation $conversation): bool
+    {
+        $hasNewerMessage = $conversation->messages()
+            ->where('direction', MessageDirection::INBOUND)
+            ->where('id', '>', $this->messageId)
+            ->exists();
+
+        return ! $hasNewerMessage && $conversation->lead()->exists();
+    }
+
+    /**
+     * The Agent stops where the User answers or is needed, or cannot send.
+     */
+    private function mayAnswer(Conversation $conversation, AgentSetting $setting): bool
+    {
+        return app(PulseWppClient::class)->maySend($conversation->user_id)
+            && $this->modeOf($conversation, $setting) !== ResponseMode::MANUAL
+            && ! $conversation->attentionRequest()->exists();
+    }
+
+    private function modeOf(Conversation $conversation, AgentSetting $setting): ResponseMode
+    {
+        return $conversation->effectiveResponseMode($setting->default_response_mode);
+    }
+
+    /**
+     * The inbound messages nobody has answered, oldest first. Automated
+     * greetings need no answer.
+     *
+     * @return Collection<int, Message>
+     */
+    private function pendingMessages(Conversation $conversation): Collection
+    {
+        // The Agent's own replies are tracked by id instead: the Lead may write
+        // while one is being sent, which would date that message before it.
+        $lastAnsweredAt = $conversation->messages()->sentByOthersThanTheAgent()->max('sent_at');
+
+        return $conversation->messages()
+            ->replies()
+            ->where('id', '>', $conversation->agent_handled_message_id ?? 0)
+            ->when($lastAnsweredAt, fn ($query) => $query->where('sent_at', '>=', $lastAnsweredAt))
+            ->orderBy('sent_at')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Why the Agent must not answer. Audio and images are for the User, and so
+     * is a batch with no text at all.
+     *
+     * @param  Collection<int, Message>  $pending
+     */
+    private function systemTrigger(Conversation $conversation, Collection $pending): ?AttentionTrigger
+    {
+        if ($this->hasLateDelivery($conversation, $pending)) {
+            return AttentionTrigger::LATE_DELIVERY;
+        }
+
+        if ($pending->isEmpty()) {
+            return null;
+        }
+
+        return match (true) {
+            $pending->contains('type', MessageType::AUDIO) => AttentionTrigger::AUDIO,
+            $pending->contains('type', MessageType::IMAGE) => AttentionTrigger::IMAGE,
+            $pending->doesntContain(fn (Message $message): bool => filled($message->content)) => AttentionTrigger::UNREADABLE,
+            $this->reachedReplyLimit($conversation) => AttentionTrigger::LOOP_LIMIT,
+            default => null,
+        };
+    }
+
+    /**
+     * Whether a message reached Pulse more than an hour after it was written.
+     * This job's own is checked too: arriving late, it may be older than what
+     * was sent meanwhile, and so not pending.
+     *
+     * @param  Collection<int, Message>  $pending
+     */
+    private function hasLateDelivery(Conversation $conversation, Collection $pending): bool
+    {
+        return $pending
+            ->concat($conversation->messages()->whereKey($this->messageId)->get())
+            ->contains(fn (Message $message): bool => $message->created_at->greaterThan($message->sent_at->addHour()));
+    }
+
+    private function reachedReplyLimit(Conversation $conversation): bool
+    {
+        return $conversation->messages()
+            ->where('author', MessageAuthor::AGENT)
+            ->where('status', MessageStatus::SENT)
+            ->where('sent_at', '>', now()->subHour())
+            ->count() >= AttentionTrigger::HOURLY_REPLY_LIMIT;
+    }
+
+    /**
+     * Marks the messages as dealt with, atomically, so they are acted on once.
+     */
+    private function claim(Conversation $conversation): bool
+    {
+        return $this->retryOnDatabaseLock(fn (): int => Conversation::query()
+            ->whereKey($conversation->id)
+            ->where(fn ($query) => $query
+                ->whereNull('agent_handled_message_id')
+                ->orWhere('agent_handled_message_id', '<', $this->messageId))
+            ->update(['agent_handled_message_id' => $this->messageId])) === 1;
+    }
+}

@@ -21,6 +21,7 @@ import type { Campaign, CampaignFilters, Paginated } from '@/types';
 const props = defineProps<{
     campaigns: Paginated<Campaign>;
     filters: CampaignFilters;
+    startBlockedReason: string | null;
 }>();
 
 defineOptions({
@@ -119,7 +120,10 @@ const { filters, goToPage } = useCampaignFilters(props.filters);
                                 v-if="campaign.status === 'draft'"
                                 class="flex items-center gap-1"
                             >
-                                <CampaignStartDialog :campaign="campaign" />
+                                <CampaignStartDialog
+                                    :campaign="campaign"
+                                    :blocked-reason="startBlockedReason"
+                                />
                                 <Button
                                     as-child
                                     variant="ghost"
