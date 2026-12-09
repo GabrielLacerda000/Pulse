@@ -28,9 +28,9 @@ crash.
   `SyncsCampaignMessagesAndRecipients`) rather than introducing a new
   injectable service, keeping call sites as simple one-line `use` +
   method-call additions to existing classes.
-- **A dedicated `campaigns` channel**, not the default `laravel.log`. Daily
-  driver, `storage/logs/campaigns.log`, level and retention independently
-  configurable (`LOG_CAMPAIGNS_LEVEL`, `LOG_CAMPAIGNS_DAYS`, default 30
+- **A dedicated `events` channel**, not the default `laravel.log`. Daily
+  driver, `storage/logs/events.log`, level and retention independently
+  configurable (`LOG_EVENTS_LEVEL`, `LOG_EVENTS_DAYS`, default 30
   days). Business-relevant campaign history can be retained longer than
   generic framework/HTTP log noise without a code change, and the channel
   can be tailed independently with `php artisan pail`.
@@ -70,7 +70,7 @@ crash.
 
 - A campaign run's full story (blocked start, claim races, per-recipient
   outcomes, auth aborts, completion, hard job failures, provider API
-  failures) can now be reconstructed from `storage/logs/campaigns.log`
+  failures) can now be reconstructed from `storage/logs/events.log`
   alone, without querying application state.
 - Adding a new structured event to one of the three wired classes is a
   one-line `logEvent(...)` call plus a `docs/logging.md` row — no new
@@ -83,6 +83,6 @@ crash.
   requiring a new mechanism.
 - External log aggregation/error-tracking (Sentry, Flare, Papertrail) is
   out of scope — logs stay local (file + `pail`) for now. Swapping the
-  `campaigns` channel's driver later doesn't require touching any call
+  `events` channel's driver later doesn't require touching any call
   site, since call sites only know the event name/context/level, not the
   destination.

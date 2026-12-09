@@ -258,7 +258,7 @@ describe('reply', function () {
     })->with(['automated_greeting']);
 
     test('a provider failure or an unusable answer sends nothing and is logged', function (array $outcome) {
-        Log::shouldReceive('channel')->with('campaigns')->andReturn($log = Mockery::spy());
+        Log::shouldReceive('channel')->with('events')->andReturn($log = Mockery::spy());
         fakeAgentOutcomes($outcome);
         reportToAgent();
 
@@ -319,7 +319,7 @@ describe('a busy database', function () {
     });
 
     test('a reply sent but never recorded raises an Attention request, without logging its text', function () {
-        Log::shouldReceive('channel')->with('campaigns')->andReturn($log = Mockery::spy());
+        Log::shouldReceive('channel')->with('events')->andReturn($log = Mockery::spy());
         reportToAgent();
         lockDatabaseOnCreating(Message::class, direction: 'outbound');
 
@@ -334,7 +334,7 @@ describe('a busy database', function () {
     });
 
     test('a draft that cannot be saved raises an Attention request, and the error is not thrown', function () {
-        Log::shouldReceive('channel')->with('campaigns')->andReturn($log = Mockery::spy());
+        Log::shouldReceive('channel')->with('events')->andReturn($log = Mockery::spy());
         $this->setting->update(['default_response_mode' => ResponseMode::SUGGESTION]);
         reportToAgent();
         lockDatabaseOnCreating(Suggestion::class);
@@ -869,7 +869,7 @@ describe('Attention request raised by Pulse, sending nothing', function () {
     })->with(['manual mode', 'no Lead']);
 
     test('the request is logged without what was said', function () {
-        Log::shouldReceive('channel')->with('campaigns')->andReturn($log = Mockery::spy());
+        Log::shouldReceive('channel')->with('events')->andReturn($log = Mockery::spy());
         reportToAgent(['type' => 'audio', 'text' => null]);
 
         runAgentJob();

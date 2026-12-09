@@ -7,7 +7,7 @@ test('logEvent routes to the default campaigns channel at the given level with c
     Log::spy();
     $channel = Mockery::mock();
     $channel->shouldReceive('warning')->once()->with('campaign.sent', ['campaign_id' => 1]);
-    Log::shouldReceive('channel')->with('campaigns')->andReturn($channel);
+    Log::shouldReceive('channel')->with('events')->andReturn($channel);
 
     $subject = new class
     {
@@ -21,13 +21,13 @@ test('logEvent routes to the default campaigns channel at the given level with c
 
     $subject->fire();
 
-    Log::shouldHaveReceived('channel')->with('campaigns')->once();
+    Log::shouldHaveReceived('channel')->with('events')->once();
 });
 
 test('logEvent defaults to the info level', function () {
     $channel = Mockery::mock();
     $channel->shouldReceive('info')->once()->with('campaign.started', ['campaign_id' => 5]);
-    Log::shouldReceive('channel')->with('campaigns')->andReturn($channel);
+    Log::shouldReceive('channel')->with('events')->andReturn($channel);
 
     $subject = new class
     {

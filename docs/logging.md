@@ -1,14 +1,15 @@
-# Structured campaign logging
+# Structured event logging
 
-Living catalog of structured log events for the campaign send / WhatsApp
-integration flow. Extend the table below when a new event is added — no ADR
+Living catalog of structured log events (campaigns, cadence, agent, opt-out,
+webhook and WhatsApp integration flows). Extend the table below when a new event is added — no ADR
 update needed for catalog changes (see ADR 0005).
 
 ## Mechanism
 
 - `App\Concerns\LogsStructuredEvents` trait exposes `logEvent(string $event, array $context = [], string $level = 'info'): void`.
-- Consuming classes (`StartCampaignAction`, `SendCampaignRecipientJob`, `PulseWppClient`) `use` the trait and may override `logChannel()`; all current consumers use the default `campaigns` channel.
-- No ambient context (e.g. `Auth::id()`) is injected by the trait — every call site passes its own relevant fields explicitly. This matters because `SendCampaignRecipientJob` runs in a queue worker with no session; it authenticates the campaign owner only for the duration of the job (`RunsAsOwner`).
+- Consuming classes (`StartCampaignAction`, `SendCampaignRecipientJob`, `PulseWppClient`, `AgentProvider`, `OpsHealth`) `use` the trait and may override `logChannel()`; all current consumers use the default `events` channel.
+- The only ambient context is the correlation id `request_id` (ADR 0009): `AssignRequestId` (web middleware) generates it, never reading it from the client, and Laravel's `Context` puts it in `extra.request_id` of every log record and carries it into the jobs the request dispatched. It also returns as the `X-Request-Id` response header and shows on the 500 error page. Console commands and scheduled jobs have none.
+- No user data (e.g. `Auth::id()`) is injected by the trait — every call site passes its own relevant fields explicitly. This matters because `SendCampaignRecipientJob` runs in a queue worker with no session; it authenticates the campaign owner only for the duration of the job (`RunsAsOwner`).
 
 ## Naming convention
 
@@ -41,6 +42,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `campaign.recipient.requeue_exhausted` | error | `SendCampaignRecipientJob::failed()`, when the requeue limit is reached; the run is stalled | `campaign_id`, `user_id`, `campaign_recipient_id`, `requeue_count` |
 | `campaign.recipient.requeue_failed` | error | `SendCampaignRecipientJob::failed()`, when the requeue cannot be written after the lock retry; the run is stalled | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
 | `whatsapp.api.request_failed` | warning | `PulseWppClient::authenticated()`, whenever a `PulseWppException` is caught around an HTTP call (`sendMessage`, `status`, `qr`, `connect`, `disconnect`) | `endpoint`, `error_code`, `error.message` |
+| `whatsapp.api.request_completed` | info | `PulseWppClient::authenticated()`, a successful HTTP call (`sendMessage`, `status`, `qr`, `connect`, `disconnect`). Neither the recipient nor the message body is logged | `endpoint`, `status`, `duration_ms` |
 | `whatsapp.webhook.signature_rejected` | warning | `VerifyPulseWppSignature` | `secret_configured` |
 | `whatsapp.webhook.ignored` | notice | `PulseWppWebhookRequest`, an unusable event (group, status, malformed) is acknowledged and dropped | `invalid_fields` |
 | `whatsapp.webhook.owner_missing` | error | `PulseWppWebhookController`, no existing User configured; answers 503 so the gateway retries | `user_id` |
@@ -71,6 +73,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `follow_up.requeued` | warning | `SendFollowUpJob::failed()` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `requeue_count` |
 | `follow_up.requeue_exhausted` | error | `SendFollowUpJob::failed()`; the run is stalled | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `requeue_count` |
 | `follow_up.requeue_failed` | error | `SendFollowUpJob::failed()`; the run is stalled | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception` |
+| `agent.provider.request_completed` | info | `AgentProvider::run()`, a call to the AI provider returned. Neither the prompt, the response nor the key is logged | `user_id`, `provider`, `duration_ms`; `prompt_tokens`, `completion_tokens` when the SDK exposes usage |
 | `agent.provider.request_failed` | warning | `AgentProvider::run()`, the AI provider could not be used. Neither the exception nor its message is logged: provider errors may quote the API key | `user_id`, `provider`, `status`, `exception_class` |
 | `agent.reply.decided` | info | `ReplyAsAgentJob`, the Agent's outcome is about to be acted on | `user_id`, `conversation_id`, `outcome` |
 | `agent.reply.failed` | warning | `ReplyAsAgentJob`, no usable answer: no provider configured, the request failed or the output was off-format. `error` is Pulse's own text, never the provider's | `user_id`, `conversation_id`, `error` |
@@ -81,16 +84,40 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `conversation.message.record_failed` | error | `SendConversationMessageAction`, the gateway was called but the message could not be recorded after the SQLite-lock retry. The exception itself is not logged: it carries message content | `user_id`, `conversation_id`, `sql_state` |
 | `conversation.lead_status_write_failed` | error | `SendConversationMessageAction`, the Lead cannot be marked `contacted` after the SQLite-lock retry | `user_id`, `conversation_id`, `sql_state` |
 | `agent.knowledge.pdf_unreadable` | warning | `CompanyKnowledgeDocumentController::store()`, an uploaded PDF could not be parsed. Neither the file name nor the exception message is logged | `user_id`, `exception_class` |
+| `ops.health.degraded` | error | `ops:health`, only on the healthy -> degraded change (not on every run) | `failing` (check names: `scheduler`, `queue`, `failed_jobs`, `database`, `gateway`) |
+| `ops.health.recovered` | info | `ops:health`, only on the degraded -> healthy change | none |
 
-`health()` on `PulseWppClient` intentionally bypasses logging — it's an infrastructure check, not a WhatsApp API call.
+`health()` and `probeConnected()` (used by the gateway health check) on `PulseWppClient` intentionally bypass logging, so monitoring stays out of the WhatsApp call log.
+
+## Health checks
+
+`php artisan ops:health` (scheduled every five minutes) and `GET /health` run the same checks. A check that cannot run (database or cache down) counts as degraded.
+
+| Check | Degraded when | Threshold variable (default) |
+|---|---|---|
+| `scheduler` | no heartbeat, or one older than the limit | `HEALTH_SCHEDULER_MAX_AGE_MINUTES` (3) |
+| `queue` | the oldest available job has waited longer than the limit | `HEALTH_QUEUE_MAX_WAIT_MINUTES` (5) |
+| `failed_jobs` | any job failed within the window | `HEALTH_FAILED_JOBS_WINDOW_MINUTES` (60) |
+| `database` | `select 1` fails | none |
+| `gateway` | WhatsApp is disconnected while a campaign or follow-up batch is running | none |
+
+- `ops:health` exits non-zero when degraded and logs only changes of state (`ops.health.degraded`, `ops.health.recovered`). If the cache is down it cannot remember the state, so each run logs `ops.health.degraded` again.
+- `GET /health` requires `Authorization: Bearer <PULSE_HEALTH_TOKEN>` and answers 200 when healthy, 503 when degraded, 401 on a wrong token, and 404 when `PULSE_HEALTH_TOKEN` is empty.
 
 ## Channel and retention
 
-- Channel: `campaigns`, configured in `config/logging.php`.
-- Driver: `daily` (Monolog), path `storage/logs/campaigns.log`.
-- Level: `env('LOG_CAMPAIGNS_LEVEL', 'debug')`.
-- Retention: `env('LOG_CAMPAIGNS_DAYS', 30)` days (`max_files`).
+- Channel: `events`, configured in `config/logging.php`.
+- Driver: `daily` (Monolog), path `storage/logs/events.log`.
+- Level: `env('LOG_EVENTS_LEVEL', 'debug')`.
+- Retention: `env('LOG_EVENTS_DAYS', 30)` days (`max_files`). Old `campaigns-*.log` files are kept as history.
+- `LOG_CAMPAIGNS_LEVEL` and `LOG_CAMPAIGNS_DAYS` were renamed to `LOG_EVENTS_LEVEL` and `LOG_EVENTS_DAYS`; update any existing `.env`.
 - Tail with `php artisan pail --filter=...`, or read the daily file directly — it's kept separate from `laravel.log` so it isn't lost in general framework/HTTP noise.
+
+## Log format and exception log
+
+- `LOG_FORMAT` (`json` or `line`) picks the formatter of the `single`, `daily` and `events` channels. Unset, it is `json` when `APP_ENV=production` and `line` (the readable Monolog default) elsewhere.
+- `json` writes one JSON object per line (Monolog `JsonFormatter`): `message` (the event name), `level_name`, `datetime`, `channel` and `context`; exceptions include their stack trace. Query with `jq`.
+- `LOG_STACK` defaults to `daily` in production (`single` elsewhere), so unhandled exceptions go to `storage/logs/laravel-YYYY-MM-DD.log`, rotated daily. `LOG_DAILY_DAYS` (default 14) sets the retention.
 
 ## PII policy
 
@@ -102,7 +129,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 
 1. Pick a name following the `domain.subject.outcome` convention.
 2. Add a row to the catalog table above with its level, emission point, and minimum context fields.
-3. Call `$this->logEvent(...)` from the emitting class. If the class doesn't already `use LogsStructuredEvents`, add it (and override `logChannel()` only if the event doesn't belong on `campaigns`).
+3. Call `$this->logEvent(...)` from the emitting class. If the class doesn't already `use LogsStructuredEvents`, add it (and override `logChannel()` only if the event doesn't belong on `events`).
 4. Add a test asserting the log call (event name, level, key context fields) via `Log::spy()` + `Log::shouldHaveReceived(...)`, matching the pattern already used in `tests/Feature/Jobs/SendCampaignRecipientJobTest.php`, `tests/Feature/Actions/StartCampaignActionTest.php`, and `tests/Feature/Services/PulseWppClientTest.php`.
 
 No ADR update is required for catalog growth — see ADR 0005's expansion roadmap.

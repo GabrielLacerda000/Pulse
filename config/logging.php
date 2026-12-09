@@ -1,9 +1,20 @@
 <?php
 
+use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
 use Monolog\Processor\PsrLogMessageProcessor;
+
+/*
+ | LOG_FORMAT picks how the file channels (single, daily, events) write each
+ | line: "json" (one JSON object per line) or "line" (the readable Monolog
+ | default). Unset, it is JSON in production and readable elsewhere.
+ */
+$isProduction = env('APP_ENV', 'production') === 'production';
+$logFormat = env('LOG_FORMAT', $isProduction ? 'json' : 'line');
+$logFormatter = $logFormat === 'json' ? JsonFormatter::class : 'default';
+$logFormatterWith = $logFormat === 'json' ? ['includeStacktraces' => true] : [];
 
 return [
 
@@ -54,7 +65,7 @@ return [
 
         'stack' => [
             'driver' => 'stack',
-            'channels' => explode(',', (string) env('LOG_STACK', 'single')),
+            'channels' => explode(',', (string) env('LOG_STACK', $isProduction ? 'daily' : 'single')),
             'ignore_exceptions' => false,
         ],
 
@@ -62,6 +73,8 @@ return [
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
+            'formatter' => $logFormatter,
+            'formatter_with' => $logFormatterWith,
             'replace_placeholders' => true,
         ],
 
@@ -69,15 +82,19 @@ return [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
-            'max_files' => env('LOG_DAILY_DAYS', 14),
+            'max_files' => (int) env('LOG_DAILY_DAYS', 14),
+            'formatter' => $logFormatter,
+            'formatter_with' => $logFormatterWith,
             'replace_placeholders' => true,
         ],
 
-        'campaigns' => [
+        'events' => [
             'driver' => 'daily',
-            'path' => storage_path('logs/campaigns.log'),
-            'level' => env('LOG_CAMPAIGNS_LEVEL', 'debug'),
-            'max_files' => env('LOG_CAMPAIGNS_DAYS', 30),
+            'path' => storage_path('logs/events.log'),
+            'level' => env('LOG_EVENTS_LEVEL', 'debug'),
+            'max_files' => (int) env('LOG_EVENTS_DAYS', 30),
+            'formatter' => $logFormatter,
+            'formatter_with' => $logFormatterWith,
             'replace_placeholders' => true,
         ],
 

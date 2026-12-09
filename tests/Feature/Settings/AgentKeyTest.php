@@ -4,6 +4,7 @@ use App\Ai\Agents\ConnectionTestAgent;
 use App\Enums\AiProvider;
 use App\Models\AgentSetting;
 use App\Models\User;
+use App\Services\AgentProvider;
 use App\Services\PublicUrlGuard;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -41,6 +42,47 @@ test('the stored key is tested against the chosen provider and model', function 
         && $prompt->model === 'my-model');
 
     expect(config('ai.providers'))->not->toHaveKey('agent-user-'.$this->user->id);
+});
+
+test('a successful request logs its provider, duration and token usage, nothing sensitive', function () {
+    AgentSetting::factory()->for($this->user)->create(['api_key' => 'sk-secret-123']);
+
+    ConnectionTestAgent::fake(['resposta secreta do provedor'])->preventStrayPrompts();
+
+    $logger = Mockery::spy();
+    Log::shouldReceive('channel')->with('events')->andReturn($logger);
+
+    $this->actingAs($this->user)->post(route('agent.test'));
+
+    $logger->shouldHaveReceived('info')->once()->withArgs(
+        fn (string $event, array $context): bool => $event === 'agent.provider.request_completed'
+            && $context['user_id'] === $this->user->id
+            && $context['provider'] === 'anthropic'
+            && is_int($context['duration_ms'])
+            && $context['duration_ms'] >= 0
+            && is_int($context['prompt_tokens'])
+            && is_int($context['completion_tokens'])
+            && ! str_contains(json_encode($context), 'sk-secret-123')
+            && ! str_contains(json_encode($context), 'ping')
+            && ! str_contains(json_encode($context), 'resposta secreta'),
+    );
+});
+
+test('a failure to log the success is not reported as a provider failure', function () {
+    AgentSetting::factory()->for($this->user)->create();
+
+    ConnectionTestAgent::fake(['ok'])->preventStrayPrompts();
+
+    $logger = Mockery::spy();
+    $logger->shouldReceive('info')->andThrow(new RuntimeException('disk full'));
+    Log::shouldReceive('channel')->with('events')->andReturn($logger);
+
+    expect(fn () => app(AgentProvider::class)->run(
+        $this->user->agentSetting,
+        fn (string $provider, string $model) => (new ConnectionTestAgent)->prompt('ping', provider: $provider, model: $model),
+    ))->toThrow(RuntimeException::class, 'disk full');
+
+    $logger->shouldNotHaveReceived('warning');
 });
 
 test('each test uses the key currently stored', function () {
@@ -105,7 +147,7 @@ test('a rejected key is reported without the key reaching the page or the logs',
     Http::fake(['api.anthropic.com/*' => Http::response(['error' => ['message' => 'invalid x-api-key sk-secret-123']], $status)]);
 
     $logger = Mockery::spy();
-    Log::shouldReceive('channel')->with('campaigns')->andReturn($logger);
+    Log::shouldReceive('channel')->with('events')->andReturn($logger);
     Log::shouldReceive('error', 'warning', 'log')->never();
 
     $this->actingAs($this->user)

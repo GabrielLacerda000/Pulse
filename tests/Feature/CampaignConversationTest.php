@@ -26,7 +26,7 @@ beforeEach(function () {
     $this->actingAs($this->owner);
 
     $this->channel = Mockery::spy();
-    Log::shouldReceive('channel')->with('campaigns')->andReturn($this->channel);
+    Log::shouldReceive('channel')->with('events')->andReturn($this->channel);
 });
 
 function campaignRecipientFor(?Lead $lead, string $phone = '5582999998888'): CampaignRecipient

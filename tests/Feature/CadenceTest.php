@@ -200,7 +200,7 @@ describe('entry', function () {
 
 test('entering and leaving the Cadence are logged', function () {
     $channel = Mockery::spy();
-    Log::shouldReceive('channel')->with('campaigns')->andReturn($channel);
+    Log::shouldReceive('channel')->with('events')->andReturn($channel);
     $lead = cadenceLead();
 
     replyFromPulse($lead);

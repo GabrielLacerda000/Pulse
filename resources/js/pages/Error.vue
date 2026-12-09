@@ -7,6 +7,7 @@ import { dashboard } from '@/routes';
 
 const props = defineProps<{
     status: number;
+    requestId?: string | null;
 }>();
 
 const content = computed(() => {
@@ -72,6 +73,14 @@ const content = computed(() => {
                 </h1>
                 <p class="text-balance text-muted-foreground">
                     {{ content.description }}
+                </p>
+                <p
+                    v-if="requestId"
+                    class="text-sm text-muted-foreground"
+                    data-test="request-id"
+                >
+                    Código do erro:
+                    <span class="font-mono select-all">{{ requestId }}</span>
                 </p>
             </div>
         </div>
