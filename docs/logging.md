@@ -41,6 +41,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `campaign.recipient.requeue_exhausted` | error | `SendCampaignRecipientJob::failed()`, when the requeue limit is reached; the run is stalled | `campaign_id`, `user_id`, `campaign_recipient_id`, `requeue_count` |
 | `campaign.recipient.requeue_failed` | error | `SendCampaignRecipientJob::failed()`, when the requeue cannot be written after the lock retry; the run is stalled | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
 | `whatsapp.api.request_failed` | warning | `PulseWppClient::authenticated()`, whenever a `PulseWppException` is caught around an HTTP call (`sendMessage`, `status`, `qr`, `connect`, `disconnect`) | `endpoint`, `error_code`, `error.message` |
+| `whatsapp.api.request_completed` | info | `PulseWppClient::authenticated()`, a successful HTTP call (`sendMessage`, `status`, `qr`, `connect`, `disconnect`). Neither the recipient nor the message body is logged | `endpoint`, `status`, `duration_ms` |
 | `whatsapp.webhook.signature_rejected` | warning | `VerifyPulseWppSignature` | `secret_configured` |
 | `whatsapp.webhook.ignored` | notice | `PulseWppWebhookRequest`, an unusable event (group, status, malformed) is acknowledged and dropped | `invalid_fields` |
 | `whatsapp.webhook.owner_missing` | error | `PulseWppWebhookController`, no existing User configured; answers 503 so the gateway retries | `user_id` |
@@ -71,6 +72,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `follow_up.requeued` | warning | `SendFollowUpJob::failed()` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `requeue_count` |
 | `follow_up.requeue_exhausted` | error | `SendFollowUpJob::failed()`; the run is stalled | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `requeue_count` |
 | `follow_up.requeue_failed` | error | `SendFollowUpJob::failed()`; the run is stalled | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception` |
+| `agent.provider.request_completed` | info | `AgentProvider::run()`, a call to the AI provider returned. Neither the prompt, the response nor the key is logged | `user_id`, `provider`, `duration_ms`; `prompt_tokens`, `completion_tokens` when the SDK exposes usage |
 | `agent.provider.request_failed` | warning | `AgentProvider::run()`, the AI provider could not be used. Neither the exception nor its message is logged: provider errors may quote the API key | `user_id`, `provider`, `status`, `exception_class` |
 | `agent.reply.decided` | info | `ReplyAsAgentJob`, the Agent's outcome is about to be acted on | `user_id`, `conversation_id`, `outcome` |
 | `agent.reply.failed` | warning | `ReplyAsAgentJob`, no usable answer: no provider configured, the request failed or the output was off-format. `error` is Pulse's own text, never the provider's | `user_id`, `conversation_id`, `error` |
@@ -93,6 +95,12 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 - Level: `env('LOG_EVENTS_LEVEL', 'debug')`.
 - Retention: `env('LOG_EVENTS_DAYS', 30)` days (`max_files`). Old `campaigns-*.log` files are kept as history.
 - Tail with `php artisan pail --filter=...`, or read the daily file directly — it's kept separate from `laravel.log` so it isn't lost in general framework/HTTP noise.
+
+## Log format and exception log
+
+- `LOG_FORMAT` (`json` or `line`) picks the formatter of the `single`, `daily` and `events` channels. Unset, it is `json` when `APP_ENV=production` and `line` (the readable Monolog default) elsewhere.
+- `json` writes one JSON object per line (Monolog `JsonFormatter`): `message` (the event name), `level_name`, `datetime`, `channel` and `context`; exceptions include their stack trace. Query with `jq`.
+- `LOG_STACK` defaults to `daily` in production (`single` elsewhere), so unhandled exceptions go to `storage/logs/laravel-YYYY-MM-DD.log`, rotated daily. `LOG_DAILY_DAYS` (default 14) sets the retention.
 
 ## PII policy
 

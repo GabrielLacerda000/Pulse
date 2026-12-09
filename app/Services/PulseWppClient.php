@@ -111,14 +111,25 @@ final class PulseWppClient
     }
 
     /**
-     * Runs an authenticated request, logging whatsapp.api.request_failed
-     * before rethrowing on a PulseWppException. health() intentionally
+     * Runs an authenticated request, logging whatsapp.api.request_completed
+     * on success, or whatsapp.api.request_failed before rethrowing on a
+     * PulseWppException. health() intentionally
      * bypasses this (and the logging) since it isn't a WhatsApp API call.
      */
     private function authenticated(string $endpoint, callable $request): Response
     {
+        $startedAt = hrtime(true);
+
         try {
-            return $this->response($this->send($request));
+            $response = $this->response($this->send($request));
+
+            $this->logEvent('whatsapp.api.request_completed', [
+                'endpoint' => $endpoint,
+                'status' => $response->status(),
+                'duration_ms' => (int) round((hrtime(true) - $startedAt) / 1_000_000),
+            ]);
+
+            return $response;
         } catch (PulseWppException $exception) {
             $this->logEvent('whatsapp.api.request_failed', [
                 'endpoint' => $endpoint,
