@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { vMaska } from 'maska/vue';
-import InputError from '@/components/InputError.vue';
+import FormField from '@/components/FormField.vue';
+import FormSection from '@/components/FormSection.vue';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { usePhoneMask } from '@/composables/usePhoneMask';
 import type { Lead } from '@/types';
@@ -37,111 +37,162 @@ withDefaults(
 </script>
 
 <template>
-    <div class="grid gap-2">
-        <Label for="company_name">Nome da empresa</Label>
-        <Input
-            id="company_name"
-            name="company_name"
-            :default-value="lead.company_name ?? ''"
-            required
-            placeholder="Clínica Exemplo"
-        />
-        <InputError :message="errors.company_name" />
-    </div>
+    <FormSection title="Empresa" description="Como o lead aparece na sua lista.">
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="Nome da empresa"
+                for="company_name"
+                :error="errors.company_name"
+            >
+                <Input
+                    :id="id"
+                    name="company_name"
+                    :default-value="lead.company_name ?? ''"
+                    required
+                    placeholder="Clínica Exemplo"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+            </FormField>
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="Categoria"
+                for="category"
+                :error="errors.category"
+            >
+                <Input
+                    :id="id"
+                    name="category"
+                    :default-value="lead.category ?? ''"
+                    placeholder="Clínica odontológica"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+            </FormField>
+    </FormSection>
 
-    <div class="grid gap-2">
-        <Label for="category">Categoria</Label>
-        <Input
-            id="category"
-            name="category"
-            :default-value="lead.category ?? ''"
-            placeholder="Clínica odontológica"
-        />
-        <InputError :message="errors.category" />
-    </div>
-
-    <div class="grid grid-cols-2 gap-4">
-        <div class="grid gap-2">
-            <Label for="phone">Telefone</Label>
-            <Input
-                id="phone"
-                name="phone"
-                v-maska="isForeignPhone(lead.phone) ? {} : phoneMaskOptions"
-                :default-value="formatPhoneDisplay(lead.phone)"
-                placeholder="(81) 99999-9999"
-            />
-            <InputError :message="errors.phone" />
+    <FormSection title="Contato" description="Por onde falar com a pessoa.">
+        <div class="grid gap-4 sm:grid-cols-2">
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="Telefone"
+                for="phone"
+                :error="errors.phone"
+            >
+                <Input
+                    :id="id"
+                    name="phone"
+                    v-maska="isForeignPhone(lead.phone) ? {} : phoneMaskOptions"
+                    :default-value="formatPhoneDisplay(lead.phone)"
+                    placeholder="(81) 99999-9999"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+            </FormField>
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="E-mail"
+                for="email"
+                :error="errors.email"
+            >
+                <Input
+                    :id="id"
+                    name="email"
+                    type="email"
+                    :default-value="lead.email ?? ''"
+                    placeholder="contato@exemplo.com.br"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+            </FormField>
         </div>
+    </FormSection>
 
-        <div class="grid gap-2">
-            <Label for="email">E-mail</Label>
-            <Input
-                id="email"
-                type="email"
-                name="email"
-                :default-value="lead.email ?? ''"
-                placeholder="contato@exemplo.com.br"
-            />
-            <InputError :message="errors.email" />
+    <FormSection title="Presença digital" description="Opcional.">
+        <div class="grid gap-4 sm:grid-cols-2">
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="Site"
+                for="website"
+                :error="errors.website"
+            >
+                <Input
+                    :id="id"
+                    name="website"
+                    :default-value="lead.website ?? ''"
+                    placeholder="exemplo.com.br"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+            </FormField>
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="Instagram"
+                for="instagram"
+                :error="errors.instagram"
+            >
+                <Input
+                    :id="id"
+                    name="instagram"
+                    :default-value="lead.instagram ?? ''"
+                    placeholder="@clinicaexemplo"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+            </FormField>
         </div>
-    </div>
+    </FormSection>
 
-    <div class="grid grid-cols-2 gap-4">
-        <div class="grid gap-2">
-            <Label for="website">Site</Label>
-            <Input
-                id="website"
-                name="website"
-                :default-value="lead.website ?? ''"
-                placeholder="exemplo.com.br"
-            />
-            <InputError :message="errors.website" />
+    <FormSection title="Localização" description="Usada em {cidade} nas mensagens.">
+        <div class="grid gap-4 sm:grid-cols-2">
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="Cidade"
+                for="city"
+                :error="errors.city"
+            >
+                <Input
+                    :id="id"
+                    name="city"
+                    :default-value="lead.city ?? ''"
+                    placeholder="Recife"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+            </FormField>
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="Estado"
+                for="state"
+                :error="errors.state"
+            >
+                <Input
+                    :id="id"
+                    name="state"
+                    :default-value="lead.state ?? ''"
+                    placeholder="PE"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+            </FormField>
         </div>
+    </FormSection>
 
-        <div class="grid gap-2">
-            <Label for="instagram">Instagram</Label>
-            <Input
-                id="instagram"
-                name="instagram"
-                :default-value="lead.instagram ?? ''"
-                placeholder="@clinicaexemplo"
-            />
-            <InputError :message="errors.instagram" />
-        </div>
-    </div>
-
-    <div class="grid grid-cols-2 gap-4">
-        <div class="grid gap-2">
-            <Label for="city">Cidade</Label>
-            <Input
-                id="city"
-                name="city"
-                :default-value="lead.city ?? ''"
-                placeholder="Recife"
-            />
-            <InputError :message="errors.city" />
-        </div>
-
-        <div class="grid gap-2">
-            <Label for="state">Estado</Label>
-            <Input
-                id="state"
-                name="state"
-                :default-value="lead.state ?? ''"
-                placeholder="PE"
-            />
-            <InputError :message="errors.state" />
-        </div>
-    </div>
-
-    <div class="grid gap-2">
-        <Label for="notes">Notas</Label>
-        <Textarea
-            id="notes"
-            name="notes"
-            :default-value="lead.notes ?? ''"
-            placeholder="Observações sobre o prospect..."
-        />
-        <InputError :message="errors.notes" />
-    </div>
+    <FormSection title="Notas" description="Só você e sua equipe veem.">
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="Notas"
+                for="notes"
+                :error="errors.notes"
+            >
+                <Textarea
+                    :id="id"
+                    name="notes"
+                    :default-value="lead.notes ?? ''"
+                    placeholder="Observações sobre o prospect..."
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+            </FormField>
+    </FormSection>
 </template>
