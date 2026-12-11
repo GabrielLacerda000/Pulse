@@ -20,7 +20,7 @@ defineProps<{
 <template>
     <Sheet>
         <SheetTrigger as-child>
-            <Button variant="outline" size="sm" class="rounded-full">
+            <Button variant="outline" size="sm">
                 <component :is="icon" />
                 {{ title }}
             </Button>
@@ -31,9 +31,7 @@ defineProps<{
                 <SheetTitle>{{ title }}</SheetTitle>
                 <SheetDescription>{{ description }}</SheetDescription>
             </SheetHeader>
-            <div class="flex flex-col gap-4 overflow-y-auto px-4 pb-4">
-                <slot />
-            </div>
+            <slot />
         </SheetContent>
     </Sheet>
 </template>

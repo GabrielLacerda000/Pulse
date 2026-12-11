@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\ResolveAgentWaitAction;
 use App\Models\Conversation;
 use App\Models\OptOut;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -22,17 +23,7 @@ class ConversationController extends Controller
     {
         $this->authorize('viewAny', Conversation::class);
 
-        $onlyAttention = $request->boolean('attention');
-
-        return Inertia::render('conversations/Index', [
-            'conversations' => Conversation::query()
-                ->when($onlyAttention, fn (Builder $query) => $query->needingAttention())
-                ->with(['lead:id,company_name', 'latestMessage', 'attentionRequest'])
-                ->latest('last_message_at')
-                ->latest('id')
-                ->paginate(15),
-            'filters' => ['attention' => $onlyAttention],
-        ]);
+        return Inertia::render('conversations/Index', $this->listProps($request));
     }
 
     /**
@@ -46,6 +37,7 @@ class ConversationController extends Controller
         $setting = $request->user()->agentSetting()->firstOrNew();
 
         return Inertia::render('conversations/Show', [
+            ...$this->listProps($request),
             'agentWait' => $resolveAgentWait->execute($conversation, $setting),
             'conversation' => $conversation->load(['lead', 'attentionRequest']),
             'messages' => Inertia::scroll(fn () => $conversation->messages()
@@ -60,5 +52,25 @@ class ConversationController extends Controller
                 'default' => $setting->default_response_mode,
             ],
         ]);
+    }
+
+    /**
+     * The Conversation list, shown on its own and beside an open Conversation.
+     *
+     * @return array{conversations: Closure, filters: array{attention: bool}}
+     */
+    private function listProps(Request $request): array
+    {
+        $onlyAttention = $request->boolean('attention');
+
+        return [
+            'conversations' => fn () => Conversation::query()
+                ->when($onlyAttention, fn (Builder $query) => $query->needingAttention())
+                ->with(['lead:id,company_name', 'latestMessage', 'attentionRequest'])
+                ->latest('last_message_at')
+                ->latest('id')
+                ->paginate(15),
+            'filters' => ['attention' => $onlyAttention],
+        ];
     }
 }

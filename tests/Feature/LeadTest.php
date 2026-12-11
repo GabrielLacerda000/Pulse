@@ -240,6 +240,14 @@ describe('as an authenticated user', function () {
         expect($lead->fresh()->company_name)->toBe('Untouched Company');
     });
 
+    test('saving notes returns to the page they were written on', function () {
+        $lead = Lead::factory()->create();
+
+        $this->from('/conversations/1')
+            ->patch(route('leads.notes.update', $lead), ['notes' => 'Prefere de manhã.'])
+            ->assertRedirect('/conversations/1');
+    });
+
     test('updating notes does not require the lead other fields', function () {
         $lead = Lead::factory()->create();
 

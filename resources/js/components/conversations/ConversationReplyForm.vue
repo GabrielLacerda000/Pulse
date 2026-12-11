@@ -65,21 +65,21 @@ function handleEnter(event: KeyboardEvent) {
                 v-model="content"
                 name="content"
                 aria-label="Mensagem"
-                placeholder="Digite uma mensagem"
+                placeholder="Escreva sua mensagem"
                 maxlength="4096"
                 rows="1"
-                class="max-h-40 min-h-10 resize-none rounded-2xl py-2.5"
+                class="max-h-40 min-h-10 resize-none border-0 px-0 py-2 focus-visible:ring-0"
                 required
                 @keydown.enter="handleEnter"
             />
             <Button
                 type="submit"
-                size="icon"
-                class="size-10 shrink-0 rounded-full"
+                class="shrink-0"
                 aria-label="Enviar mensagem"
                 :disabled="processing || content.trim() === ''"
             >
                 <SendHorizontal />
+                Enviar
             </Button>
         </div>
         <InputError :message="errors.content" />

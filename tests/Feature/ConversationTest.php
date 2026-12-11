@@ -55,6 +55,25 @@ describe('as a user', function () {
             ->where('messages.data.2.content', 'primeira'));
     });
 
+    test('an open Conversation keeps the list beside it, with its filter', function () {
+        $open = Conversation::factory()->create(['last_message_at' => now()]);
+        $waiting = Conversation::factory()->create([
+            'last_message_at' => now()->subDay(),
+            'attention_requested_at' => now(),
+            'attention_reason' => 'quer remarcar',
+        ]);
+
+        $this->get(route('conversations.show', $open))->assertInertia(fn (Assert $page) => $page
+            ->has('conversations.data', 2)
+            ->where('conversations.data.0.id', $open->id)
+            ->where('filters.attention', false));
+
+        $this->get(route('conversations.show', [$open, 'attention' => 1]))->assertInertia(fn (Assert $page) => $page
+            ->has('conversations.data', 1)
+            ->where('conversations.data.0.id', $waiting->id)
+            ->where('filters.attention', true));
+    });
+
     test('a long history opens on its latest messages and pages back to the older ones', function () {
         $conversation = Conversation::factory()->create();
 

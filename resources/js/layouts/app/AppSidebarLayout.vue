@@ -8,18 +8,28 @@ import type { BreadcrumbItem } from '@/types';
 
 type Props = {
     breadcrumbs?: BreadcrumbItem[];
+    /** The page draws its own panels over the background, without a header. */
+    panels?: boolean;
 };
 
 withDefaults(defineProps<Props>(), {
     breadcrumbs: () => [],
+    panels: false,
 });
 </script>
 
 <template>
     <AppShell variant="sidebar">
         <AppSidebar />
-        <AppContent variant="sidebar" class="overflow-x-hidden">
-            <AppSidebarHeader :breadcrumbs="breadcrumbs" />
+        <AppContent
+            variant="sidebar"
+            :class="
+                panels
+                    ? 'h-svh min-w-0 overflow-hidden bg-transparent! p-2 md:h-[calc(100svh-1rem)] md:border-0! md:p-0'
+                    : 'overflow-x-hidden'
+            "
+        >
+            <AppSidebarHeader v-if="!panels" :breadcrumbs="breadcrumbs" />
             <slot />
         </AppContent>
         <Toaster />

@@ -114,7 +114,7 @@ class LeadController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Notes updated.')]);
 
-        return to_route('leads.show', $lead);
+        return back();
     }
 
     /**

@@ -26,9 +26,9 @@ function discard() {
         v-bind="store.form(props.suggestion.id)"
         :options="{ preserveScroll: true }"
         v-slot="{ errors, processing }"
-        class="space-y-2 rounded-xl border border-primary p-4"
+        class="space-y-3 rounded-lg border border-input p-3.5"
     >
-        <Label for="suggestion_content">Sugestão do agente</Label>
+        <Label for="suggestion_content">Resposta sugerida</Label>
         <Textarea
             id="suggestion_content"
             v-model="content"

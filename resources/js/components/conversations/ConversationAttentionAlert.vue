@@ -18,17 +18,17 @@ defineProps<{
 </script>
 
 <template>
-    <Alert class="border-primary/60 bg-primary/10 px-5 py-4">
-        <TriangleAlert class="text-amber-600 dark:text-primary" />
+    <Alert class="border-transparent bg-attention-soft px-5 py-4 text-text">
+        <TriangleAlert class="text-attention" />
         <AlertTitle
-            class="flex items-center gap-2 text-base font-semibold text-foreground"
+            class="flex items-center gap-2 text-base font-semibold text-attention"
         >
             Precisa de você
             <Tooltip>
                 <TooltipTrigger as-child>
                     <button
                         type="button"
-                        class="inline-flex text-muted-foreground hover:text-foreground"
+                        class="inline-flex text-attention hover:text-text"
                         aria-label="O que significa marcar como resolvida"
                     >
                         <Info class="size-4" />
@@ -43,7 +43,7 @@ defineProps<{
                 </TooltipContent>
             </Tooltip>
         </AlertTitle>
-        <AlertDescription class="text-foreground">
+        <AlertDescription class="text-text">
             <p class="text-sm leading-relaxed">{{ attentionRequest.reason }}</p>
             <Form
                 v-bind="destroy.form(conversationId)"

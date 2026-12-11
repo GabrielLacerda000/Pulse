@@ -1,33 +1,41 @@
 <script setup lang="ts">
-import { Head, InfiniteScroll, usePoll } from '@inertiajs/vue3';
-import { Bot, UserRound } from '@lucide/vue';
+import { Head, InfiniteScroll, Link, usePoll } from '@inertiajs/vue3';
+import { ArrowLeft, PanelRight } from '@lucide/vue';
+import { useMediaQuery } from '@vueuse/core';
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import ConversationAgentWait from '@/components/conversations/ConversationAgentWait.vue';
 import ConversationAttentionAlert from '@/components/conversations/ConversationAttentionAlert.vue';
 import ConversationAvatar from '@/components/conversations/ConversationAvatar.vue';
+import ConversationDetails from '@/components/conversations/ConversationDetails.vue';
 import ConversationGreetingToggle from '@/components/conversations/ConversationGreetingToggle.vue';
 import ConversationLeadPanel from '@/components/conversations/ConversationLeadPanel.vue';
+import ConversationListPanel from '@/components/conversations/ConversationListPanel.vue';
 import ConversationMessageBubble from '@/components/conversations/ConversationMessageBubble.vue';
 import ConversationReplyForm from '@/components/conversations/ConversationReplyForm.vue';
 import ConversationResponseModeSelect from '@/components/conversations/ConversationResponseModeSelect.vue';
 import ConversationSidePanel from '@/components/conversations/ConversationSidePanel.vue';
 import ConversationSuggestion from '@/components/conversations/ConversationSuggestion.vue';
 import LeadOptOutPanel from '@/components/leads/LeadOptOutPanel.vue';
+import LeadStatusBadge from '@/components/leads/LeadStatusBadge.vue';
+import { Button } from '@/components/ui/button';
 import { useConversationDisplay } from '@/composables/useConversationDisplay';
 import { useMessageHistory } from '@/composables/useMessageHistory';
-import { dashboard } from '@/routes';
 import { index } from '@/routes/conversations';
 import type {
     AgentWait,
     ConversationDetail,
+    ConversationListItem,
     ConversationResponseMode,
     Message,
+    Paginated,
     Suggestion,
 } from '@/types';
 
 const props = defineProps<{
     agentWait: AgentWait | null;
     conversation: ConversationDetail;
+    conversations: Paginated<ConversationListItem>;
+    filters: { attention: boolean };
     /** The latest page, newest first; older ones arrive on scrolling up. */
     messages: { data: Message[] };
     suggestion: Suggestion | null;
@@ -36,14 +44,11 @@ const props = defineProps<{
 }>();
 
 defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Dashboard', href: dashboard() },
-            { title: 'Conversas', href: index() },
-            { title: 'Conversa', href: '' },
-        ],
-    },
+    layout: { panels: true },
 });
+
+/** Wide enough for the details to sit beside the messages. */
+const hasDetailsColumn = useMediaQuery('(min-width: 1200px)');
 
 const { conversationTitle, formatDayHeading, formatPhoneDisplay } =
     useConversationDisplay();
@@ -52,6 +57,7 @@ usePoll(5000, {
     only: [
         'agentWait',
         'conversation',
+        'conversations',
         'messages',
         'suggestion',
         'isOptedOut',
@@ -100,47 +106,72 @@ watch(() => messages.value.at(-1)?.id, scrollToLatest, { flush: 'post' });
 <template>
     <Head :title="conversationTitle(props.conversation)" />
 
-    <div class="p-4">
-        <div
-            class="mx-auto flex h-[calc(100svh-7rem)] min-h-96 max-w-4xl flex-col overflow-hidden rounded-xl border border-border"
+    <div class="flex min-h-0 flex-1 gap-2">
+        <!-- Below 900px one column shows at a time: here, the messages. -->
+        <ConversationListPanel
+            class="hidden w-[300px] shrink-0 min-[900px]:flex"
+            :conversations="props.conversations"
+            :filters="props.filters"
+            :active-id="props.conversation.id"
+        />
+
+        <section
+            class="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card"
         >
             <header
-                class="flex items-center gap-3 border-b border-border px-4 py-3"
+                class="flex min-h-[57px] items-center gap-2.5 border-b border-border px-4 py-2"
             >
-                <ConversationAvatar />
+                <Button
+                    as-child
+                    variant="ghost"
+                    size="icon"
+                    class="-ml-2 min-[900px]:hidden"
+                >
+                    <Link :href="index()" aria-label="Voltar para conversas">
+                        <ArrowLeft />
+                    </Link>
+                </Button>
+                <ConversationAvatar
+                    :name="props.conversation.lead?.company_name"
+                    size="sm"
+                />
                 <div class="min-w-0 flex-1">
-                    <h1 class="truncate font-semibold text-foreground">
-                        {{ conversationTitle(props.conversation) }}
-                    </h1>
-                    <p class="truncate text-xs text-muted-foreground">
+                    <div class="flex min-w-0 items-center gap-2.5">
+                        <h2 class="truncate font-semibold text-foreground">
+                            {{ conversationTitle(props.conversation) }}
+                        </h2>
+                        <LeadStatusBadge
+                            v-if="props.conversation.lead"
+                            :status="props.conversation.lead.status"
+                        />
+                    </div>
+                    <p
+                        v-if="props.conversation.lead"
+                        class="truncate text-[13px] leading-[18px] text-muted-foreground"
+                    >
                         {{ formatPhoneDisplay(props.conversation.phone) }}
                     </p>
                 </div>
 
                 <ConversationSidePanel
-                    title="Quem responde"
-                    description="Escolha se o agente ou você responde esta conversa."
-                    :icon="Bot"
-                >
-                    <ConversationResponseModeSelect
-                        :key="props.conversation.id"
-                        :conversation="props.conversation"
-                        :response-mode="props.responseMode"
-                    />
-                </ConversationSidePanel>
-
-                <ConversationSidePanel
+                    v-if="!hasDetailsColumn"
                     title="Contato"
                     description="Dados do contato e preferências de mensagem."
-                    :icon="UserRound"
+                    :icon="PanelRight"
                 >
-                    <ConversationLeadPanel :conversation="props.conversation" />
-
-                    <LeadOptOutPanel
-                        v-if="props.conversation.lead?.whatsapp_phone"
-                        :lead-id="props.conversation.lead.id"
-                        :is-opted-out="props.isOptedOut"
-                    />
+                    <div
+                        class="flex flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4"
+                    >
+                        <ConversationLeadPanel
+                            :conversation="props.conversation"
+                        />
+                        <LeadOptOutPanel
+                            v-if="props.conversation.lead?.whatsapp_phone"
+                            :lead-id="props.conversation.lead.id"
+                            :is-opted-out="props.isOptedOut"
+                            variant="footer"
+                        />
+                    </div>
                 </ConversationSidePanel>
             </header>
 
@@ -153,7 +184,7 @@ watch(() => messages.value.at(-1)?.id, scrollToLatest, { flush: 'post' });
 
             <div
                 ref="history"
-                class="scrollbar-subtle flex-1 overflow-y-auto bg-muted/30 p-4"
+                class="scrollbar-subtle min-h-0 flex-1 overflow-y-auto p-4"
                 :class="{ 'is-scrolling': isScrolling }"
                 @scroll.passive="showScrollbar"
             >
@@ -184,7 +215,7 @@ watch(() => messages.value.at(-1)?.id, scrollToLatest, { flush: 'post' });
                     >
                         <p
                             v-if="dayHeading"
-                            class="mx-auto my-2 rounded-full bg-background px-3 py-1 text-xs text-muted-foreground capitalize shadow-xs"
+                            class="mx-auto my-2 text-[13px] font-medium text-muted-foreground first-letter:uppercase"
                         >
                             {{ dayHeading }}
                         </p>
@@ -208,23 +239,62 @@ watch(() => messages.value.at(-1)?.id, scrollToLatest, { flush: 'post' });
                 </InfiniteScroll>
             </div>
 
-            <div class="flex flex-col gap-3 border-t border-border p-3">
+            <div class="flex flex-col gap-3 p-3">
                 <ConversationAgentWait
                     v-if="props.agentWait"
                     :wait="props.agentWait"
                 />
 
+                <!-- Never hidden: without the column, it sits by the composer. -->
                 <ConversationSuggestion
-                    v-if="props.suggestion"
+                    v-if="props.suggestion && !hasDetailsColumn"
                     :key="props.suggestion.id"
                     :suggestion="props.suggestion"
                 />
 
-                <ConversationReplyForm
-                    :key="props.conversation.id"
-                    :conversation-id="props.conversation.id"
-                />
+                <div
+                    class="flex flex-col gap-2.5 rounded-lg border border-input px-3 py-2.5"
+                >
+                    <ConversationResponseModeSelect
+                        :key="props.conversation.id"
+                        :conversation="props.conversation"
+                        :response-mode="props.responseMode"
+                    />
+                    <ConversationReplyForm
+                        :key="props.conversation.id"
+                        :conversation-id="props.conversation.id"
+                    />
+                </div>
             </div>
-        </div>
+        </section>
+
+        <aside
+            v-if="hasDetailsColumn"
+            class="flex w-[336px] shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card"
+            aria-label="Detalhes da conversa"
+        >
+            <ConversationDetails :key="props.conversation.id">
+                <template #agent>
+                    <ConversationSuggestion
+                        v-if="props.suggestion"
+                        :key="props.suggestion.id"
+                        :suggestion="props.suggestion"
+                    />
+                    <p v-else class="text-sm text-muted-foreground">
+                        Nenhuma resposta sugerida agora. Quando o Agente
+                        preparar uma, ela aparece aqui para você aprovar.
+                    </p>
+                </template>
+                <template #contact>
+                    <ConversationLeadPanel :conversation="props.conversation" />
+                    <LeadOptOutPanel
+                        v-if="props.conversation.lead?.whatsapp_phone"
+                        :lead-id="props.conversation.lead.id"
+                        :is-opted-out="props.isOptedOut"
+                        variant="footer"
+                    />
+                </template>
+            </ConversationDetails>
+        </aside>
     </div>
 </template>
