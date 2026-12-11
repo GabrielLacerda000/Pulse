@@ -29,3 +29,14 @@ export const LEAD_STATUS_BADGE_CLASSES: Record<LeadStatus, string> = {
     won: 'bg-stage-ganho-soft text-stage-ganho',
     lost: 'bg-stage-perdido-soft text-stage-perdido',
 };
+
+/** Pipeline column header: stage-coloured label over a 3px stage rule. */
+export const LEAD_STATUS_COLUMN_CLASSES: Record<LeadStatus, string> = {
+    new: 'border-stage-novo text-stage-novo',
+    contacted: 'border-stage-contatado text-stage-contatado',
+    conversation: 'border-stage-conversa text-stage-conversa',
+    meeting: 'border-stage-reuniao text-stage-reuniao',
+    proposal: 'border-stage-proposta text-stage-proposta',
+    won: 'border-stage-ganho text-stage-ganho',
+    lost: 'border-stage-perdido text-stage-perdido',
+};
