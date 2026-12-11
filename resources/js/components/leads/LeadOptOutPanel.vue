@@ -45,16 +45,14 @@ withDefaults(
         </p>
     </Form>
 
-    <div v-else class="space-y-3 rounded-xl border border-border p-4">
-        <h3 class="text-sm font-semibold text-muted-foreground uppercase">
-            Opt-out
-        </h3>
+    <section v-else class="flex flex-col gap-3 rounded-lg border bg-card p-5">
+        <h3 class="text-lg leading-6 font-[650] tracking-tight">Mensagens</h3>
 
-        <p class="text-sm text-foreground">
+        <p class="text-sm text-muted-foreground">
             {{
                 isOptedOut
                     ? 'Este número pediu para não receber mensagens: campanhas e follow-ups o ignoram.'
-                    : 'Marque se o contato pediu para não receber mais mensagens. Ele será movido para perdido.'
+                    : 'Use se o contato pediu para não receber mais nada. Ele vai para Perdido.'
             }}
         </p>
 
@@ -66,11 +64,18 @@ withDefaults(
             <Button
                 type="submit"
                 variant="outline"
-                class="rounded-full"
+                :class="{
+                    'text-destructive hover:text-destructive': !isOptedOut,
+                }"
                 :disabled="processing"
             >
-                {{ isOptedOut ? 'Desfazer opt-out' : 'Marcar opt-out' }}
+                <Ban />
+                {{
+                    isOptedOut
+                        ? 'Desfazer opt-out'
+                        : 'Parar de enviar mensagens'
+                }}
             </Button>
         </Form>
-    </div>
+    </section>
 </template>

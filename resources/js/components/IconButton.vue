@@ -10,6 +10,8 @@ import {
  * 40px icon action with a tooltip and an accessible name. Put the Lucide icon
  * in the default slot; use `as-child` to wrap a `Link`.
  */
+defineOptions({ inheritAttrs: false });
+
 withDefaults(
     defineProps<{
         label: string;
@@ -27,6 +29,7 @@ withDefaults(
                 :as-child="asChild"
                 :variant="variant"
                 size="icon-lg"
+                v-bind="$attrs"
                 :aria-label="label"
                 :title="label"
                 class="text-muted-foreground hover:text-foreground"
