@@ -206,13 +206,13 @@ defineOptions({
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 title="Tem site — abrir"
-                                class="inline-flex text-green-700 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300"
+                                class="inline-flex text-success hover:text-success/80"
                             >
                                 <Globe class="size-4" />
                             </a>
                             <Globe
                                 v-else-if="lead.has_website"
-                                class="inline size-4 text-green-700 dark:text-green-400"
+                                class="inline size-4 text-success"
                                 title="Tem site"
                             />
                             <span

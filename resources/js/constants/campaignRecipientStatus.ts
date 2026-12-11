@@ -15,9 +15,9 @@ export const CAMPAIGN_RECIPIENT_STATUS_BADGE_CLASSES: Record<
     CampaignRecipientStatus,
     string
 > = {
-    pending: 'bg-status-new-bg text-status-new-fg',
-    processing: 'bg-status-contacted-bg text-status-contacted-fg',
-    sent: 'bg-status-won-bg text-status-won-fg',
-    failed: 'bg-status-lost-bg text-status-lost-fg',
+    pending: 'bg-stage-novo-soft text-stage-novo',
+    processing: 'bg-stage-contatado-soft text-stage-contatado',
+    sent: 'bg-success-soft text-success',
+    failed: 'bg-danger-soft text-danger',
     skipped: 'bg-muted text-muted-foreground',
 };

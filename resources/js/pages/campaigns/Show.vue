@@ -209,7 +209,7 @@ function handleProgressUpdate(data: CampaignProgress) {
                         </p>
                     </div>
                     <div
-                        class="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-center"
+                        class="rounded-xl border border-success/40 bg-success/10 p-4 text-center"
                     >
                         <p class="text-2xl font-semibold text-foreground">
                             {{ liveProgress.sent }}
@@ -225,7 +225,7 @@ function handleProgressUpdate(data: CampaignProgress) {
                         <p class="text-xs text-muted-foreground">Falharam</p>
                     </div>
                     <div
-                        class="rounded-xl border border-blue-500/40 bg-blue-500/10 p-4 text-center"
+                        class="rounded-xl border border-primary/40 bg-primary/10 p-4 text-center"
                     >
                         <p class="text-2xl font-semibold text-foreground">
                             {{ successRate }}%

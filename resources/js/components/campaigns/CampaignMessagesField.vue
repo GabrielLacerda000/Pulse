@@ -58,7 +58,7 @@ function copyTemplate(templateId: string, templates: MessageTemplate[]) {
                         (value) => copyTemplate(String(value), messageTemplates)
                     "
                 >
-                    <SelectTrigger class="rounded-full" size="sm">
+                    <SelectTrigger size="sm">
                         <SelectValue placeholder="Copiar modelo" />
                     </SelectTrigger>
                     <SelectContent>

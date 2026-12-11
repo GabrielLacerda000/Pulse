@@ -63,7 +63,7 @@ const isExpanded = computed(() => isOpen.value || state.value === 'collapsed');
                         </SidebarMenuButton>
                         <SidebarMenuBadge
                             v-if="item.badge"
-                            class="bg-primary text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-[active=true]/menu-button:text-primary-foreground"
+                            class="right-2 min-w-[22px] rounded-full bg-primary font-bold text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-[active=true]/menu-button:text-primary-foreground"
                         >
                             {{ item.badge }}
                         </SidebarMenuBadge>

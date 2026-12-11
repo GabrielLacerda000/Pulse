@@ -113,7 +113,7 @@ onUnmounted(clearPoll);
                         <span class="relative flex size-2.5">
                             <span
                                 v-if="props.connection.status === 'connected'"
-                                class="absolute inline-flex size-full animate-ping rounded-full bg-green-500 opacity-75"
+                                class="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-75"
                             />
                             <span
                                 class="relative inline-flex size-2.5 rounded-full"
@@ -139,10 +139,10 @@ onUnmounted(clearPoll);
                         <div class="flex items-center gap-3">
                             <span class="relative flex size-3">
                                 <span
-                                    class="absolute inline-flex size-full animate-ping rounded-full bg-green-500 opacity-75"
+                                    class="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-75"
                                 />
                                 <span
-                                    class="relative inline-flex size-3 rounded-full bg-green-500"
+                                    class="relative inline-flex size-3 rounded-full bg-success"
                                 />
                             </span>
                             <div>
@@ -304,7 +304,7 @@ onUnmounted(clearPoll);
                         <span
                             class="flex items-center gap-1.5 font-medium text-foreground"
                         >
-                            <span class="size-2 rounded-full bg-green-500" />
+                            <span class="size-2 rounded-full bg-success" />
                             Conectado
                         </span>
                     </div>

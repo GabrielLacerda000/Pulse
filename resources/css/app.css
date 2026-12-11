@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 
 @import 'tw-animate-css';
+@import './tokens.css';
+@import './tailwind-theme.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -8,15 +10,6 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-sans:
-        Instrument Sans, ui-sans-serif, system-ui, sans-serif,
-        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
-
-    --radius-lg: var(--radius);
-    --radius-md: calc(var(--radius) - 2px);
-    --radius-sm: calc(var(--radius) - 4px);
-
     --color-background: var(--background);
     --color-foreground: var(--foreground);
 
@@ -66,21 +59,6 @@
     --color-trading-down: var(--trading-down);
     --color-accent-turquoise: var(--accent-turquoise);
     --color-info: var(--info);
-
-    --color-status-new-bg: var(--status-new-bg);
-    --color-status-new-fg: var(--status-new-fg);
-    --color-status-contacted-bg: var(--status-contacted-bg);
-    --color-status-contacted-fg: var(--status-contacted-fg);
-    --color-status-conversation-bg: var(--status-conversation-bg);
-    --color-status-conversation-fg: var(--status-conversation-fg);
-    --color-status-meeting-bg: var(--status-meeting-bg);
-    --color-status-meeting-fg: var(--status-meeting-fg);
-    --color-status-proposal-bg: var(--status-proposal-bg);
-    --color-status-proposal-fg: var(--status-proposal-fg);
-    --color-status-won-bg: var(--status-won-bg);
-    --color-status-won-fg: var(--status-won-fg);
-    --color-status-lost-bg: var(--status-lost-bg);
-    --color-status-lost-fg: var(--status-lost-fg);
 }
 
 /*
@@ -102,14 +80,6 @@
 }
 
 @layer utilities {
-    body,
-    html {
-        --font-sans:
-            'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
-            'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-            'Noto Color Emoji';
-    }
-
     .scrollbar-hide {
         scrollbar-width: none;
         -ms-overflow-style: none;
@@ -120,63 +90,51 @@
     }
 }
 
+/*
+  shadcn-vue variables mapped to the Pulse tokens (tokens.css). This is the
+  default (light) theme; `.dark` below must stay after it to keep winning.
+*/
 :root {
-    --background: hsl(0 0% 100%);
-    --foreground: hsl(225 14% 11%);
-    --card: hsl(0 0% 100%);
-    --card-foreground: hsl(225 14% 11%);
-    --popover: hsl(0 0% 100%);
-    --popover-foreground: hsl(225 14% 11%);
-    --primary: hsl(48 97% 60%);
-    --primary-foreground: hsl(225 14% 11%);
-    --primary-active: hsl(46 91% 49%);
-    --primary-disabled: hsl(56 33% 16%);
-    --secondary: hsl(0 0% 96%);
-    --secondary-foreground: hsl(225 14% 11%);
-    --muted: hsl(0 0% 98%);
-    --muted-foreground: hsl(217 10% 49%);
-    --accent: hsl(0 0% 96%);
-    --accent-foreground: hsl(225 14% 11%);
-    --destructive: hsl(352 91% 62%);
-    --destructive-foreground: hsl(0 0% 100%);
-    --border: hsl(216 14% 93%);
-    --input: hsl(216 14% 93%);
-    --ring: hsl(217 91% 60%);
-    --chart-1: hsl(157 87% 43%);
-    --chart-2: hsl(352 91% 62%);
-    --chart-3: hsl(217 91% 60%);
-    --chart-4: hsl(48 97% 60%);
-    --chart-5: hsl(177 60% 45%);
-    --radius: 0.5rem;
-    --sidebar-background: hsl(0 0% 98%);
-    --sidebar-foreground: hsl(225 14% 11%);
-    --sidebar-primary: hsl(48 97% 60%);
-    --sidebar-primary-foreground: hsl(225 14% 11%);
-    --sidebar-accent: hsl(0 0% 96%);
-    --sidebar-accent-foreground: hsl(225 14% 11%);
-    --sidebar-border: hsl(216 14% 93%);
-    --sidebar-ring: hsl(217 91% 60%);
-    --sidebar: hsl(0 0% 98%);
+    --background: #f2f3f5;
+    --foreground: var(--text);
+    --card: var(--surface);
+    --card-foreground: var(--text);
+    --popover: var(--surface);
+    --popover-foreground: var(--text);
+    --primary: var(--action);
+    --primary-foreground: var(--on-action);
+    --primary-active: var(--action-hover);
+    --secondary: var(--surface-sunken);
+    --secondary-foreground: var(--text);
+    --muted: var(--surface-sunken);
+    --muted-foreground: var(--text-muted);
+    --accent: var(--action-soft);
+    --accent-foreground: var(--text);
+    --destructive: var(--danger);
+    --destructive-foreground: #ffffff;
+    --border: #e5e6ea;
+    --input: var(--border-strong);
+    --ring: var(--action-text);
+    --chart-1: var(--success);
+    --chart-2: var(--danger);
+    --chart-3: var(--action);
+    --chart-4: var(--stage-proposta);
+    --chart-5: var(--stage-conversa);
+    --radius: 12px;
+    --sidebar-background: #f2f3f5;
+    --sidebar: #f2f3f5;
+    --sidebar-foreground: var(--text);
+    --sidebar-primary: var(--action);
+    --sidebar-primary-foreground: var(--on-action);
+    --sidebar-accent: var(--surface);
+    --sidebar-accent-foreground: var(--action-text);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--action-text);
 
-    --trading-up: hsl(157 87% 43%);
-    --trading-down: hsl(352 91% 62%);
-    --accent-turquoise: hsl(177 60% 45%);
-    --info: hsl(217 91% 60%);
-
-    --status-new-bg: hsl(48 100% 94%);
-    --status-new-fg: hsl(45 68% 26%);
-    --status-contacted-bg: hsl(252 100% 97%);
-    --status-contacted-fg: hsl(232 100% 61%);
-    --status-conversation-bg: hsl(177 90% 87%);
-    --status-conversation-fg: hsl(178 63% 28%);
-    --status-meeting-bg: hsl(280 100% 95%);
-    --status-meeting-fg: hsl(271 60% 42%);
-    --status-proposal-bg: hsl(30 100% 91%);
-    --status-proposal-fg: hsl(240 4% 11%);
-    --status-won-bg: hsl(157 100% 35%);
-    --status-won-fg: hsl(0 0% 100%);
-    --status-lost-bg: hsl(0 71% 92%);
-    --status-lost-fg: hsl(0 100% 19%);
+    --trading-up: var(--success);
+    --trading-down: var(--danger);
+    --accent-turquoise: var(--stage-conversa);
+    --info: var(--action);
 }
 
 .dark {
@@ -220,21 +178,6 @@
     --trading-down: hsl(352 91% 62%);
     --accent-turquoise: hsl(177 60% 45%);
     --info: hsl(217 91% 60%);
-
-    --status-new-bg: hsl(45 40% 20%);
-    --status-new-fg: hsl(48 90% 80%);
-    --status-contacted-bg: hsl(240 30% 22%);
-    --status-contacted-fg: hsl(234 100% 82%);
-    --status-conversation-bg: hsl(178 40% 16%);
-    --status-conversation-fg: hsl(177 70% 72%);
-    --status-meeting-bg: hsl(271 35% 22%);
-    --status-meeting-fg: hsl(271 80% 82%);
-    --status-proposal-bg: hsl(30 30% 20%);
-    --status-proposal-fg: hsl(30 80% 82%);
-    --status-won-bg: hsl(157 60% 22%);
-    --status-won-fg: hsl(150 70% 80%);
-    --status-lost-bg: hsl(0 35% 22%);
-    --status-lost-fg: hsl(0 80% 82%);
 }
 
 @layer base {

@@ -46,7 +46,7 @@ function clearFilters() {
                 v-model="search"
                 type="search"
                 placeholder="Buscar por nome ou telefone..."
-                class="rounded-full pl-9"
+                class="pl-9"
             />
         </div>
 
@@ -60,7 +60,7 @@ function clearFilters() {
                             : (value as CampaignRecipientFilters['status']))
             "
         >
-            <SelectTrigger class="rounded-full" size="sm">
+            <SelectTrigger size="sm">
                 <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>

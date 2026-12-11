@@ -67,8 +67,8 @@ const templateUrls = computed(() => {
                 :size="iconOnly ? 'icon-sm' : undefined"
                 :class="
                     iconOnly
-                        ? 'text-green-700 hover:bg-green-100 hover:text-green-800 dark:text-green-400 dark:hover:bg-green-950 dark:hover:text-green-300'
-                        : 'rounded-full border-2 border-green-400 bg-green-700 text-white hover:bg-green-800 dark:border-green-500 dark:bg-green-800 dark:hover:bg-green-700'
+                        ? 'text-success hover:bg-success-soft hover:text-success'
+                        : 'rounded-full bg-success text-white hover:bg-success/90'
                 "
                 :disabled="!whatsappPhone"
                 :title="

@@ -83,7 +83,7 @@ onUnmounted(() => {
             :model-value="percentage()"
             :indicator-class="
                 progress.status === 'running'
-                    ? 'bg-green-500 animate-pulse'
+                    ? 'bg-success animate-pulse'
                     : undefined
             "
         />
