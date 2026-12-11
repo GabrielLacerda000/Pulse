@@ -95,7 +95,7 @@
   default (light) theme; `.dark` below must stay after it to keep winning.
 */
 :root {
-    --background: #f2f3f5;
+    --background: var(--page);
     --foreground: var(--text);
     --card: var(--surface);
     --card-foreground: var(--text);
@@ -112,7 +112,7 @@
     --accent-foreground: var(--text);
     --destructive: var(--danger);
     --destructive-foreground: #ffffff;
-    --border: #e5e6ea;
+    --border: #d9dce3;
     --input: var(--border-strong);
     --ring: var(--action-text);
     --chart-1: var(--success);
@@ -121,8 +121,8 @@
     --chart-4: var(--stage-proposta);
     --chart-5: var(--stage-conversa);
     --radius: 12px;
-    --sidebar-background: #f2f3f5;
-    --sidebar: #f2f3f5;
+    --sidebar-background: #e8eaef;
+    --sidebar: #e8eaef;
     --sidebar-foreground: var(--text);
     --sidebar-primary: var(--action);
     --sidebar-primary-foreground: var(--on-action);

@@ -19,12 +19,19 @@ Pulse é uma plataforma de relacionamento e contato para pequenos negócios bras
 
 ## Contraste (WCAG AA)
 
-Todos os pares de texto indicados nas notas dos tokens passam 4,5:1 nos dois temas; bordas de controle passam 3:1. No tema recomendado: `text` sobre `background` 16.1:1, `text-muted` sobre `surface-sunken` 6.1:1, `on-action` sobre `action` 5.7:1.
+Todos os pares de texto indicados nas notas dos tokens passam 4,5:1 nos dois temas; bordas de controle passam 3:1. No tema recomendado: `text` sobre `background` 14.9:1, `text-muted` sobre `surface-sunken` 5.6:1, `on-action` sobre `action` 5.7:1.
 
 ## Tipografia
 
 - Manrope em tudo: títulos em peso 650 com espaçamento fechado, interface em 400 a 600.
 - Corpo em 16px, listas em 14px. Nada abaixo de 13px em informação importante.
+
+## Páginas, tabelas e formulários
+
+- A área de conteúdo usa `page`; cartões, tabelas e campos usam `surface`. Nada de branco puro em área grande.
+- Tabela: cabeçalho em `surface-sunken`, sem caixa alta, linhas de 60px, ações em botões de 40px com `title`.
+- Formulário: rótulo acima, campos agrupados por assunto, ações no rodapé, erro sob o campo.
+- Excluir pede confirmação e o botão repete a ação ("Excluir lead").
 
 ## Espaço, forma e profundidade
 

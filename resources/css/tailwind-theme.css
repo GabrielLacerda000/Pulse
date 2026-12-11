@@ -1,5 +1,6 @@
 /* Tailwind v4: importe depois de "tailwindcss" e de tokens.css */
 @theme inline {
+    --color-page: var(--page);
     --color-background: var(--background);
     --color-surface: var(--surface);
     --color-surface-sunken: var(--surface-sunken);

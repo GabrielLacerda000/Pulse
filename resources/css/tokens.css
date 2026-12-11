@@ -7,11 +7,12 @@
 }
 
 :root {
-    --background: #f2f3f5;
-    --surface: #ffffff;
-    --surface-sunken: #f4f4f6;
-    --border: #e5e6ea;
-    --border-strong: #868892;
+    --page: #f0f2f5;
+    --background: #e8eaef;
+    --surface: #fcfcfd;
+    --surface-sunken: #e9ebf0;
+    --border: #d9dce3;
+    --border-strong: #7d808b;
     --text: #16171b;
     --text-muted: #595c66;
     --action: #1f5be3;
