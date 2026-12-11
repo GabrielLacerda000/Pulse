@@ -6,18 +6,14 @@ import CampaignRecipientMessageDialog from '@/components/campaigns/CampaignRecip
 import CampaignRecipientsFilterBar from '@/components/campaigns/CampaignRecipientsFilterBar.vue';
 import CampaignRecipientStatusBadge from '@/components/campaigns/CampaignRecipientStatusBadge.vue';
 import CampaignStartDialog from '@/components/campaigns/CampaignStartDialog.vue';
-import Heading from '@/components/Heading.vue';
+import CampaignStatusPill from '@/components/campaigns/CampaignStatusPill.vue';
+import type { DataTableColumn } from '@/components/DataTable.vue';
+import DataTable from '@/components/DataTable.vue';
 import LeadsPagination from '@/components/LeadsPagination.vue';
-import { Badge } from '@/components/ui/badge';
+import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useCampaignRecipientFilters } from '@/composables/useCampaignRecipientFilters';
 import { usePhoneMask } from '@/composables/usePhoneMask';
-import {
-    CAMPAIGN_STATUS_CLASSES,
-    CAMPAIGN_STATUS_LABELS,
-    CAMPAIGN_STATUS_VARIANTS,
-} from '@/constants/campaignStatus';
 import { PULSE_WPP_ERROR_CODE_LABELS } from '@/constants/pulseWppErrorCode';
 import { dashboard } from '@/routes';
 import { create, index, show } from '@/routes/campaigns';
@@ -51,15 +47,27 @@ const retryLeadIds = computed(() =>
         .filter((leadId): leadId is number => leadId !== null),
 );
 
+const breadcrumbs = [
+    { title: 'Dashboard', href: dashboard() },
+    { title: 'Campanhas', href: index() },
+    { title: 'Progresso da campanha', href: '' },
+];
+
 defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Dashboard', href: dashboard() },
-            { title: 'Campanhas', href: index() },
-            { title: 'Progresso da campanha', href: '' },
-        ],
-    },
+    layout: { panels: true },
 });
+
+const recipientColumns: DataTableColumn[] = [
+    { key: 'company_name', label: 'Contato', class: 'font-semibold' },
+    { key: 'phone', label: 'Telefone', class: 'text-muted-foreground' },
+    {
+        key: 'rendered_content',
+        label: 'Mensagem',
+        class: 'max-w-xs text-muted-foreground',
+    },
+    { key: 'status', label: 'Situação' },
+    { key: 'actions', label: 'Ações', srOnlyLabel: true, class: 'w-32' },
+];
 
 const currentStatus = ref(props.campaign.status);
 const liveProgress = ref<CampaignProgress>(props.progress);
@@ -150,205 +158,141 @@ function handleProgressUpdate(data: CampaignProgress) {
 <template>
     <Head :title="props.campaign.name" />
 
-    <div class="flex flex-col gap-6 p-6">
-        <div class="flex items-center justify-between">
-            <Heading
-                :title="props.campaign.name"
-                description="Progresso do disparo da campanha"
+    <PageFrame
+        :breadcrumbs="breadcrumbs"
+        :title="props.campaign.name"
+        :description="
+            startedAtLabel
+                ? `Executada em ${startedAtLabel}`
+                : 'Progresso do disparo da campanha'
+        "
+    >
+        <template #actions>
+            <CampaignStartDialog
+                v-if="props.campaign.status === 'draft'"
+                :campaign="props.campaign"
+                :blocked-reason="startBlockedReason"
+                return-to="show"
+                labeled
             />
-            <div class="flex items-center gap-3">
-                <CampaignStartDialog
-                    v-if="props.campaign.status === 'draft'"
-                    :campaign="props.campaign"
-                    :blocked-reason="startBlockedReason"
-                    return-to="show"
-                    labeled
-                />
-                <div class="flex flex-col items-end gap-1">
-                    <Badge
-                        :variant="CAMPAIGN_STATUS_VARIANTS[currentStatus]"
-                        :class="CAMPAIGN_STATUS_CLASSES[currentStatus]"
+            <Button
+                v-if="props.campaign.can_retry_failed"
+                as-child
+                variant="outline"
+            >
+                <Link :href="create({ query: { lead_ids: retryLeadIds } })">
+                    Tentar novamente com falhas
+                </Link>
+            </Button>
+            <CampaignStatusPill :status="currentStatus" />
+        </template>
+
+        <section
+            class="flex flex-col gap-4 rounded-lg border bg-card p-5"
+            aria-label="Resumo da campanha"
+        >
+            <CampaignProgressBar
+                :campaign-id="props.campaign.id"
+                :initial-progress="props.progress"
+                @update="handleProgressUpdate"
+            />
+
+            <dl class="flex flex-wrap gap-x-12 gap-y-4">
+                <div class="flex flex-col">
+                    <dd class="text-[28px] leading-[34px] font-bold">
+                        {{ liveProgress.total }}
+                    </dd>
+                    <dt class="text-sm text-muted-foreground">Destinatários</dt>
+                </div>
+                <div class="flex flex-col">
+                    <dd class="text-[28px] leading-[34px] font-bold">
+                        {{ liveProgress.sent }}
+                    </dd>
+                    <dt class="text-sm text-muted-foreground">Enviadas</dt>
+                </div>
+                <div class="flex flex-col">
+                    <dd
+                        class="text-[28px] leading-[34px] font-bold text-danger"
                     >
-                        {{ CAMPAIGN_STATUS_LABELS[currentStatus] }}
-                    </Badge>
-                    <p
-                        v-if="startedAtLabel"
-                        class="text-xs text-muted-foreground"
+                        {{ liveProgress.failed }}
+                    </dd>
+                    <dt class="text-sm text-muted-foreground">Falharam</dt>
+                </div>
+                <div class="flex flex-col">
+                    <dd
+                        class="text-[28px] leading-[34px] font-bold text-muted-foreground"
                     >
-                        Executada em {{ startedAtLabel }}
+                        {{ liveProgress.pending }}
+                    </dd>
+                    <dt class="text-sm text-muted-foreground">Pendentes</dt>
+                </div>
+                <div class="flex flex-col">
+                    <dd class="text-[28px] leading-[34px] font-bold">
+                        {{ successRate }}%
+                    </dd>
+                    <dt class="text-sm text-muted-foreground">
+                        Taxa de sucesso
+                    </dt>
+                </div>
+            </dl>
+
+            <p v-if="executionDuration" class="text-sm text-muted-foreground">
+                Tempo de execução: {{ executionDuration }}
+            </p>
+        </section>
+
+        <section class="flex flex-col gap-3">
+            <h2 class="text-lg leading-6 font-[650] tracking-tight">
+                Destinatários
+            </h2>
+
+            <CampaignRecipientsFilterBar
+                v-model:search="filters.search"
+                v-model:status="filters.status"
+            />
+
+            <DataTable
+                caption="Destinatários"
+                :columns="recipientColumns"
+                :rows="recipients.data"
+                row-key="id"
+            >
+                <template #cell-phone="{ row }">
+                    {{ formatPhoneDisplay(row.phone) }}
+                </template>
+                <template #cell-rendered_content="{ row }">
+                    <p class="line-clamp-2">
+                        {{ row.rendered_content || '—' }}
                     </p>
-                </div>
-            </div>
-        </div>
-
-        <Card>
-            <CardHeader class="flex flex-row items-center justify-between">
-                <CardTitle>Resumo</CardTitle>
-                <Button
-                    v-if="props.campaign.can_retry_failed"
-                    as-child
-                    variant="outline"
-                    size="sm"
-                    class="rounded-full"
-                >
-                    <Link :href="create({ query: { lead_ids: retryLeadIds } })">
-                        Tentar novamente com falhas
-                    </Link>
-                </Button>
-            </CardHeader>
-            <CardContent class="flex flex-col gap-4">
-                <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    <div
-                        class="rounded-xl border border-border p-4 text-center"
-                    >
-                        <p class="text-2xl font-semibold text-foreground">
-                            {{ liveProgress.total }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            Destinatários
-                        </p>
+                </template>
+                <template #cell-status="{ row }">
+                    <div class="flex flex-col items-start gap-1">
+                        <CampaignRecipientStatusBadge :status="row.status" />
+                        <span
+                            v-if="row.status === 'failed' && row.error_code"
+                            class="text-[13px] text-danger"
+                        >
+                            {{ PULSE_WPP_ERROR_CODE_LABELS[row.error_code] }}
+                        </span>
                     </div>
-                    <div
-                        class="rounded-xl border border-success/40 bg-success/10 p-4 text-center"
-                    >
-                        <p class="text-2xl font-semibold text-foreground">
-                            {{ liveProgress.sent }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">Enviadas</p>
+                </template>
+                <template #cell-actions="{ row }">
+                    <div class="flex justify-end">
+                        <CampaignRecipientMessageDialog :recipient="row" />
                     </div>
-                    <div
-                        class="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-center"
-                    >
-                        <p class="text-2xl font-semibold text-foreground">
-                            {{ liveProgress.failed }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">Falharam</p>
-                    </div>
-                    <div
-                        class="rounded-xl border border-primary/40 bg-primary/10 p-4 text-center"
-                    >
-                        <p class="text-2xl font-semibold text-foreground">
-                            {{ successRate }}%
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            Taxa de sucesso
-                        </p>
-                    </div>
-                </div>
+                </template>
+                <template #empty>
+                    <p class="text-center text-muted-foreground">
+                        Nenhum destinatário encontrado.
+                    </p>
+                </template>
+            </DataTable>
 
-                <p
-                    v-if="executionDuration"
-                    class="text-sm text-muted-foreground"
-                >
-                    Tempo de execução: {{ executionDuration }}
-                </p>
-            </CardContent>
-        </Card>
-
-        <Card>
-            <CardHeader>
-                <CardTitle>Desempenho</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <CampaignProgressBar
-                    :campaign-id="props.campaign.id"
-                    :initial-progress="props.progress"
-                    @update="handleProgressUpdate"
-                />
-            </CardContent>
-        </Card>
-
-        <Card>
-            <CardHeader>
-                <CardTitle>Destinatários</CardTitle>
-            </CardHeader>
-            <CardContent class="flex flex-col gap-4">
-                <CampaignRecipientsFilterBar
-                    v-model:search="filters.search"
-                    v-model:status="filters.status"
-                />
-
-                <div class="overflow-x-auto rounded-xl border border-border">
-                    <table class="w-full text-left text-sm">
-                        <thead>
-                            <tr
-                                class="border-b border-border bg-muted text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                            >
-                                <th class="px-4 py-3 font-semibold">Nome</th>
-                                <th class="px-4 py-3 font-semibold">
-                                    Telefone
-                                </th>
-                                <th class="px-4 py-3 font-semibold">
-                                    Mensagem
-                                </th>
-                                <th class="px-4 py-3 font-semibold">Status</th>
-                                <th class="px-4 py-3 font-semibold">Ações</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-if="recipients.data.length === 0"
-                                class="border-b border-border/60"
-                            >
-                                <td
-                                    colspan="5"
-                                    class="px-4 py-8 text-center text-muted-foreground"
-                                >
-                                    Nenhum destinatário encontrado.
-                                </td>
-                            </tr>
-                            <tr
-                                v-for="recipient in recipients.data"
-                                :key="recipient.id"
-                                class="border-b border-border/60"
-                            >
-                                <td class="px-4 py-3 font-medium">
-                                    {{ recipient.company_name }}
-                                </td>
-                                <td class="px-4 py-3 text-muted-foreground">
-                                    {{ formatPhoneDisplay(recipient.phone) }}
-                                </td>
-                                <td
-                                    class="max-w-xs truncate px-4 py-3 text-muted-foreground"
-                                >
-                                    {{ recipient.rendered_content || '—' }}
-                                </td>
-                                <td class="px-4 py-3">
-                                    <div class="flex flex-col gap-1">
-                                        <CampaignRecipientStatusBadge
-                                            :status="recipient.status"
-                                        />
-                                        <span
-                                            v-if="
-                                                recipient.status === 'failed' &&
-                                                recipient.error_code
-                                            "
-                                            class="text-xs text-destructive"
-                                        >
-                                            {{
-                                                PULSE_WPP_ERROR_CODE_LABELS[
-                                                    recipient.error_code
-                                                ]
-                                            }}
-                                        </span>
-                                    </div>
-                                </td>
-                                <td class="px-4 py-3">
-                                    <CampaignRecipientMessageDialog
-                                        :recipient="recipient"
-                                    />
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <LeadsPagination
-                    :current-page="recipients.current_page"
-                    :last-page="recipients.last_page"
-                    @change="goToPage"
-                />
-            </CardContent>
-        </Card>
-    </div>
+            <LeadsPagination
+                :current-page="recipients.current_page"
+                :last-page="recipients.last_page"
+                @change="goToPage"
+            />
+        </section>
+    </PageFrame>
 </template>

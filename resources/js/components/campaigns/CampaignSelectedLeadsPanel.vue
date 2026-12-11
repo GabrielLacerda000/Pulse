@@ -39,18 +39,18 @@ function remove(leadId: number) {
                 <li
                     v-for="lead in selectedLeads"
                     :key="lead.id"
-                    class="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted"
+                    class="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-secondary"
                 >
                     <span class="truncate font-medium">{{
                         lead.company_name
                     }}</span>
                     <button
                         type="button"
-                        class="shrink-0 rounded-sm p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                        class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
                         :title="`Remover ${lead.company_name}`"
                         @click="remove(lead.id)"
                     >
-                        <X class="size-3.5" />
+                        <X class="size-4" />
                     </button>
                 </li>
             </ul>

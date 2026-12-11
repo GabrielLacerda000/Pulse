@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Badge } from '@/components/ui/badge';
+import StatusPill from '@/components/StatusPill.vue';
 import { formatDay } from '@/composables/useCadenceSummary';
 import type { DueFollowUp } from '@/types';
 
@@ -9,11 +9,11 @@ defineProps<{
 </script>
 
 <template>
-    <Badge :variant="followUp.is_overdue ? 'destructive' : 'secondary'">
+    <StatusPill :tone="followUp.is_overdue ? 'danger' : 'neutral'">
         {{
             followUp.is_overdue
                 ? `Atrasado desde ${formatDay(followUp.due_on)}`
                 : 'Para hoje'
         }}
-    </Badge>
+    </StatusPill>
 </template>

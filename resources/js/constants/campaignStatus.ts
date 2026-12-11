@@ -1,4 +1,3 @@
-import type { BadgeVariants } from '@/components/ui/badge';
 import type { CampaignStatus } from '@/types';
 
 export const CAMPAIGN_STATUS_ORDER: CampaignStatus[] = [
@@ -17,19 +16,14 @@ export const CAMPAIGN_STATUS_LABELS: Record<CampaignStatus, string> = {
     failed: 'Falhou',
 };
 
-export const CAMPAIGN_STATUS_VARIANTS: Record<
-    CampaignStatus,
-    NonNullable<BadgeVariants['variant']>
-> = {
-    draft: 'secondary',
-    running: 'outline',
-    completed: 'default',
-    partial: 'outline',
-    failed: 'destructive',
-};
+export type CampaignStatusTone =
+    'success' | 'attention' | 'danger' | 'action' | 'neutral';
 
-export const CAMPAIGN_STATUS_CLASSES: Partial<Record<CampaignStatus, string>> =
+export const CAMPAIGN_STATUS_TONES: Record<CampaignStatus, CampaignStatusTone> =
     {
-        completed: 'border-transparent bg-success-soft text-success',
-        partial: 'border-transparent bg-attention-soft text-attention',
+        draft: 'neutral',
+        running: 'action',
+        completed: 'success',
+        partial: 'attention',
+        failed: 'danger',
     };

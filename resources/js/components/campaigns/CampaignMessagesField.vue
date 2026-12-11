@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Plus, Trash2 } from '@lucide/vue';
 import { ref } from 'vue';
+import IconButton from '@/components/IconButton.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -48,7 +49,9 @@ function copyTemplate(templateId: string, templates: MessageTemplate[]) {
 <template>
     <div class="grid gap-2">
         <div class="flex items-center justify-between">
-            <Label>Mensagens ({{ messages.length }})</Label>
+            <Label class="text-sm font-semibold"
+                >Mensagens ({{ messages.length }})</Label
+            >
 
             <div class="flex items-center gap-2">
                 <Select
@@ -74,9 +77,8 @@ function copyTemplate(templateId: string, templates: MessageTemplate[]) {
 
                 <Button
                     type="button"
-                    variant="secondary"
+                    variant="outline"
                     size="sm"
-                    class="rounded-full"
                     @click="addMessage"
                 >
                     <Plus class="size-4" />
@@ -85,7 +87,7 @@ function copyTemplate(templateId: string, templates: MessageTemplate[]) {
             </div>
         </div>
 
-        <p class="text-sm text-muted-foreground">
+        <p class="text-[13px] font-medium text-muted-foreground">
             Copiar um modelo apenas preenche o texto inicial — editar a mensagem
             aqui não altera o modelo original.
         </p>
@@ -102,16 +104,14 @@ function copyTemplate(templateId: string, templates: MessageTemplate[]) {
                 placeholder="Olá {nome}, tudo bem?"
                 class="min-h-24"
             />
-            <Button
+            <IconButton
                 v-if="messages.length > 1"
                 type="button"
-                variant="ghost"
-                size="icon-sm"
-                title="Remover mensagem"
+                label="Remover mensagem"
                 @click="removeMessage(index)"
             >
-                <Trash2 class="size-4" />
-            </Button>
+                <Trash2 class="size-5" />
+            </IconButton>
         </div>
 
         <InputError :message="error" />

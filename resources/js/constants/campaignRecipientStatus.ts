@@ -11,13 +11,13 @@ export const CAMPAIGN_RECIPIENT_STATUS_LABELS: Record<
     skipped: 'Ignorada (opt-out)',
 };
 
-export const CAMPAIGN_RECIPIENT_STATUS_BADGE_CLASSES: Record<
+export const CAMPAIGN_RECIPIENT_STATUS_TONES: Record<
     CampaignRecipientStatus,
-    string
+    'success' | 'attention' | 'danger' | 'action' | 'neutral'
 > = {
-    pending: 'bg-stage-novo-soft text-stage-novo',
-    processing: 'bg-stage-contatado-soft text-stage-contatado',
-    sent: 'bg-success-soft text-success',
-    failed: 'bg-danger-soft text-danger',
-    skipped: 'bg-muted text-muted-foreground',
+    pending: 'neutral',
+    processing: 'action',
+    sent: 'success',
+    failed: 'danger',
+    skipped: 'attention',
 };

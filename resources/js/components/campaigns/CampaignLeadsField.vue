@@ -34,17 +34,19 @@ function toggleAll(checked: boolean) {
 <template>
     <div class="grid gap-2">
         <div class="flex items-center justify-between">
-            <Label>Leads ({{ selected.length }} selecionados)</Label>
+            <Label class="text-sm font-semibold"
+                >Leads ({{ selected.length }} selecionados)</Label
+            >
             <button
                 type="button"
-                class="text-sm text-muted-foreground hover:text-foreground"
+                class="min-h-8 text-sm font-semibold text-action-text underline-offset-4 hover:underline"
                 @click="toggleAll(!allSelected)"
             >
                 {{ allSelected ? 'Desmarcar todos' : 'Selecionar todos' }}
             </button>
         </div>
 
-        <div class="max-h-64 overflow-y-auto rounded-md border border-border">
+        <div class="max-h-64 overflow-y-auto rounded-lg border bg-card">
             <p
                 v-if="leads.length === 0"
                 class="px-3 py-4 text-sm text-muted-foreground"
@@ -54,7 +56,7 @@ function toggleAll(checked: boolean) {
             <label
                 v-for="lead in leads"
                 :key="lead.id"
-                class="flex cursor-pointer items-center gap-3 border-b border-border/60 px-3 py-2 text-sm last:border-b-0 hover:bg-muted"
+                class="flex min-h-11 cursor-pointer items-center gap-3 border-b border-border/60 px-3 py-2.5 text-sm last:border-b-0 hover:bg-secondary"
             >
                 <Checkbox
                     :model-value="selected.includes(lead.id)"

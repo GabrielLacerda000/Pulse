@@ -1,63 +1,44 @@
 <script setup lang="ts">
-import { Form } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
 import { Trash2 } from '@lucide/vue';
-import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
+import { ref } from 'vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import IconButton from '@/components/IconButton.vue';
 import { destroy } from '@/routes/campaigns';
 import type { Campaign } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     campaign: Campaign;
 }>();
+
+const open = ref(false);
+const processing = ref(false);
+
+function remove() {
+    router.delete(destroy.url(props.campaign.id), {
+        preserveScroll: true,
+        onStart: () => (processing.value = true),
+        onFinish: () => (processing.value = false),
+        onSuccess: () => (open.value = false),
+    });
+}
 </script>
 
 <template>
-    <Dialog>
-        <DialogTrigger as-child>
-            <Button variant="ghost" size="icon-sm" title="Excluir">
-                <Trash2 class="size-4 text-destructive" />
-            </Button>
-        </DialogTrigger>
-        <DialogContent>
-            <DialogHeader class="space-y-3">
-                <DialogTitle>Excluir campanha?</DialogTitle>
-                <DialogDescription>
-                    Tem certeza que deseja excluir
-                    <span class="font-medium text-foreground">{{
-                        campaign.name
-                    }}</span
-                    >? Esta ação não pode ser desfeita.
-                </DialogDescription>
-            </DialogHeader>
-
-            <Form
-                v-bind="destroy.form(campaign.id)"
-                :options="{ preserveScroll: true }"
-                v-slot="{ processing }"
-            >
-                <DialogFooter class="gap-2">
-                    <DialogClose as-child>
-                        <Button variant="secondary">Cancelar</Button>
-                    </DialogClose>
-
-                    <Button
-                        type="submit"
-                        variant="destructive"
-                        :disabled="processing"
-                    >
-                        Excluir
-                    </Button>
-                </DialogFooter>
-            </Form>
-        </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+        v-model:open="open"
+        title="Excluir campanha?"
+        confirm-label="Excluir campanha"
+        :processing="processing"
+        @confirm="remove"
+    >
+        <template #trigger>
+            <IconButton label="Excluir">
+                <Trash2 class="size-5 text-destructive" />
+            </IconButton>
+        </template>
+        Tem certeza que deseja excluir
+        <span class="font-medium text-foreground">{{ campaign.name }}</span
+        >? Esta ação não pode ser desfeita.
+    </ConfirmDialog>
 </template>

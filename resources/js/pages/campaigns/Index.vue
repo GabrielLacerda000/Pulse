@@ -4,16 +4,14 @@ import { Eye, Pencil, Plus } from '@lucide/vue';
 import CampaignDeleteDialog from '@/components/campaigns/CampaignDeleteDialog.vue';
 import CampaignsFilterBar from '@/components/campaigns/CampaignsFilterBar.vue';
 import CampaignStartDialog from '@/components/campaigns/CampaignStartDialog.vue';
-import Heading from '@/components/Heading.vue';
+import CampaignStatusPill from '@/components/campaigns/CampaignStatusPill.vue';
+import type { DataTableColumn } from '@/components/DataTable.vue';
+import DataTable from '@/components/DataTable.vue';
+import IconButton from '@/components/IconButton.vue';
 import LeadsPagination from '@/components/LeadsPagination.vue';
-import { Badge } from '@/components/ui/badge';
+import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
 import { useCampaignFilters } from '@/composables/useCampaignFilters';
-import {
-    CAMPAIGN_STATUS_CLASSES,
-    CAMPAIGN_STATUS_LABELS,
-    CAMPAIGN_STATUS_VARIANTS,
-} from '@/constants/campaignStatus';
 import { dashboard } from '@/routes';
 import { create, edit, index, show } from '@/routes/campaigns';
 import type { Campaign, CampaignFilters, Paginated } from '@/types';
@@ -24,14 +22,23 @@ const props = defineProps<{
     startBlockedReason: string | null;
 }>();
 
+const breadcrumbs = [
+    { title: 'Dashboard', href: dashboard() },
+    { title: 'Campanhas', href: index() },
+];
+
 defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Dashboard', href: dashboard() },
-            { title: 'Campanhas', href: index() },
-        ],
-    },
+    layout: { panels: true },
 });
+
+const columns: DataTableColumn[] = [
+    { key: 'name', label: 'Nome', class: 'font-semibold' },
+    { key: 'status', label: 'Status' },
+    { key: 'recipients_count', label: 'Leads', class: 'text-muted-foreground' },
+    { key: 'sent_count', label: 'Enviadas', class: 'text-muted-foreground' },
+    { key: 'failed_count', label: 'Falhas', class: 'text-muted-foreground' },
+    { key: 'actions', label: 'Ações', srOnlyLabel: true, class: 'w-40' },
+];
 
 const { filters, goToPage } = useCampaignFilters(props.filters);
 </script>
@@ -39,129 +46,72 @@ const { filters, goToPage } = useCampaignFilters(props.filters);
 <template>
     <Head title="Campanhas" />
 
-    <div class="flex flex-col gap-6 p-6">
-        <div class="flex items-center justify-between">
-            <Heading
-                title="Campanhas"
-                description="Gerencie suas campanhas de disparo em massa pelo WhatsApp"
-            />
-
-            <Button as-child class="rounded-full">
+    <PageFrame
+        :breadcrumbs="breadcrumbs"
+        title="Campanhas"
+        description="Gerencie suas campanhas de disparo em massa pelo WhatsApp"
+    >
+        <template #actions>
+            <Button as-child>
                 <Link :href="create()">
                     <Plus class="size-4" />
                     Nova campanha
                 </Link>
             </Button>
-        </div>
+        </template>
 
         <CampaignsFilterBar
             v-model:search="filters.search"
             v-model:status="filters.status"
         />
 
-        <div class="overflow-x-auto rounded-xl border border-border">
-            <table class="w-full text-left text-sm">
-                <thead>
-                    <tr
-                        class="border-b border-border bg-muted text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                    >
-                        <th class="px-4 py-3 font-semibold">Nome</th>
-                        <th class="px-4 py-3 font-semibold">Status</th>
-                        <th class="px-4 py-3 font-semibold">Leads</th>
-                        <th class="px-4 py-3 font-semibold">Enviadas</th>
-                        <th class="px-4 py-3 font-semibold">Falhas</th>
-                        <th class="px-4 py-3 font-semibold">Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-if="props.campaigns.data.length === 0"
-                        class="border-b border-border/60 last:border-b-0"
-                    >
-                        <td
-                            colspan="6"
-                            class="px-4 py-8 text-center text-muted-foreground"
-                        >
-                            Nenhuma campanha cadastrada.
-                        </td>
-                    </tr>
-                    <tr
-                        v-for="campaign in props.campaigns.data"
-                        :key="campaign.id"
-                        class="border-b border-border/60 last:border-b-0"
-                    >
-                        <td class="px-4 py-3 font-medium">
-                            {{ campaign.name }}
-                        </td>
-                        <td class="px-4 py-3">
-                            <Badge
-                                :variant="
-                                    CAMPAIGN_STATUS_VARIANTS[campaign.status]
-                                "
-                                :class="
-                                    CAMPAIGN_STATUS_CLASSES[campaign.status]
-                                "
-                                >{{
-                                    CAMPAIGN_STATUS_LABELS[campaign.status]
-                                }}</Badge
-                            >
-                        </td>
-                        <td class="px-4 py-3 text-muted-foreground">
-                            {{ campaign.recipients_count }}
-                        </td>
-                        <td class="px-4 py-3 text-muted-foreground">
-                            {{ campaign.sent_count }}
-                        </td>
-                        <td class="px-4 py-3 text-muted-foreground">
-                            {{ campaign.failed_count }}
-                        </td>
-                        <td class="px-4 py-3">
-                            <div
-                                v-if="campaign.status === 'draft'"
-                                class="flex items-center gap-1"
-                            >
-                                <CampaignStartDialog
-                                    :campaign="campaign"
-                                    :blocked-reason="startBlockedReason"
-                                />
-                                <Button
-                                    as-child
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    title="Editar"
-                                >
-                                    <Link :href="edit(campaign.id)">
-                                        <Pencil class="size-4" />
-                                    </Link>
-                                </Button>
-                                <CampaignDeleteDialog :campaign="campaign" />
-                            </div>
-                            <div v-else class="flex items-center gap-1">
-                                <Button
-                                    as-child
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    title="Ver progresso"
-                                >
-                                    <Link :href="show(campaign.id)">
-                                        <Eye class="size-4" />
-                                    </Link>
-                                </Button>
-                                <CampaignDeleteDialog
-                                    v-if="campaign.status !== 'running'"
-                                    :campaign="campaign"
-                                />
-                            </div>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <DataTable
+            caption="Campanhas"
+            :columns="columns"
+            :rows="props.campaigns.data"
+            row-key="id"
+        >
+            <template #cell-status="{ row }">
+                <CampaignStatusPill :status="row.status" />
+            </template>
+            <template #cell-actions="{ row }">
+                <div class="flex items-center justify-end gap-1">
+                    <template v-if="row.status === 'draft'">
+                        <CampaignStartDialog
+                            :campaign="row"
+                            :blocked-reason="startBlockedReason"
+                        />
+                        <IconButton label="Editar" as-child>
+                            <Link :href="edit(row.id)">
+                                <Pencil class="size-5" />
+                            </Link>
+                        </IconButton>
+                        <CampaignDeleteDialog :campaign="row" />
+                    </template>
+                    <template v-else>
+                        <IconButton label="Ver progresso" as-child>
+                            <Link :href="show(row.id)">
+                                <Eye class="size-5" />
+                            </Link>
+                        </IconButton>
+                        <CampaignDeleteDialog
+                            v-if="row.status !== 'running'"
+                            :campaign="row"
+                        />
+                    </template>
+                </div>
+            </template>
+            <template #empty>
+                <p class="text-center text-muted-foreground">
+                    Nenhuma campanha cadastrada.
+                </p>
+            </template>
+        </DataTable>
 
         <LeadsPagination
             :current-page="props.campaigns.current_page"
             :last-page="props.campaigns.last_page"
             @change="goToPage"
         />
-    </div>
+    </PageFrame>
 </template>
