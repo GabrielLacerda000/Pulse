@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Form } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
     destroy,
@@ -12,6 +12,13 @@ const props = defineProps<{
     conversationId: number;
     message: Message;
 }>();
+
+const emit = defineEmits<{
+    toggled: [isAutomatedGreeting: boolean];
+}>();
+
+// Read before submitting: the response may update the message first.
+const requestedIsAutomatedGreeting = ref(false);
 
 const form = computed(() => {
     const action = props.message.is_automated_greeting ? destroy : update;
@@ -27,6 +34,10 @@ const form = computed(() => {
     <Form
         v-bind="form"
         :options="{ preserveScroll: true }"
+        @start="
+            requestedIsAutomatedGreeting = !props.message.is_automated_greeting
+        "
+        @success="emit('toggled', requestedIsAutomatedGreeting)"
         class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
         v-slot="{ processing }"
     >

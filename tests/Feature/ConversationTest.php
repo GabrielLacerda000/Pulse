@@ -49,10 +49,37 @@ describe('as a user', function () {
         $this->get(route('conversations.show', $conversation))->assertInertia(fn (Assert $page) => $page
             ->component('conversations/Show')
             ->where('conversation.id', $conversation->id)
-            ->has('messages', 3)
-            ->where('messages.0.content', 'primeira')
-            ->where('messages.1.content', 'segunda')
-            ->where('messages.2.media_label', 'Áudio recebido'));
+            ->has('messages.data', 3)
+            ->where('messages.data.0.media_label', 'Áudio recebido')
+            ->where('messages.data.1.content', 'segunda')
+            ->where('messages.data.2.content', 'primeira'));
+    });
+
+    test('a long history opens on its latest messages and pages back to the older ones', function () {
+        $conversation = Conversation::factory()->create();
+
+        foreach (range(1, 60) as $number) {
+            Message::factory()->create([
+                'conversation_id' => $conversation->id,
+                'content' => "mensagem {$number}",
+                'sent_at' => now()->subMinutes(61 - $number),
+            ]);
+        }
+
+        $latest = $this->get(route('conversations.show', $conversation))->assertInertia(fn (Assert $page) => $page
+            ->has('messages.data', 50)
+            ->where('messages.data.0.content', 'mensagem 60')
+            ->where('messages.data.49.content', 'mensagem 11'));
+
+        // So a reload of the latest page updates messages instead of repeating them.
+        expect($latest->viewData('page')['matchPropsOn'])->toContain('messages.data.id');
+
+        $cursor = $latest->viewData('page')['scrollProps']['messages']['nextPage'];
+
+        $this->get(route('conversations.show', [$conversation, 'cursor' => $cursor]))->assertInertia(fn (Assert $page) => $page
+            ->has('messages.data', 10)
+            ->where('messages.data.0.content', 'mensagem 10')
+            ->where('messages.data.9.content', 'mensagem 1'));
     });
 
     describe('the Agent wait', function () {

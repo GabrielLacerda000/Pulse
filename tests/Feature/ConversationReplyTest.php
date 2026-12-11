@@ -34,11 +34,11 @@ test('a reply is sent through the gateway and appears in the history', function 
     Http::assertSent(fn (Request $request) => $request['phone'] === '5582999998888' && $request['message'] === 'Bom dia!');
 
     $this->get(route('conversations.show', $conversation))->assertInertia(fn (Assert $page) => $page
-        ->has('messages', 1)
-        ->where('messages.0.content', 'Bom dia!')
-        ->where('messages.0.direction', MessageDirection::OUTBOUND->value)
-        ->where('messages.0.author', MessageAuthor::USER->value)
-        ->where('messages.0.status', MessageStatus::SENT->value));
+        ->has('messages.data', 1)
+        ->where('messages.data.0.content', 'Bom dia!')
+        ->where('messages.data.0.direction', MessageDirection::OUTBOUND->value)
+        ->where('messages.data.0.author', MessageAuthor::USER->value)
+        ->where('messages.data.0.status', MessageStatus::SENT->value));
 
     expect(Message::sole()->whatsapp_message_id)->toBe('3EB0REPLY')
         ->and($conversation->fresh()->last_message_at->isToday())->toBeTrue();
@@ -55,9 +55,9 @@ test('a send failure is visible on the message', function () {
     $this->post(route('conversations.messages.store', $conversation), ['content' => 'Bom dia!'])->assertRedirect();
 
     $this->get(route('conversations.show', $conversation))->assertInertia(fn (Assert $page) => $page
-        ->where('messages.0.content', 'Bom dia!')
-        ->where('messages.0.status', MessageStatus::FAILED->value)
-        ->where('messages.0.error_code', PulseWppErrorCode::MESSAGE_SEND_FAILED->value));
+        ->where('messages.data.0.content', 'Bom dia!')
+        ->where('messages.data.0.status', MessageStatus::FAILED->value)
+        ->where('messages.data.0.error_code', PulseWppErrorCode::MESSAGE_SEND_FAILED->value));
 
     expect($lead->fresh()->status)->toBe(LeadStatus::NEW);
 });
