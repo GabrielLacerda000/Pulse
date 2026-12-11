@@ -93,94 +93,96 @@ const filteredLeads = computed(() =>
 </script>
 
 <template>
-    <FormSection
-        title="Campanha"
-        description="O nome é só para você; o intervalo espaça os envios para reduzir o risco de bloqueio."
-    >
-        <FormField
-            v-slot="{ id, invalid, describedBy }"
-            label="Nome da campanha"
-            for="name"
-            :error="errors.name"
+    <div class="[&>section:last-child]:border-b">
+        <FormSection
+            title="Campanha"
+            description="O nome é só para você; o intervalo espaça os envios para reduzir o risco de bloqueio."
         >
-            <Input
-                :id="id"
-                name="name"
-                :default-value="campaign.name ?? ''"
-                required
-                placeholder="Prospecção agosto"
-                :aria-invalid="invalid"
-                :aria-describedby="describedBy"
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="Nome da campanha"
+                for="name"
+                :error="errors.name"
+            >
+                <Input
+                    :id="id"
+                    name="name"
+                    :default-value="campaign.name ?? ''"
+                    required
+                    placeholder="Prospecção agosto"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+            </FormField>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+                <FormField
+                    v-slot="{ id, invalid, describedBy }"
+                    label="Intervalo mínimo (segundos)"
+                    for="delay_min_seconds"
+                    :error="errors.delay_min_seconds"
+                >
+                    <Input
+                        :id="id"
+                        name="delay_min_seconds"
+                        type="number"
+                        min="30"
+                        required
+                        :default-value="campaign.delay_min_seconds ?? 30"
+                        :aria-invalid="invalid"
+                        :aria-describedby="describedBy"
+                    />
+                </FormField>
+
+                <FormField
+                    v-slot="{ id, invalid, describedBy }"
+                    label="Intervalo máximo (segundos)"
+                    for="delay_max_seconds"
+                    :error="errors.delay_max_seconds"
+                >
+                    <Input
+                        :id="id"
+                        name="delay_max_seconds"
+                        type="number"
+                        min="30"
+                        required
+                        :default-value="campaign.delay_max_seconds ?? 90"
+                        :aria-invalid="invalid"
+                        :aria-describedby="describedBy"
+                    />
+                </FormField>
+            </div>
+        </FormSection>
+
+        <FormSection
+            title="Destinatários"
+            description="Filtre e marque os leads que vão receber a campanha."
+        >
+            <LeadsFilterBar
+                v-model:search="leadFilters.search"
+                v-model:status="leadFilters.status"
+                v-model:category="leadFilters.category"
+                v-model:city="leadFilters.city"
+                v-model:phone="leadFilters.phone"
+                :filter-options="filterOptions"
             />
-        </FormField>
 
-        <div class="grid gap-4 sm:grid-cols-2">
-            <FormField
-                v-slot="{ id, invalid, describedBy }"
-                label="Intervalo mínimo (segundos)"
-                for="delay_min_seconds"
-                :error="errors.delay_min_seconds"
-            >
-                <Input
-                    :id="id"
-                    name="delay_min_seconds"
-                    type="number"
-                    min="30"
-                    required
-                    :default-value="campaign.delay_min_seconds ?? 30"
-                    :aria-invalid="invalid"
-                    :aria-describedby="describedBy"
-                />
-            </FormField>
+            <CampaignLeadsField
+                v-model="selectedLeadIds"
+                :leads="filteredLeads"
+                :error="errors.lead_ids"
+            />
+        </FormSection>
 
-            <FormField
-                v-slot="{ id, invalid, describedBy }"
-                label="Intervalo máximo (segundos)"
-                for="delay_max_seconds"
-                :error="errors.delay_max_seconds"
-            >
-                <Input
-                    :id="id"
-                    name="delay_max_seconds"
-                    type="number"
-                    min="30"
-                    required
-                    :default-value="campaign.delay_max_seconds ?? 90"
-                    :aria-invalid="invalid"
-                    :aria-describedby="describedBy"
-                />
-            </FormField>
-        </div>
-    </FormSection>
-
-    <FormSection
-        title="Destinatários"
-        description="Filtre e marque os leads que vão receber a campanha."
-    >
-        <LeadsFilterBar
-            v-model:search="leadFilters.search"
-            v-model:status="leadFilters.status"
-            v-model:category="leadFilters.category"
-            v-model:city="leadFilters.city"
-            v-model:phone="leadFilters.phone"
-            :filter-options="filterOptions"
-        />
-
-        <CampaignLeadsField
-            v-model="selectedLeadIds"
-            :leads="filteredLeads"
-            :error="errors.lead_ids"
-        />
-    </FormSection>
-
-    <FormSection
-        title="Mensagens"
-        description="Cada envio usa uma das mensagens. Use {nome} e {cidade} para personalizar."
-    >
-        <CampaignMessagesField
-            v-model="messages"
-            :message-templates="messageTemplates"
-            :error="errors.messages"
-        />
-    </FormSection>
+        <FormSection
+            title="Mensagens"
+            description="Cada envio usa uma das mensagens. Use {nome} e {cidade} para personalizar."
+        >
+            <CampaignMessagesField
+                v-model="messages"
+                :message-templates="messageTemplates"
+                :error="errors.messages"
+            />
+        </FormSection>
+    </div>
 </template>

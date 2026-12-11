@@ -1,3 +1,4 @@
+import type { StatusPillTone } from '@/components/StatusPill.vue';
 import type { CampaignStatus } from '@/types';
 
 export const CAMPAIGN_STATUS_ORDER: CampaignStatus[] = [
@@ -16,14 +17,10 @@ export const CAMPAIGN_STATUS_LABELS: Record<CampaignStatus, string> = {
     failed: 'Falhou',
 };
 
-export type CampaignStatusTone =
-    'success' | 'attention' | 'danger' | 'action' | 'neutral';
-
-export const CAMPAIGN_STATUS_TONES: Record<CampaignStatus, CampaignStatusTone> =
-    {
-        draft: 'neutral',
-        running: 'action',
-        completed: 'success',
-        partial: 'attention',
-        failed: 'danger',
-    };
+export const CAMPAIGN_STATUS_TONES: Record<CampaignStatus, StatusPillTone> = {
+    draft: 'neutral',
+    running: 'action',
+    completed: 'success',
+    partial: 'attention',
+    failed: 'danger',
+};

@@ -1,3 +1,4 @@
+import type { StatusPillTone } from '@/components/StatusPill.vue';
 import type { CampaignRecipientStatus } from '@/types';
 
 export const CAMPAIGN_RECIPIENT_STATUS_LABELS: Record<
@@ -13,7 +14,7 @@ export const CAMPAIGN_RECIPIENT_STATUS_LABELS: Record<
 
 export const CAMPAIGN_RECIPIENT_STATUS_TONES: Record<
     CampaignRecipientStatus,
-    'success' | 'attention' | 'danger' | 'action' | 'neutral'
+    StatusPillTone
 > = {
     pending: 'neutral',
     processing: 'action',

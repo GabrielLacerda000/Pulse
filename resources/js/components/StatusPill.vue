@@ -1,7 +1,12 @@
+<script lang="ts">
+export type StatusPillTone =
+    'success' | 'attention' | 'danger' | 'action' | 'neutral';
+</script>
+
 <script setup lang="ts">
 import { computed } from 'vue';
 
-type Tone = 'success' | 'attention' | 'danger' | 'action' | 'neutral';
+type Tone = StatusPillTone;
 
 /**
  * Rounded status label with a dot. The text always carries the meaning; the

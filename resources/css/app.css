@@ -112,7 +112,6 @@
     --accent-foreground: var(--text);
     --destructive: var(--danger);
     --destructive-foreground: #ffffff;
-    --border: #d9dce3;
     --input: var(--border-strong);
     --ring: var(--action-text);
     --chart-1: var(--success);
@@ -121,8 +120,8 @@
     --chart-4: var(--stage-proposta);
     --chart-5: var(--stage-conversa);
     --radius: 12px;
-    --sidebar-background: #e8eaef;
-    --sidebar: #e8eaef;
+    --sidebar-background: var(--sidebar-surface);
+    --sidebar: var(--sidebar-surface);
     --sidebar-foreground: var(--text);
     --sidebar-primary: var(--action);
     --sidebar-primary-foreground: var(--on-action);
