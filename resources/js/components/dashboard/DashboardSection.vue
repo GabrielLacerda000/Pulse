@@ -9,12 +9,12 @@ defineProps<{
 </script>
 
 <template>
-    <section class="flex flex-col rounded-xl border border-border">
+    <section class="flex flex-col overflow-hidden rounded-lg border bg-card">
         <header
-            class="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-4 py-3"
+            class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"
         >
             <div class="flex items-center gap-2">
-                <h2 class="text-sm font-semibold">{{ title }}</h2>
+                <h2 class="text-base font-semibold">{{ title }}</h2>
                 <Badge variant="secondary">{{ count }}</Badge>
             </div>
             <slot name="action" />
@@ -26,7 +26,7 @@ defineProps<{
         >
             {{ emptyMessage }}
         </p>
-        <ul v-else class="max-h-96 divide-y divide-border/60 overflow-y-auto">
+        <ul v-else class="max-h-96 divide-y overflow-y-auto">
             <slot />
         </ul>
     </section>
