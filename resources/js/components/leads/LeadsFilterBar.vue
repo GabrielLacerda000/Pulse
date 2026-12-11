@@ -149,7 +149,7 @@ function clearFilters() {
             v-if="hasActiveFilters"
             variant="ghost"
             size="sm"
-            class="rounded-full text-muted-foreground"
+            class="text-muted-foreground"
             @click="clearFilters"
         >
             <X class="size-4" />

@@ -1,20 +1,12 @@
 <script setup lang="ts">
-import { Form } from '@inertiajs/vue3';
-import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { router } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import { bulkDestroy } from '@/routes/leads';
 
 const open = defineModel<boolean>('open', { default: false });
 
-const { ids } = defineProps<{
+const props = defineProps<{
     ids: number[];
 }>();
 
@@ -22,55 +14,37 @@ const emit = defineEmits<{
     deleted: [];
 }>();
 
-function handleSuccess() {
-    open.value = false;
-    emit('deleted');
+const processing = ref(false);
+
+function confirmDelete() {
+    if (props.ids.length === 0) {
+        return;
+    }
+
+    router.delete(bulkDestroy.url(), {
+        data: { ids: props.ids },
+        preserveScroll: true,
+        onStart: () => (processing.value = true),
+        onFinish: () => (processing.value = false),
+        onSuccess: () => {
+            open.value = false;
+            emit('deleted');
+        },
+    });
 }
 </script>
 
 <template>
-    <Dialog v-model:open="open">
-        <DialogContent>
-            <DialogHeader class="space-y-3">
-                <DialogTitle>Excluir leads selecionados?</DialogTitle>
-                <DialogDescription>
-                    Tem certeza que deseja excluir
-                    <span class="font-medium text-foreground"
-                        >{{ ids.length }} lead{{
-                            ids.length === 1 ? '' : 's'
-                        }}</span
-                    >? Esta ação não pode ser desfeita.
-                </DialogDescription>
-            </DialogHeader>
-
-            <Form
-                v-bind="bulkDestroy.form()"
-                :options="{ preserveScroll: true }"
-                :on-success="handleSuccess"
-                v-slot="{ processing }"
-            >
-                <input
-                    v-for="id in ids"
-                    :key="id"
-                    type="hidden"
-                    name="ids[]"
-                    :value="id"
-                />
-
-                <DialogFooter class="gap-2">
-                    <DialogClose as-child>
-                        <Button variant="secondary">Cancelar</Button>
-                    </DialogClose>
-
-                    <Button
-                        type="submit"
-                        variant="destructive"
-                        :disabled="processing || ids.length === 0"
-                    >
-                        Excluir
-                    </Button>
-                </DialogFooter>
-            </Form>
-        </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+        v-model:open="open"
+        title="Excluir leads selecionados?"
+        :confirm-label="ids.length === 1 ? 'Excluir lead' : 'Excluir leads'"
+        :processing="processing || ids.length === 0"
+        @confirm="confirmDelete"
+    >
+        Tem certeza que deseja excluir
+        <span class="font-medium text-foreground"
+            >{{ ids.length }} lead{{ ids.length === 1 ? '' : 's' }}</span
+        >? Esta ação não pode ser desfeita.
+    </ConfirmDialog>
 </template>
