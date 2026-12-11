@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
-import Heading from '@/components/Heading.vue';
 import MessageTemplateFormFields from '@/components/message-templates/MessageTemplateFormFields.vue';
+import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 import { index, update } from '@/routes/message-templates';
@@ -11,29 +11,29 @@ const props = defineProps<{
     messageTemplate: MessageTemplate;
 }>();
 
+const breadcrumbs = [
+        { title: 'Dashboard', href: dashboard() },
+        { title: 'Modelos de mensagem', href: index() },
+        { title: 'Editar modelo', href: '' },
+];
+
 defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Dashboard', href: dashboard() },
-            { title: 'Modelos de mensagem', href: index() },
-            { title: 'Editar modelo', href: '' },
-        ],
-    },
+    layout: { panels: true },
 });
 </script>
 
 <template>
     <Head :title="`Editar ${props.messageTemplate.name}`" />
 
-    <div class="mx-auto flex w-full max-w-xl flex-col gap-6 p-6">
-        <Heading
-            title="Editar modelo de mensagem"
-            :description="`Atualize o modelo ${props.messageTemplate.name}`"
-        />
-
+    <PageFrame
+        :breadcrumbs="breadcrumbs"
+        title="Editar modelo de mensagem"
+        :description="`Atualize o modelo ${props.messageTemplate.name}`"
+        body-class="max-w-4xl"
+    >
         <Form
             v-bind="update.form(props.messageTemplate.id)"
-            class="space-y-6"
+            class="overflow-hidden rounded-lg border bg-card"
             v-slot="{ errors, processing }"
         >
             <MessageTemplateFormFields
@@ -41,18 +41,14 @@ defineOptions({
                 :errors="errors"
             />
 
-            <div class="flex items-center gap-3">
-                <Button
-                    type="submit"
-                    :disabled="processing"
-                    class="rounded-full"
-                >
-                    Salvar alterações
-                </Button>
-                <Button as-child variant="secondary" class="rounded-full">
+            <div class="flex justify-end gap-2 bg-secondary px-4 py-3.5 md:px-6">
+                <Button as-child variant="outline">
                     <Link :href="index()">Cancelar</Link>
+                </Button>
+                <Button type="submit" :disabled="processing">
+                    Salvar alterações
                 </Button>
             </div>
         </Form>
-    </div>
+    </PageFrame>
 </template>
