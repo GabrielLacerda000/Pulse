@@ -64,7 +64,7 @@ const templateUrls = computed(() => {
         <DropdownMenuTrigger as-child>
             <Button
                 :variant="iconOnly ? 'ghost' : 'outline'"
-                :size="iconOnly ? 'icon-sm' : undefined"
+                :size="iconOnly ? 'icon-lg' : undefined"
                 :class="
                     iconOnly
                         ? 'text-success hover:bg-success-soft hover:text-success'
@@ -76,8 +76,13 @@ const templateUrls = computed(() => {
                         ? 'Abrir WhatsApp'
                         : 'Sem telefone válido para WhatsApp'
                 "
+                :aria-label="
+                    whatsappPhone
+                        ? 'Abrir WhatsApp'
+                        : 'Sem telefone válido para WhatsApp'
+                "
             >
-                <MessageCircle class="size-4" />
+                <MessageCircle :class="iconOnly ? 'size-5' : 'size-4'" />
                 <template v-if="!iconOnly">
                     Abrir WhatsApp
                     <ChevronDown class="size-4" />
