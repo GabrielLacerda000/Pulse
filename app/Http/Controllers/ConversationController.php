@@ -12,6 +12,8 @@ use Inertia\Response;
 
 class ConversationController extends Controller
 {
+    private const MESSAGES_PER_PAGE = 50;
+
     /**
      * Display the Conversations, latest activity first, or only those that need
      * the User.
@@ -34,7 +36,8 @@ class ConversationController extends Controller
     }
 
     /**
-     * Display one Conversation's history.
+     * Display one Conversation's history, newest first, a page at a time.
+     * The polling reloads the latest page, so messages are matched by id.
      */
     public function show(Request $request, Conversation $conversation, ResolveAgentWaitAction $resolveAgentWait): Response
     {
@@ -45,7 +48,11 @@ class ConversationController extends Controller
         return Inertia::render('conversations/Show', [
             'agentWait' => $resolveAgentWait->execute($conversation, $setting),
             'conversation' => $conversation->load(['lead', 'attentionRequest']),
-            'messages' => $conversation->messages()->orderBy('sent_at')->orderBy('id')->get(),
+            'messages' => Inertia::scroll(fn () => $conversation->messages()
+                ->latest('sent_at')
+                ->latest('id')
+                ->cursorPaginate(self::MESSAGES_PER_PAGE))
+                ->matchOn('data.id'),
             'suggestion' => $conversation->suggestion()->first(),
             'isOptedOut' => $conversation->lead?->isOptedOut() ?? OptOut::covers($conversation->user_id, $conversation->phone),
             'responseMode' => [
