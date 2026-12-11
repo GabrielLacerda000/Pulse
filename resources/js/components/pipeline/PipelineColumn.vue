@@ -5,7 +5,7 @@ import { VueDraggable } from 'vue-draggable-plus';
 import PipelineLeadCard from '@/components/pipeline/PipelineLeadCard.vue';
 import { Button } from '@/components/ui/button';
 import {
-    LEAD_STATUS_BADGE_CLASSES,
+    LEAD_STATUS_COLUMN_CLASSES,
     LEAD_STATUS_LABELS,
 } from '@/constants/leadStatus';
 import type { Lead, LeadStatus } from '@/types';
@@ -27,24 +27,23 @@ const expanded = ref(false);
 </script>
 
 <template>
-    <div
-        class="flex w-72 shrink-0 flex-col gap-3 rounded-xl border border-border bg-muted/40 p-3"
+    <section
+        class="flex w-72 shrink-0 flex-col gap-2 rounded-lg bg-secondary p-2"
+        :aria-label="`${LEAD_STATUS_LABELS[props.status]}: ${modelValue.length} leads`"
     >
-        <div
+        <header
             :class="[
-                'flex items-center justify-between rounded-lg px-2 py-1.5',
-                LEAD_STATUS_BADGE_CLASSES[props.status],
+                'flex items-center justify-between border-b-[3px] px-0.5 py-1',
+                LEAD_STATUS_COLUMN_CLASSES[props.status],
             ]"
         >
             <h3 class="text-sm font-semibold">
                 {{ LEAD_STATUS_LABELS[props.status] }}
             </h3>
-            <span
-                class="rounded-full bg-background/60 px-2 py-0.5 text-xs font-medium text-current"
-            >
+            <span class="text-[13px] font-medium text-muted-foreground">
                 {{ modelValue.length }}
             </span>
-        </div>
+        </header>
 
         <div
             :style="
@@ -90,5 +89,5 @@ const expanded = ref(false);
         >
             Carregar mais ({{ modelValue.length - INITIAL_VISIBLE }})
         </Button>
-    </div>
+    </section>
 </template>

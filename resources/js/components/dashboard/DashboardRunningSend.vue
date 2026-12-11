@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import ProgressMeter from '@/components/ProgressMeter.vue';
 import SendProgressSummary from '@/components/SendProgressSummary.vue';
-import { Progress } from '@/components/ui/progress';
 import { show as showCampaign } from '@/routes/campaigns';
 import { index as followUpsIndex } from '@/routes/follow-ups';
 import type { RunningSend } from '@/types';
@@ -21,8 +21,8 @@ const percentage = computed(() => {
 </script>
 
 <template>
-    <section class="flex flex-col gap-2 rounded-xl border border-border p-4">
-        <h2 class="text-sm font-semibold">Envio em andamento</h2>
+    <section class="flex flex-col gap-2 rounded-lg border bg-card p-4">
+        <h2 class="text-base font-semibold">Envio em andamento</h2>
 
         <p v-if="!runningSend" class="text-sm text-muted-foreground">
             Nenhum envio em andamento.
@@ -43,7 +43,7 @@ const percentage = computed(() => {
                         : 'Envio de follow-ups'
                 }}
             </Link>
-            <Progress :model-value="percentage" />
+            <ProgressMeter :value="percentage" label="Progresso do envio" />
             <p class="text-sm text-muted-foreground">
                 <SendProgressSummary :progress="runningSend" />
             </p>

@@ -3,16 +3,15 @@ import { Form, Head, router } from '@inertiajs/vue3';
 import { AlertTriangle, LogIn, LogOut, MessageCircle } from '@lucide/vue';
 import QrcodeVue from 'qrcode.vue';
 import { computed, onUnmounted, watch } from 'vue';
-import Heading from '@/components/Heading.vue';
+import KeyValueRow from '@/components/KeyValueRow.vue';
+import PageFrame from '@/components/PageFrame.vue';
+import StatusPill from '@/components/StatusPill.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { usePhoneMask } from '@/composables/usePhoneMask';
-import {
-    WHATSAPP_STATUS_DOT_CLASSES,
-    WHATSAPP_STATUS_LABELS,
-} from '@/constants/whatsAppStatus';
+import { WHATSAPP_STATUS_LABELS } from '@/constants/whatsAppStatus';
 import { dashboard } from '@/routes';
 import { connect, disconnect, show } from '@/routes/whatsapp';
 import type { WhatsAppConnection } from '@/types';
@@ -32,14 +31,22 @@ const formattedPhone = computed(() => {
     return `+55 ${formatPhoneDisplay(props.connection.phone)}`;
 });
 
+const breadcrumbs = [
+    { title: 'Dashboard', href: dashboard() },
+    { title: 'WhatsApp', href: show() },
+];
+
 defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Dashboard', href: dashboard() },
-            { title: 'WhatsApp', href: show() },
-        ],
-    },
+    layout: { panels: true },
 });
+
+const STATUS_TONES = {
+    connected: 'success',
+    connecting: 'attention',
+    qr_required: 'action',
+    disconnected: 'neutral',
+    logged_out: 'danger',
+} as const;
 
 const cardTitle = computed(() => {
     if (!props.connection) {
@@ -93,12 +100,12 @@ onUnmounted(clearPoll);
 <template>
     <Head title="WhatsApp" />
 
-    <div class="mx-auto flex w-full max-w-xl flex-col gap-6 p-6">
-        <Heading
-            title="WhatsApp"
-            description="Conecte e gerencie o número usado para suas campanhas."
-        />
-
+    <PageFrame
+        :breadcrumbs="breadcrumbs"
+        title="WhatsApp"
+        description="Conecte e gerencie o número usado nas suas campanhas."
+        body-class="max-w-xl"
+    >
         <Alert v-if="props.error" variant="destructive">
             <AlertTriangle />
             <AlertTitle>Não foi possível falar com o WhatsApp</AlertTitle>
@@ -108,45 +115,22 @@ onUnmounted(clearPoll);
         <template v-else-if="props.connection">
             <Card>
                 <CardHeader class="flex flex-row items-center justify-between">
-                    <CardTitle>{{ cardTitle }}</CardTitle>
-                    <div class="flex items-center gap-2">
-                        <span class="relative flex size-2.5">
-                            <span
-                                v-if="props.connection.status === 'connected'"
-                                class="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-75"
-                            />
-                            <span
-                                class="relative inline-flex size-2.5 rounded-full"
-                                :class="
-                                    WHATSAPP_STATUS_DOT_CLASSES[
-                                        props.connection.status
-                                    ]
-                                "
-                            />
-                        </span>
-                        <span
-                            class="text-sm font-medium text-muted-foreground uppercase"
-                        >
-                            {{
-                                WHATSAPP_STATUS_LABELS[props.connection.status]
-                            }}
-                        </span>
-                    </div>
+                    <CardTitle class="text-lg font-[650]">{{ cardTitle }}</CardTitle>
+                    <StatusPill :tone="STATUS_TONES[props.connection.status]">
+                        {{ WHATSAPP_STATUS_LABELS[props.connection.status] }}
+                    </StatusPill>
                 </CardHeader>
                 <CardContent class="flex flex-col gap-4">
                     <!-- Conectado -->
                     <template v-if="props.connection.status === 'connected'">
                         <div class="flex items-center gap-3">
-                            <span class="relative flex size-3">
-                                <span
-                                    class="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-75"
-                                />
-                                <span
-                                    class="relative inline-flex size-3 rounded-full bg-success"
-                                />
+                            <span
+                                class="flex size-12 items-center justify-center rounded-full bg-success-soft"
+                            >
+                                <MessageCircle class="size-6 text-success" />
                             </span>
                             <div>
-                                <p class="text-sm font-medium text-foreground">
+                                <p class="text-lg font-[650]">
                                     {{ formattedPhone }}
                                 </p>
                                 <p class="text-sm text-muted-foreground">
@@ -155,8 +139,23 @@ onUnmounted(clearPoll);
                             </div>
                         </div>
 
+                        <dl class="divide-y">
+                            <KeyValueRow label="Status">
+                                <StatusPill tone="success">Conectado</StatusPill>
+                            </KeyValueRow>
+                            <KeyValueRow
+                                label="Número"
+                                :value="formattedPhone"
+                            />
+                            <KeyValueRow
+                                label="Atualizado"
+                                value="Agora"
+                            />
+                        </dl>
+
                         <p class="text-sm text-muted-foreground">
-                            Conectado e pronto para enviar mensagens.
+                            Ao desconectar, os envios e as respostas do agente
+                            param até você conectar de novo.
                         </p>
 
                         <div class="flex justify-end">
@@ -167,7 +166,6 @@ onUnmounted(clearPoll);
                             >
                                 <Button
                                     variant="outline"
-                                    class="rounded-full"
                                     :disabled="processing"
                                 >
                                     <Spinner v-if="processing" />
@@ -200,7 +198,7 @@ onUnmounted(clearPoll);
                             class="flex flex-col items-center gap-3 py-6 text-center"
                         >
                             <div
-                                class="flex size-16 items-center justify-center rounded-full bg-muted"
+                                class="flex size-16 items-center justify-center rounded-full bg-secondary"
                             >
                                 <MessageCircle
                                     class="size-8 text-muted-foreground"
@@ -222,7 +220,7 @@ onUnmounted(clearPoll);
                                 v-slot="{ processing }"
                             >
                                 <Button
-                                    class="rounded-full"
+                                   
                                     :disabled="processing"
                                 >
                                     <Spinner v-if="processing" />
@@ -236,7 +234,7 @@ onUnmounted(clearPoll);
                     <!-- QR Code / conectando -->
                     <template v-else>
                         <div
-                            class="flex flex-col items-center gap-4 rounded-lg border border-border bg-muted/40 p-6"
+                            class="flex flex-col items-center gap-4 rounded-lg border bg-secondary p-6"
                         >
                             <div
                                 v-if="props.connection.qr"
@@ -282,7 +280,7 @@ onUnmounted(clearPoll);
                             >
                                 <Button
                                     variant="outline"
-                                    class="rounded-full"
+                                   
                                     :disabled="processing"
                                 >
                                     <Spinner v-if="processing" />
@@ -293,33 +291,6 @@ onUnmounted(clearPoll);
                     </template>
                 </CardContent>
             </Card>
-
-            <Card v-if="props.connection.status === 'connected'">
-                <CardHeader>
-                    <CardTitle class="text-base">Conexão</CardTitle>
-                </CardHeader>
-                <CardContent class="flex flex-col gap-2 text-sm">
-                    <div class="flex items-center justify-between">
-                        <span class="text-muted-foreground">Status</span>
-                        <span
-                            class="flex items-center gap-1.5 font-medium text-foreground"
-                        >
-                            <span class="size-2 rounded-full bg-success" />
-                            Conectado
-                        </span>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-muted-foreground">Número</span>
-                        <span class="font-medium text-foreground">{{
-                            formattedPhone
-                        }}</span>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-muted-foreground">Atualização</span>
-                        <span class="font-medium text-foreground">Agora</span>
-                    </div>
-                </CardContent>
-            </Card>
         </template>
-    </div>
+    </PageFrame>
 </template>

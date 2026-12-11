@@ -15,9 +15,9 @@ defineProps<{
 </script>
 
 <template>
-    <section class="flex flex-col gap-2 rounded-xl border border-border p-4">
+    <section class="flex flex-col gap-2 rounded-lg border bg-card p-4">
         <div class="flex items-center justify-between gap-2">
-            <h2 class="text-sm font-semibold">WhatsApp</h2>
+            <h2 class="text-base font-semibold">WhatsApp</h2>
             <Link :href="show()" class="text-sm font-medium hover:underline">
                 Gerenciar conexão
             </Link>
