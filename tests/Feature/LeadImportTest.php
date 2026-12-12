@@ -92,6 +92,14 @@ describe('as an authenticated user', function () {
         $response->assertSessionHasErrors('file');
     });
 
+    test('confirming without a preview warns that it expired and asks for the file again', function () {
+        $response = $this->post(route('leads.import.store'));
+
+        $response->assertRedirect(route('leads.import.create'));
+        $response->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'A pré-visualização expirou. Envie o arquivo novamente.']);
+        expect(Lead::count())->toBe(0);
+    });
+
     test('confirming an import creates new leads with status novo', function () {
         $file = fakeLeadsSpreadsheet([
             ['Clínica Nova', 'Clínica odontológica', '81999990000', 'nova@exemplo.com', 'nova.com.br', 'Sim', '@nova', 'Não', 'Recife', 'PE', 'Novo', 'Com site', '80', '4.5', '20', 'google_maps', 'https://maps.example/nova', '2026-01-10'],
