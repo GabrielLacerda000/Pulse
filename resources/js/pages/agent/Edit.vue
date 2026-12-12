@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import { BookOpen, Brain, SlidersHorizontal } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CompanyKnowledgeSection from '@/components/agent/CompanyKnowledgeSection.vue';
+import CardFooterBar from '@/components/CardFooterBar.vue';
 import FormField from '@/components/FormField.vue';
 import FormSection from '@/components/FormSection.vue';
 import PageFrame from '@/components/PageFrame.vue';
@@ -62,13 +64,22 @@ defineOptions({
         :breadcrumbs="breadcrumbs"
         title="Agente"
         description="Escolha quem responde pelo agente e como ele se apresenta"
-        body-class="max-w-4xl"
+        body-class="max-w-[944px]"
     >
         <Tabs v-model="activeTab" class="gap-4">
             <TabsList aria-label="Seções do agente">
-                <TabsTrigger value="intelligence">Inteligência</TabsTrigger>
-                <TabsTrigger value="behaviour">Comportamento</TabsTrigger>
-                <TabsTrigger value="knowledge">Conhecimento</TabsTrigger>
+                <TabsTrigger value="intelligence">
+                    <Brain class="size-[18px]" aria-hidden="true" />
+                    Inteligência
+                </TabsTrigger>
+                <TabsTrigger value="behaviour">
+                    <SlidersHorizontal class="size-[18px]" aria-hidden="true" />
+                    Comportamento
+                </TabsTrigger>
+                <TabsTrigger value="knowledge">
+                    <BookOpen class="size-[18px]" aria-hidden="true" />
+                    Conhecimento
+                </TabsTrigger>
             </TabsList>
 
             <Form
@@ -76,7 +87,7 @@ defineOptions({
                 :options="{ preserveScroll: true }"
                 :reset-on-success="['api_key']"
                 :class="[
-                    'overflow-hidden rounded-lg border bg-card',
+                    'overflow-hidden rounded-lg rounded-tl-none border bg-card',
                     activeTab === 'knowledge' && 'hidden',
                 ]"
                 v-slot="{ errors, processing }"
@@ -177,7 +188,7 @@ defineOptions({
                             v-slot="{ id, invalid, describedBy }"
                             label="Chave de API"
                             for="api_key"
-                            hint="A chave é guardada criptografada e não é exibida novamente. Deixe em branco para manter a atual; trocar de provedor exige uma nova chave."
+                            hint="A chave é guardada criptografada e não aparece de novo. Deixe em branco para manter a atual. Trocar de provedor exige uma chave nova."
                             :error="errors.api_key"
                         >
                             <PasswordInput
@@ -206,8 +217,8 @@ defineOptions({
                             <p
                                 class="text-[13px] font-medium text-muted-foreground"
                             >
-                                O teste usa as configurações salvas: salve antes
-                                de testar.
+                                O teste usa a chave já salva. Salve antes de
+                                testar.
                             </p>
                         </div>
                     </FormSection>
@@ -215,7 +226,7 @@ defineOptions({
 
                 <TabsContent value="behaviour" force-mount>
                     <FormSection
-                        title="Identidade"
+                        title="Personalidade"
                         description="Como o agente se apresenta e fala."
                     >
                         <FormField
@@ -270,7 +281,7 @@ defineOptions({
 
                     <FormSection
                         title="Respostas"
-                        description="Quando e como o agente responde."
+                        description="Quando e como o agente envia."
                     >
                         <FormField
                             v-slot="{ id, invalid, describedBy }"
@@ -323,13 +334,14 @@ defineOptions({
                     </FormSection>
                 </TabsContent>
 
-                <div class="flex justify-end bg-secondary px-4 py-3.5 md:px-6">
+                <CardFooterBar>
                     <Button type="submit" :disabled="processing">Salvar</Button>
-                </div>
+                </CardFooterBar>
             </Form>
 
             <Form
                 :id="testFormId"
+                class="hidden"
                 v-bind="test.form()"
                 :options="{ preserveScroll: true }"
             />

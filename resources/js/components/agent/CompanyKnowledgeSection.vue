@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { Form } from '@inertiajs/vue3';
+import { FileUp, Upload } from '@lucide/vue';
 import { ref } from 'vue';
+import CardFooterBar from '@/components/CardFooterBar.vue';
 import FormField from '@/components/FormField.vue';
 import FormSection from '@/components/FormSection.vue';
 import ProgressMeter from '@/components/ProgressMeter.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { update } from '@/routes/agent/knowledge';
 import { destroy, store } from '@/routes/agent/knowledge/documents';
@@ -16,13 +17,16 @@ const props = defineProps<{
 }>();
 
 const isFileTooLarge = ref(false);
+const fileName = ref('');
 
 /**
  * Checked here too: a file far over the limit is refused by PHP before the
  * request reaches validation.
  */
-function checkFileSize(event: Event): void {
+function checkFile(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0];
+
+    fileName.value = file?.name ?? '';
 
     isFileTooLarge.value =
         !!file && file.size > props.knowledge.maxPdfKilobytes * 1024;
@@ -38,7 +42,7 @@ function formatNumber(value: number): string {
         <Form
             v-bind="update.form()"
             :options="{ preserveScroll: true }"
-            class="overflow-hidden rounded-lg border bg-card"
+            class="overflow-hidden rounded-lg rounded-tl-none border bg-card"
             v-slot="{ errors, processing }"
         >
             <FormSection
@@ -83,17 +87,18 @@ function formatNumber(value: number): string {
                 </FormField>
             </FormSection>
 
-            <div class="flex justify-end bg-secondary px-4 py-3.5 md:px-6">
+            <CardFooterBar>
                 <Button type="submit" :disabled="processing">
                     Salvar texto
                 </Button>
-            </div>
+            </CardFooterBar>
         </Form>
 
         <Form
             v-bind="store.form()"
             :options="{ preserveScroll: true }"
             reset-on-success
+            :on-success="() => (fileName = '')"
             class="overflow-hidden rounded-lg border bg-card"
             v-slot="{ errors, processing }"
         >
@@ -105,23 +110,40 @@ function formatNumber(value: number): string {
                     v-slot="{ id, invalid, describedBy }"
                     label="Adicionar PDF"
                     for="knowledge_file"
-                    :hint="`Até ${knowledge.maxPdfKilobytes / 1024} MB, com texto selecionável. Apenas o texto é guardado.`"
+                    :hint="`Até ${knowledge.maxPdfKilobytes / 1024} MB, com texto selecionável. Só o texto é guardado.`"
                     :error="
                         isFileTooLarge
                             ? `O PDF passa do limite de ${knowledge.maxPdfKilobytes / 1024} MB.`
                             : errors.file
                     "
                 >
-                    <Input
-                        :id="id"
-                        name="file"
-                        type="file"
-                        accept="application/pdf,.pdf"
-                        required
-                        :aria-invalid="invalid"
-                        :aria-describedby="describedBy"
-                        @change="checkFileSize"
-                    />
+                    <!-- The invisible input covers the box, so click and drop stay native. -->
+                    <div
+                        class="relative flex min-h-11 items-center gap-3 rounded-md border border-dashed bg-card px-3.5 py-2.5 text-sm focus-within:ring-2 focus-within:ring-ring"
+                        :class="invalid ? 'border-destructive' : 'border-input'"
+                    >
+                        <FileUp class="size-5 shrink-0" aria-hidden="true" />
+                        <span
+                            class="font-semibold whitespace-nowrap text-action-text"
+                            aria-hidden="true"
+                        >
+                            Escolher arquivo
+                        </span>
+                        <span class="truncate text-muted-foreground">
+                            {{ fileName || 'Nenhum arquivo escolhido' }}
+                        </span>
+                        <input
+                            :id="id"
+                            name="file"
+                            type="file"
+                            accept="application/pdf,.pdf"
+                            required
+                            class="absolute inset-0 w-full cursor-pointer opacity-0"
+                            :aria-invalid="invalid"
+                            :aria-describedby="describedBy"
+                            @change="checkFile"
+                        />
+                    </div>
                 </FormField>
 
                 <ul v-if="knowledge.documents.length" class="space-y-3">
@@ -160,15 +182,16 @@ function formatNumber(value: number): string {
                 </ul>
             </FormSection>
 
-            <div class="flex justify-end bg-secondary px-4 py-3.5 md:px-6">
+            <CardFooterBar>
                 <Button
                     type="submit"
                     variant="outline"
                     :disabled="processing || isFileTooLarge"
                 >
+                    <Upload class="size-4" />
                     {{ processing ? 'Lendo o PDF…' : 'Enviar PDF' }}
                 </Button>
-            </div>
+            </CardFooterBar>
         </Form>
 
         <Form

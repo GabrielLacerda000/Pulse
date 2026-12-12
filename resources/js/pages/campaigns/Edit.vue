@@ -42,7 +42,7 @@ const messages = ref<string[]>([...props.campaign.messages]);
         :breadcrumbs="breadcrumbs"
         title="Editar campanha"
         :description="`Atualize os dados de ${campaign.name}`"
-        body-class="max-w-[880px]"
+        body-class="max-w-[944px]"
     >
         <Form
             v-bind="update.form(campaign.id)"

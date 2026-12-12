@@ -118,7 +118,7 @@ onUnmounted(clearPoll);
                 ? 'Conecte o número usado nas suas campanhas'
                 : 'Conecte e gerencie o número usado nas suas campanhas'
         "
-        body-class="max-w-[880px]"
+        body-class="max-w-[944px]"
     >
         <!-- Erro ao falar com o WhatsApp -->
         <section v-if="props.error" :class="cardClass">

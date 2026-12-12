@@ -90,7 +90,7 @@ function confirmStart() {
         :breadcrumbs="breadcrumbs"
         title="Nova campanha"
         description="Escolha quem recebe, a mensagem e quando enviar"
-        body-class="max-w-[880px]"
+        body-class="max-w-[944px]"
     >
         <Form
             ref="form"
