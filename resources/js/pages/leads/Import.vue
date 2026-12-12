@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import CardFooterBar from '@/components/CardFooterBar.vue';
 import FileDropArea from '@/components/FileDropArea.vue';
 import FormField from '@/components/FormField.vue';
 import LeadImportSummary from '@/components/leads/LeadImportSummary.vue';
@@ -124,24 +125,20 @@ defineOptions({
                 </div>
             </div>
 
-            <div
-                class="flex flex-wrap justify-between gap-2 border-t bg-secondary px-4 py-3.5 md:px-6"
-            >
+            <CardFooterBar class="justify-between">
                 <Button as-child variant="ghost">
                     <Link :href="index()">Cancelar</Link>
                 </Button>
                 <Button type="submit" :disabled="processing || !hasFile">
                     Continuar
                 </Button>
-            </div>
+            </CardFooterBar>
         </Form>
 
         <div v-else class="overflow-hidden rounded-lg border bg-card">
             <LeadImportSummary :preview="props.preview" />
 
-            <div
-                class="flex flex-wrap items-center justify-between gap-2 border-t bg-secondary px-4 py-3.5 md:px-6"
-            >
+            <CardFooterBar class="items-center justify-between">
                 <Button as-child variant="ghost">
                     <Link :href="index()">Cancelar</Link>
                 </Button>
@@ -159,7 +156,7 @@ defineOptions({
                         </Button>
                     </Form>
                 </div>
-            </div>
+            </CardFooterBar>
         </div>
     </PageFrame>
 </template>

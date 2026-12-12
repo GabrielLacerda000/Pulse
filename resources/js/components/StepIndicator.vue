@@ -30,7 +30,11 @@ defineProps<{
                     index < current && 'border-foreground bg-foreground',
                 ]"
             >
-                <Check v-if="index < current" class="size-4 text-card" />
+                <Check
+                    v-if="index < current"
+                    class="size-5 text-card"
+                    :stroke-width="1.75"
+                />
                 <template v-else>{{ index + 1 }}</template>
             </span>
             <span>{{ step }}</span>

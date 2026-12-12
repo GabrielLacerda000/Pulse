@@ -56,6 +56,7 @@ const counters = computed(() => [
                     <TriangleAlert
                         v-if="counter.isAlert"
                         class="size-5"
+                        :stroke-width="1.75"
                         aria-hidden="true"
                     />
                 </span>

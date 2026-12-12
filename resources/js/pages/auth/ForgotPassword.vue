@@ -4,6 +4,7 @@ import { MailCheck } from '@lucide/vue';
 import { ref, watchEffect } from 'vue';
 import FormField from '@/components/FormField.vue';
 import InputError from '@/components/InputError.vue';
+import LinkButton from '@/components/LinkButton.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
@@ -21,7 +22,7 @@ watchEffect(() => {
     if (!props.status) {
         setLayoutProps({
             title: 'Esqueci minha senha',
-            description: 'Enviamos um link para o seu e-mail.',
+            description: 'Vamos enviar um link para o seu e-mail.',
         });
 
         return;
@@ -48,7 +49,8 @@ watchEffect(() => {
         >
             <template v-if="status">
                 <MailCheck
-                    class="size-10 self-center text-primary"
+                    class="size-5 self-center text-primary"
+                    :stroke-width="1.75"
                     aria-hidden="true"
                 />
                 <p role="status" class="sr-only">{{ status }}</p>
@@ -88,8 +90,8 @@ watchEffect(() => {
             </Button>
         </Form>
 
-        <Button as-child variant="link" class="h-auto self-center p-0">
+        <LinkButton as-child class="self-center">
             <Link :href="login()">Voltar para Entrar</Link>
-        </Button>
+        </LinkButton>
     </div>
 </template>

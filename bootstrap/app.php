@@ -43,6 +43,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 return Inertia::render('Error', [
                     'status' => $response->getStatusCode(),
                     'requestId' => Context::get('request_id'),
+                    // Reloading sends a GET, which only repeats a request that was one.
+                    'canReload' => $request->isMethod('GET'),
                 ])
                     ->toResponse($request)
                     ->setStatusCode($response->getStatusCode());
