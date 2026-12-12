@@ -18,6 +18,7 @@
     "The provided two factor recovery code was invalid.": "O código de recuperação informado é inválido.",
     "This password reset link will expire in :count minutes.": "Este link de redefinição de senha expira em :count minutos.",
     "Too Many Attempts.": "Muitas tentativas. Aguarde um pouco.",
+    "Too Many Requests": "Muitas tentativas. Aguarde um pouco e tente de novo.",
     "Verify Email Address": "Confirmar e-mail",
     "Verify your email address": "Confirme seu e-mail",
     "Whoops!": "Ops!",

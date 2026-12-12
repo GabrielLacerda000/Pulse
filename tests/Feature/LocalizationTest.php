@@ -53,3 +53,16 @@ test('every framework message has a Portuguese translation', function (string $f
 
     expect(array_diff($keys($english), $keys($portuguese)))->toBeEmpty();
 })->with(['auth', 'passwords', 'validation']);
+
+test('the page shown when attempts run out is in Portuguese', function () {
+    $user = User::factory()->create();
+    $attempt = fn () => $this->post(route('login.store'), ['email' => $user->email, 'password' => 'wrong-password']);
+
+    foreach (range(1, 5) as $ignored) {
+        $attempt();
+    }
+
+    $attempt()
+        ->assertTooManyRequests()
+        ->assertSee('Muitas tentativas. Aguarde um pouco e tente de novo.');
+});

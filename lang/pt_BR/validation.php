@@ -200,6 +200,8 @@ return [
         'state' => 'estado',
         'status' => 'status',
         'steps' => 'etapas',
+        'steps.*.content' => 'texto',
+        'steps.*.day' => 'dia',
         'tone' => 'tom de voz',
         'website' => 'site',
     ],

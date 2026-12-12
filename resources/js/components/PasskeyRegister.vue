@@ -4,6 +4,7 @@ import { ref } from 'vue';
 import FormField from '@/components/FormField.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { translatePasskeyError } from '@/lib/passkeyErrors';
 
 const emit = defineEmits<{
     success: [];
@@ -82,7 +83,7 @@ const handleCancel = () => {
             label="Nome da passkey"
             for="passkey-name"
             hint="Um nome ajuda a identificar esta passkey depois."
-            :error="error ?? undefined"
+            :error="error ? translatePasskeyError(error) : undefined"
         >
             <Input
                 :id="id"

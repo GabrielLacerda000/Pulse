@@ -7,6 +7,7 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
+import { translatePasskeyError } from '@/lib/passkeyErrors';
 
 type Props = {
     routes?: {
@@ -55,7 +56,7 @@ const { verify, isLoading, error, isSupported } = usePasskeyVerify({
             </Button>
 
             <div v-if="error" class="text-center">
-                <InputError :message="error" />
+                <InputError :message="translatePasskeyError(error)" />
             </div>
         </div>
 
