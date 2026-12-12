@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import AppearanceTabs from '@/components/AppearanceTabs.vue';
-import Heading from '@/components/Heading.vue';
+import SettingsCard from '@/components/SettingsCard.vue';
+import { dashboard } from '@/routes';
 import { edit } from '@/routes/appearance';
 
 defineOptions({
     layout: {
+        panels: true,
         breadcrumbs: [
-            {
-                title: 'Aparência',
-                href: edit(),
-            },
+            { title: 'Dashboard', href: dashboard() },
+            { title: 'Aparência', href: edit() },
         ],
     },
 });
@@ -19,14 +19,7 @@ defineOptions({
 <template>
     <Head title="Aparência" />
 
-    <h1 class="sr-only">Aparência</h1>
-
-    <div class="space-y-6">
-        <Heading
-            variant="small"
-            title="Aparência"
-            description="Escolha o tema da sua conta"
-        />
+    <SettingsCard title="Aparência" description="Escolha o tema da sua conta">
         <AppearanceTabs />
-    </div>
+    </SettingsCard>
 </template>

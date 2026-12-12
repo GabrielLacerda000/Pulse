@@ -46,12 +46,15 @@ withDefaults(
                     class="flex flex-wrap items-center justify-between gap-4"
                 >
                     <div class="min-w-0">
-                        <h1
-                            v-if="title"
-                            class="text-2xl leading-[30px] font-[650] tracking-tight"
-                        >
-                            {{ title }}
-                        </h1>
+                        <div class="flex flex-wrap items-center gap-3">
+                            <h1
+                                v-if="title"
+                                class="text-2xl leading-[30px] font-[650] tracking-tight"
+                            >
+                                {{ title }}
+                            </h1>
+                            <slot name="title-badge" />
+                        </div>
                         <p
                             v-if="description"
                             class="text-sm text-muted-foreground"

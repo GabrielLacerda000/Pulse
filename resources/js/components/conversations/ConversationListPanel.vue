@@ -6,6 +6,7 @@ import ConversationMessagePreview from '@/components/conversations/ConversationM
 import ConversationNeedsYouBadge from '@/components/conversations/ConversationNeedsYouBadge.vue';
 import LeadsPagination from '@/components/LeadsPagination.vue';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { useContentEnter } from '@/composables/useContentEnter';
 import { index, show } from '@/routes/conversations';
 import type { ConversationListItem, Paginated } from '@/types';
 
@@ -33,6 +34,10 @@ const listQuery = computed(() => {
 
     return query;
 });
+
+const { contentKey, contentClass } = useContentEnter(
+    () => `${props.filters.attention}|${props.conversations.current_page}`,
+);
 
 const filterOptions = [
     { label: 'Todas', attention: false },
@@ -90,39 +95,41 @@ function visit(attention: boolean, pageNumber = 1) {
         </div>
 
         <div class="scrollbar-subtle min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-            <p
-                v-if="props.conversations.data.length === 0"
-                class="px-4 py-8 text-center text-sm text-muted-foreground"
-            >
-                {{
-                    props.filters.attention
-                        ? 'Nenhuma conversa precisa de você.'
-                        : 'Nenhuma conversa ainda.'
-                }}
-            </p>
-            <ul v-else class="flex flex-col gap-0.5">
-                <li
-                    v-for="conversation in props.conversations.data"
-                    :key="conversation.id"
+            <div :key="contentKey" :class="contentClass">
+                <p
+                    v-if="props.conversations.data.length === 0"
+                    class="px-4 py-8 text-center text-sm text-muted-foreground"
                 >
-                    <ConversationListRow
-                        class="rounded-[10px]"
-                        :conversation="conversation"
-                        :time="conversation.last_message_at"
-                        :active="conversation.id === props.activeId"
-                        :query="listQuery"
+                    {{
+                        props.filters.attention
+                            ? 'Nenhuma conversa precisa de você.'
+                            : 'Nenhuma conversa ainda.'
+                    }}
+                </p>
+                <ul v-else class="flex flex-col gap-0.5">
+                    <li
+                        v-for="conversation in props.conversations.data"
+                        :key="conversation.id"
                     >
-                        <ConversationMessagePreview
-                            :message="conversation.latest_message"
-                        />
-                        <ConversationNeedsYouBadge
-                            v-if="conversation.attention_request"
-                            class="mt-1"
-                            :title="conversation.attention_request.reason"
-                        />
-                    </ConversationListRow>
-                </li>
-            </ul>
+                        <ConversationListRow
+                            class="rounded-[10px]"
+                            :conversation="conversation"
+                            :time="conversation.last_message_at"
+                            :active="conversation.id === props.activeId"
+                            :query="listQuery"
+                        >
+                            <ConversationMessagePreview
+                                :message="conversation.latest_message"
+                            />
+                            <ConversationNeedsYouBadge
+                                v-if="conversation.attention_request"
+                                class="mt-1"
+                                :title="conversation.attention_request.reason"
+                            />
+                        </ConversationListRow>
+                    </li>
+                </ul>
+            </div>
         </div>
 
         <LeadsPagination

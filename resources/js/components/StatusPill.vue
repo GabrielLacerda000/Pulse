@@ -5,6 +5,7 @@ export type StatusPillTone =
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import type { Component } from 'vue';
 
 type Tone = StatusPillTone;
 
@@ -15,6 +16,8 @@ type Tone = StatusPillTone;
 const props = withDefaults(
     defineProps<{
         tone?: Tone;
+        /** Replaces the dot when the state needs its own symbol. */
+        icon?: Component;
     }>(),
     { tone: 'neutral' },
 );
@@ -45,7 +48,17 @@ const dotClass = computed(() => dotClasses[props.tone]);
             toneClass,
         ]"
     >
-        <span :class="['size-2 rounded-full', dotClass]" aria-hidden="true" />
+        <component
+            :is="props.icon"
+            v-if="props.icon"
+            class="size-4"
+            aria-hidden="true"
+        />
+        <span
+            v-else
+            :class="['size-2 rounded-full', dotClass]"
+            aria-hidden="true"
+        />
         <slot />
     </span>
 </template>

@@ -25,6 +25,9 @@ class StoreCampaignRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->campaignRules();
+        return [
+            ...$this->campaignRules(),
+            'start' => ['sometimes', 'boolean'],
+        ];
     }
 }

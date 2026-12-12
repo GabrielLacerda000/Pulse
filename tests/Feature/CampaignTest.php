@@ -739,3 +739,72 @@ describe('as an authenticated user', function () {
         Queue::assertNotPushed(SendCampaignRecipientJob::class);
     });
 });
+
+describe('the campaign screens', function () {
+    beforeEach(function () {
+        $this->actingAs(User::factory()->create());
+    });
+
+    test('the list counts campaigns by status regardless of the filter', function () {
+        Campaign::factory()->count(2)->create(['status' => CampaignStatus::DRAFT]);
+        Campaign::factory()->create(['status' => CampaignStatus::COMPLETED]);
+
+        $this->get(route('campaigns.index', ['status' => 'completed']))
+            ->assertInertia(fn ($page) => $page
+                ->has('campaigns.data', 1)
+                ->where('statusCounts.draft', 2)
+                ->where('statusCounts.completed', 1)
+            );
+    });
+
+    test('the create page tells how many leads are left out', function () {
+        Lead::factory()->create(['phone' => '5581999999999']);
+        Lead::factory()->create(['phone' => null]);
+
+        $this->get(route('campaigns.create'))
+            ->assertInertia(fn ($page) => $page->where('excludedLeadsCount', 1));
+    });
+
+    test('a campaign can be created and started in one step', function () {
+        Queue::fake();
+        Http::fake([
+            'pulse-wpp.test/whatsapp/status' => Http::response(['status' => 'connected', 'phone' => '5582999999999']),
+        ]);
+        $lead = Lead::factory()->create(['phone' => '5581999999999']);
+
+        $response = $this->post(route('campaigns.store'), [
+            'name' => 'Começa já',
+            'delay_min_seconds' => 30,
+            'delay_max_seconds' => 90,
+            'lead_ids' => [$lead->id],
+            'messages' => ['Olá {nome}'],
+            'start' => true,
+        ]);
+
+        $campaign = Campaign::sole();
+        $response->assertRedirect(route('campaigns.show', $campaign));
+        expect($campaign->status)->toBe(CampaignStatus::RUNNING);
+        Queue::assertPushed(SendCampaignRecipientJob::class);
+    });
+
+    test('a blocked start keeps the new campaign as a draft', function () {
+        Queue::fake();
+        Http::fake([
+            'pulse-wpp.test/whatsapp/status' => Http::response(['status' => 'disconnected', 'phone' => null]),
+        ]);
+        $lead = Lead::factory()->create(['phone' => '5581999999999']);
+
+        $response = $this->post(route('campaigns.store'), [
+            'name' => 'Sem conexão',
+            'delay_min_seconds' => 30,
+            'delay_max_seconds' => 90,
+            'lead_ids' => [$lead->id],
+            'messages' => ['Olá {nome}'],
+            'start' => true,
+        ]);
+
+        $response->assertRedirect(route('campaigns.index'));
+        expect(Campaign::sole()->status)->toBe(CampaignStatus::DRAFT);
+        Queue::assertNothingPushed();
+    });
+});

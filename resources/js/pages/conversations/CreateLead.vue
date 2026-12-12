@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
-import Heading from '@/components/Heading.vue';
+import CardFooterBar from '@/components/CardFooterBar.vue';
 import LeadFormFields from '@/components/leads/LeadFormFields.vue';
+import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
 import { usePhoneMask } from '@/composables/usePhoneMask';
 import { dashboard } from '@/routes';
@@ -16,26 +17,26 @@ const props = defineProps<{
 
 const { toSubmittedPhone } = usePhoneMask();
 
+const breadcrumbs = [
+    { title: 'Dashboard', href: dashboard() },
+    { title: 'Conversas', href: index() },
+    { title: 'Novo contato', href: '' },
+];
+
 defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Dashboard', href: dashboard() },
-            { title: 'Conversas', href: index() },
-            { title: 'Novo contato', href: '' },
-        ],
-    },
+    layout: { panels: true },
 });
 </script>
 
 <template>
     <Head title="Novo contato" />
 
-    <div class="mx-auto flex w-full max-w-xl flex-col gap-6 p-6">
-        <Heading
-            title="Novo contato"
-            description="O contato será vinculado a esta conversa. O status inicial será Novo."
-        />
-
+    <PageFrame
+        :breadcrumbs="breadcrumbs"
+        title="Novo contato"
+        description="O contato será vinculado a esta conversa. O status inicial será Novo."
+        body-class="max-w-4xl"
+    >
         <Form
             v-bind="store.form(props.conversation.id)"
             :transform="
@@ -44,23 +45,19 @@ defineOptions({
                     phone: toSubmittedPhone(data.phone as string),
                 })
             "
-            class="space-y-6"
+            class="overflow-hidden rounded-lg border bg-card"
             v-slot="{ errors, processing }"
         >
             <LeadFormFields :lead="{ phone: props.phone }" :errors="errors" />
 
-            <div class="flex items-center gap-3">
-                <Button
-                    type="submit"
-                    :disabled="processing"
-                    class="rounded-full"
-                >
-                    Salvar contato
-                </Button>
-                <Button as-child variant="secondary" class="rounded-full">
+            <CardFooterBar>
+                <Button as-child variant="outline">
                     <Link :href="show(props.conversation.id)">Cancelar</Link>
                 </Button>
-            </div>
+                <Button type="submit" :disabled="processing">
+                    Salvar contato
+                </Button>
+            </CardFooterBar>
         </Form>
-    </div>
+    </PageFrame>
 </template>

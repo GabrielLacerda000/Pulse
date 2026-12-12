@@ -4,66 +4,69 @@ import {
     index as confirmOptions,
     store as confirmStore,
 } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyConfirmationController';
-import InputError from '@/components/InputError.vue';
+import FormField from '@/components/FormField.vue';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { store } from '@/routes/password/confirm';
 
 defineOptions({
     layout: {
-        title: 'Confirm password',
+        title: 'Confirmar senha',
         description:
-            'This is a secure area of the application. Please confirm your password before continuing.',
+            'Esta área é protegida. Confirme sua senha para continuar.',
     },
 });
 </script>
 
 <template>
-    <Head title="Confirm password" />
+    <div>
+        <Head title="Confirmar senha" />
 
-    <PasskeyVerify
-        :routes="{
-            options: confirmOptions(),
-            submit: confirmStore(),
-        }"
-        label="Confirm with passkey"
-        loading-label="Confirming..."
-        separator="Or confirm with password"
-    />
+        <PasskeyVerify
+            :routes="{
+                options: confirmOptions(),
+                submit: confirmStore(),
+            }"
+            label="Confirmar com chave de acesso"
+            loading-label="Confirmando..."
+            separator="Ou confirme com a senha"
+        />
 
-    <Form
-        v-bind="store.form()"
-        reset-on-success
-        v-slot="{ errors, processing }"
-    >
-        <div class="space-y-6">
-            <div class="grid gap-2">
-                <Label htmlFor="password">Password</Label>
+        <Form
+            v-bind="store.form()"
+            reset-on-success
+            v-slot="{ errors, processing }"
+            class="flex flex-col gap-4"
+        >
+            <FormField
+                for="password"
+                label="Senha"
+                :error="errors.password"
+                v-slot="{ id, invalid, describedBy }"
+            >
                 <PasswordInput
-                    id="password"
+                    :id="id"
                     name="password"
-                    class="mt-1 block w-full"
                     required
-                    autocomplete="current-password"
                     autofocus
+                    autocomplete="current-password"
+                    placeholder="Sua senha"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
                 />
+            </FormField>
 
-                <InputError :message="errors.password" />
-            </div>
-
-            <div class="flex items-center">
-                <Button
-                    class="w-full"
-                    :disabled="processing"
-                    data-test="confirm-password-button"
-                >
-                    <Spinner v-if="processing" />
-                    Confirm password
-                </Button>
-            </div>
-        </div>
-    </Form>
+            <Button
+                type="submit"
+                class="w-full"
+                :disabled="processing"
+                data-test="confirm-password-button"
+            >
+                <Spinner v-if="processing" />
+                Confirmar senha
+            </Button>
+        </Form>
+    </div>
 </template>

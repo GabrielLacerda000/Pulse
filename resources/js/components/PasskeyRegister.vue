@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { usePasskeyRegister } from '@laravel/passkeys/vue';
 import { ref } from 'vue';
-import InputError from '@/components/InputError.vue';
+import FormField from '@/components/FormField.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { translatePasskeyError } from '@/lib/passkeyErrors';
 
 const emit = defineEmits<{
     success: [];
@@ -29,7 +29,7 @@ const getDefaultPasskeyName = () => {
         { pattern: /Windows/, name: 'Windows' },
     ].find(({ pattern }) => pattern.test(ua))?.name;
 
-    return [browser, os].filter(Boolean).join(' on ') || '';
+    return [browser, os].filter(Boolean).join(' no ') || '';
 };
 
 const name = ref(getDefaultPasskeyName());
@@ -64,33 +64,39 @@ const handleCancel = () => {
         Este navegador não oferece suporte a passkeys.
     </div>
 
-    <Button v-else-if="!showForm" variant="outline" @click="showForm = true">
+    <Button
+        v-else-if="!showForm"
+        variant="outline"
+        class="w-fit"
+        @click="showForm = true"
+    >
         Adicionar passkey
     </Button>
 
     <form
         v-else
         @submit="handleSubmit"
-        class="space-y-4 rounded-lg border border-border bg-muted/50 p-4"
+        class="flex flex-col gap-4 rounded-md border bg-secondary p-4"
     >
-        <div class="grid gap-2">
-            <Label for="passkey-name">Nome da passkey</Label>
+        <FormField
+            v-slot="{ id, invalid, describedBy }"
+            label="Nome da passkey"
+            for="passkey-name"
+            hint="Um nome ajuda a identificar esta passkey depois."
+            :error="error ? translatePasskeyError(error) : undefined"
+        >
             <Input
-                id="passkey-name"
+                :id="id"
                 type="text"
                 v-model="name"
                 placeholder="Ex.: MacBook, iPhone"
-                class="mt-1 block w-full border-foreground/20"
                 autofocus
+                :aria-invalid="invalid"
+                :aria-describedby="describedBy"
             />
-            <p class="text-xs text-muted-foreground">
-                Um nome ajuda a identificar esta passkey depois.
-            </p>
-        </div>
+        </FormField>
 
-        <InputError v-if="error" :message="error" />
-
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
             <Button type="submit" :disabled="isLoading || !name.trim()">
                 {{ isLoading ? 'Registrando...' : 'Registrar passkey' }}
             </Button>

@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import InputError from '@/components/InputError.vue';
+import { Form, Head, Link } from '@inertiajs/vue3';
+import FormField from '@/components/FormField.vue';
+import LinkButton from '@/components/LinkButton.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
-import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { login } from '@/routes';
 import { store } from '@/routes/register';
@@ -16,99 +15,111 @@ defineProps<{
 
 defineOptions({
     layout: {
-        title: 'Create an account',
-        description: 'Enter your details below to create your account',
+        title: 'Criar conta',
+        description: 'Preencha os seus dados para começar.',
     },
 });
 </script>
 
 <template>
-    <Head title="Register" />
+    <div>
+        <Head title="Criar conta" />
 
-    <Form
-        v-bind="store.form()"
-        :reset-on-success="['password', 'password_confirmation']"
-        v-slot="{ errors, processing }"
-        class="flex flex-col gap-6"
-    >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="name">Name</Label>
+        <Form
+            v-bind="store.form()"
+            :reset-on-success="['password', 'password_confirmation']"
+            v-slot="{ errors, processing }"
+            class="flex flex-col gap-4"
+        >
+            <FormField
+                for="name"
+                label="Nome"
+                :error="errors.name"
+                v-slot="{ id, invalid, describedBy }"
+            >
                 <Input
-                    id="name"
+                    :id="id"
                     type="text"
+                    name="name"
                     required
                     autofocus
-                    :tabindex="1"
                     autocomplete="name"
-                    name="name"
-                    placeholder="Full name"
+                    placeholder="Seu nome completo"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
                 />
-                <InputError :message="errors.name" />
-            </div>
+            </FormField>
 
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
+            <FormField
+                for="email"
+                label="E-mail"
+                :error="errors.email"
+                v-slot="{ id, invalid, describedBy }"
+            >
                 <Input
-                    id="email"
+                    :id="id"
                     type="email"
-                    required
-                    :tabindex="2"
-                    autocomplete="email"
                     name="email"
-                    placeholder="email@example.com"
-                />
-                <InputError :message="errors.email" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="password">Password</Label>
-                <PasswordInput
-                    id="password"
                     required
-                    :tabindex="3"
-                    autocomplete="new-password"
+                    autocomplete="email"
+                    placeholder="voce@empresa.com.br"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+            </FormField>
+
+            <FormField
+                for="password"
+                label="Senha"
+                :error="errors.password"
+                v-slot="{ id, invalid, describedBy }"
+            >
+                <PasswordInput
+                    :id="id"
                     name="password"
-                    placeholder="Password"
-                    :passwordrules="passwordRules"
-                />
-                <InputError :message="errors.password" />
-            </div>
-
-            <div class="grid gap-2">
-                <Label for="password_confirmation">Confirm password</Label>
-                <PasswordInput
-                    id="password_confirmation"
                     required
-                    :tabindex="4"
                     autocomplete="new-password"
-                    name="password_confirmation"
-                    placeholder="Confirm password"
+                    placeholder="Sua senha"
                     :passwordrules="passwordRules"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
                 />
-                <InputError :message="errors.password_confirmation" />
-            </div>
+            </FormField>
+
+            <FormField
+                for="password_confirmation"
+                label="Confirmar senha"
+                :error="errors.password_confirmation"
+                v-slot="{ id, invalid, describedBy }"
+            >
+                <PasswordInput
+                    :id="id"
+                    name="password_confirmation"
+                    required
+                    autocomplete="new-password"
+                    placeholder="Repita a senha"
+                    :passwordrules="passwordRules"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+            </FormField>
 
             <Button
                 type="submit"
-                class="mt-2 w-full"
-                tabindex="5"
+                class="w-full"
                 :disabled="processing"
                 data-test="register-user-button"
             >
                 <Spinner v-if="processing" />
-                Create account
+                Criar conta
             </Button>
-        </div>
 
-        <div class="text-center text-sm text-muted-foreground">
-            Already have an account?
-            <TextLink
-                :href="login()"
-                class="underline underline-offset-4"
-                :tabindex="6"
-                >Log in</TextLink
-            >
-        </div>
-    </Form>
+            <p class="text-center text-sm text-muted-foreground">
+                Já tem conta?
+                <LinkButton as-child>
+                    <Link :href="login()">Entrar</Link>
+                </LinkButton>
+            </p>
+        </Form>
+    </div>
 </template>

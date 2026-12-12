@@ -53,6 +53,7 @@ const isExpanded = computed(() => isOpen.value || state.value === 'collapsed');
                     <SidebarMenuItem v-for="item in items" :key="item.title">
                         <SidebarMenuButton
                             as-child
+                            class="text-muted-foreground hover:bg-foreground/5 hover:text-foreground active:bg-foreground/10 active:text-foreground data-[active=true]:bg-foreground/10 data-[active=true]:text-foreground data-[active=true]:shadow-none"
                             :is-active="isCurrentUrl(item.href)"
                             :tooltip="item.title"
                         >

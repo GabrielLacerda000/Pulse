@@ -2,7 +2,6 @@
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import CampaignFormFields from '@/components/campaigns/CampaignFormFields.vue';
-import CampaignSelectedLeadsPanel from '@/components/campaigns/CampaignSelectedLeadsPanel.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
@@ -17,6 +16,7 @@ import type {
 const props = defineProps<{
     campaign: CampaignForEdit;
     leads: Lead[];
+    excludedLeadsCount: number;
     filterOptions: LeadFilterOptions;
     messageTemplates: MessageTemplate[];
 }>();
@@ -42,43 +42,37 @@ const messages = ref<string[]>([...props.campaign.messages]);
         :breadcrumbs="breadcrumbs"
         title="Editar campanha"
         :description="`Atualize os dados de ${campaign.name}`"
+        body-class="max-w-[944px]"
     >
         <Form
             v-bind="update.form(campaign.id)"
-            class="flex flex-col gap-4 lg:grid lg:grid-cols-[1fr_300px] lg:items-start"
+            class="overflow-hidden rounded-lg border bg-card"
             v-slot="{ errors, processing }"
         >
-            <div class="overflow-hidden rounded-lg border bg-card">
-                <CampaignFormFields
-                    v-model:selected-lead-ids="selectedLeadIds"
-                    v-model:messages="messages"
-                    :campaign="campaign"
-                    :leads="leads"
-                    :filter-options="filterOptions"
-                    :message-templates="messageTemplates"
-                    :errors="errors"
-                />
-
-                <div
-                    class="flex justify-end gap-2 bg-secondary px-4 py-3.5 md:px-6"
-                >
-                    <Button as-child variant="outline">
-                        <Link :href="index()">Cancelar</Link>
-                    </Button>
-                    <Button
-                        type="submit"
-                        :disabled="processing || selectedLeadIds.length === 0"
-                    >
-                        Salvar alterações
-                    </Button>
-                </div>
-            </div>
-
-            <CampaignSelectedLeadsPanel
+            <CampaignFormFields
                 v-model:selected-lead-ids="selectedLeadIds"
+                v-model:messages="messages"
+                :campaign="campaign"
                 :leads="leads"
-                class="lg:sticky lg:top-0"
+                :filter-options="filterOptions"
+                :excluded-leads-count="excludedLeadsCount"
+                :message-templates="messageTemplates"
+                :errors="errors"
             />
+
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 bg-secondary px-4 py-3.5 md:px-6"
+            >
+                <Button as-child variant="link">
+                    <Link :href="index()">Cancelar</Link>
+                </Button>
+                <Button
+                    type="submit"
+                    :disabled="processing || selectedLeadIds.length === 0"
+                >
+                    Salvar alterações
+                </Button>
+            </div>
         </Form>
     </PageFrame>
 </template>

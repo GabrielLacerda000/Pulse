@@ -112,7 +112,7 @@ class LeadController extends Controller
 
         $lead->update($request->validated());
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Notes updated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Notas atualizadas.')]);
 
         return back();
     }

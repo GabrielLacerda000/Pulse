@@ -44,8 +44,12 @@ class LeadImportController extends Controller
         $rows = session(self::SESSION_KEY);
 
         if ($rows === null) {
-            return to_route('leads.import.create')
-                ->with('error', 'A pré-visualização expirou. Envie o arquivo novamente.');
+            Inertia::flash('toast', [
+                'type' => 'error',
+                'message' => __('A pré-visualização expirou. Envie o arquivo novamente.'),
+            ]);
+
+            return to_route('leads.import.create');
         }
 
         $summary = $action->execute($rows);

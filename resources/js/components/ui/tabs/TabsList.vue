@@ -14,7 +14,7 @@ const delegatedProps = reactiveOmit(props, "class")
   <TabsList
     data-slot="tabs-list"
     v-bind="delegatedProps"
-    :class="cn('flex gap-1 overflow-x-auto border-b border-input', props.class)"
+    :class="cn('flex gap-1 overflow-x-auto overflow-y-hidden border-b border-input', props.class)"
   >
     <slot />
   </TabsList>

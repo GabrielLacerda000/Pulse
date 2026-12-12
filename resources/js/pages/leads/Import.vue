@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
-import { Upload } from '@lucide/vue';
-import { computed } from 'vue';
-import Heading from '@/components/Heading.vue';
-import InputError from '@/components/InputError.vue';
+import { computed, ref, watch } from 'vue';
+import CardFooterBar from '@/components/CardFooterBar.vue';
+import FileDropArea from '@/components/FileDropArea.vue';
+import FormField from '@/components/FormField.vue';
 import LeadImportSummary from '@/components/leads/LeadImportSummary.vue';
+import PageFrame from '@/components/PageFrame.vue';
+import StepIndicator from '@/components/StepIndicator.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 import { index } from '@/routes/leads';
@@ -19,76 +21,142 @@ const importableCount = computed(
     () => (props.preview?.total ?? 0) - (props.preview?.invalid ?? 0),
 );
 
+const hasFile = ref(false);
+
+// The upload form is recreated empty when the preview is left behind.
+watch(
+    () => props.preview,
+    () => (hasFile.value = false),
+);
+
+/** The current export layout, in the order ParseLeadImportAction requires. */
+const expectedColumns = [
+    'Nome',
+    'Nicho',
+    'Telefone',
+    'WhatsApp provável',
+    'Site',
+    'Tem site',
+    'Instagram',
+    'E-mail',
+    'Facebook',
+    'Responsável',
+    'Resumo',
+    'Cidade',
+    'Estado',
+    'Score',
+    'Avaliação',
+    'Nº avaliações',
+    'Fonte',
+    'Google Maps',
+    'Encontrado em',
+];
+
+const breadcrumbs = [
+    { title: 'Dashboard', href: dashboard() },
+    { title: 'Leads', href: index() },
+    { title: 'Importar leads', href: create() },
+];
+
 defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Dashboard', href: dashboard() },
-            { title: 'Leads', href: index() },
-            { title: 'Importar leads', href: create() },
-        ],
-    },
+    layout: { panels: true },
 });
 </script>
 
 <template>
     <Head title="Importar leads" />
 
-    <div class="mx-auto flex w-full max-w-xl flex-col gap-6 p-6">
-        <Heading
-            title="Importar leads"
-            description="Envie uma planilha .xlsx ou .csv exportada do sistema de captação."
+    <PageFrame
+        :breadcrumbs="breadcrumbs"
+        title="Importar leads"
+        description="Traga uma lista de contatos da planilha exportada pelo sistema de captação."
+        body-class="max-w-4xl"
+    >
+        <StepIndicator
+            :steps="['Escolher arquivo', 'Conferir e importar']"
+            :current="props.preview ? 1 : 0"
         />
 
         <Form
             v-if="!props.preview"
             v-bind="previewRoute.form()"
-            class="space-y-4"
+            class="overflow-hidden rounded-lg border bg-card"
             v-slot="{ errors, processing }"
         >
-            <div class="grid gap-2">
-                <input
-                    id="file"
-                    type="file"
-                    name="file"
-                    accept=".xlsx,.csv"
-                    required
-                    class="rounded-md border border-input bg-transparent px-3 py-2 text-sm file:mr-3 file:rounded-full file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-sm file:font-medium"
-                />
-                <InputError :message="errors.file" />
+            <div class="flex flex-col gap-4 px-4 py-5 md:px-6">
+                <FormField
+                    v-slot="{ id, invalid, describedBy }"
+                    label="Planilha"
+                    for="file"
+                    :error="errors.file"
+                >
+                    <FileDropArea
+                        :id="id"
+                        name="file"
+                        accept=".xlsx,.csv,.txt"
+                        hint="Arquivo .xlsx, .csv ou .txt, até 10 MB."
+                        :invalid="invalid"
+                        :described-by="describedBy"
+                        @select="(file) => (hasFile = file !== null)"
+                    />
+                </FormField>
+
+                <div class="text-sm text-muted-foreground">
+                    <p>
+                        A primeira linha deve ter os nomes das colunas,
+                        exatamente como no arquivo exportado. Só o
+                        <strong class="text-foreground">Nome</strong> precisa
+                        estar preenchido em cada linha.
+                    </p>
+                    <details class="mt-2">
+                        <summary
+                            class="cursor-pointer font-semibold text-action-text dark:text-primary"
+                        >
+                            Ver as colunas esperadas
+                        </summary>
+                        <p class="mt-2">
+                            Nesta ordem: {{ expectedColumns.join(', ') }}.
+                        </p>
+                        <p class="mt-1">
+                            Planilhas no formato antigo da exportação (com
+                            Categoria e Criado em) também são aceitas.
+                        </p>
+                    </details>
+                </div>
             </div>
 
-            <div class="flex items-center gap-3">
-                <Button
-                    type="submit"
-                    :disabled="processing"
-                    class="rounded-full"
-                >
-                    <Upload class="size-4" />
-                    Enviar planilha
-                </Button>
-                <Button as-child variant="secondary" class="rounded-full">
+            <CardFooterBar class="justify-between">
+                <Button as-child variant="ghost">
                     <Link :href="index()">Cancelar</Link>
                 </Button>
-            </div>
+                <Button type="submit" :disabled="processing || !hasFile">
+                    Continuar
+                </Button>
+            </CardFooterBar>
         </Form>
 
-        <template v-else>
+        <div v-else class="overflow-hidden rounded-lg border bg-card">
             <LeadImportSummary :preview="props.preview" />
 
-            <div class="flex items-center gap-3">
-                <Form v-bind="store.form()" v-slot="{ processing }">
-                    <Button
-                        type="submit"
-                        :disabled="processing || importableCount === 0"
-                        class="rounded-full"
-                    >
-                        Importar {{ importableCount }} leads
-                    </Button>
-                </Form>
-                <Button as-child variant="secondary" class="rounded-full">
-                    <Link :href="create()">Escolher outro arquivo</Link>
+            <CardFooterBar class="items-center justify-between">
+                <Button as-child variant="ghost">
+                    <Link :href="index()">Cancelar</Link>
                 </Button>
-            </div>
-        </template>
-    </div>
+                <div class="flex flex-wrap gap-2">
+                    <Button as-child variant="outline">
+                        <Link :href="create()">Escolher outro arquivo</Link>
+                    </Button>
+                    <Form v-bind="store.form()" v-slot="{ processing }">
+                        <Button
+                            type="submit"
+                            :disabled="processing || importableCount === 0"
+                        >
+                            Importar {{ importableCount }}
+                            {{ importableCount === 1 ? 'lead' : 'leads' }}
+                        </Button>
+                    </Form>
+                </div>
+            </CardFooterBar>
+        </div>
+    </PageFrame>
 </template>

@@ -13,6 +13,7 @@ const props = defineProps<{
     campaign: Pick<Campaign, 'id' | 'name'>;
     blockedReason: string | null;
     labeled?: boolean;
+    contactsCount?: number;
     returnTo?: 'show';
 }>();
 
@@ -53,8 +54,9 @@ function startCampaign() {
     <ConfirmDialog
         v-else
         v-model:open="open"
-        title="Iniciar campanha?"
+        title="Iniciar a campanha agora?"
         confirm-label="Iniciar campanha"
+        cancel-label="Voltar"
         :destructive="false"
         :processing="processing"
         @confirm="startCampaign"
@@ -68,8 +70,13 @@ function startCampaign() {
                 <Play class="size-5" />
             </IconButton>
         </template>
-        Iniciar
-        <span class="font-medium text-foreground">{{ campaign.name }}</span
-        >? Isso vai começar o envio real das mensagens.
+        <span class="font-semibold text-foreground">{{ campaign.name }}</span>
+        vai enviar a mensagem<template v-if="contactsCount !== undefined">
+            para
+            <span class="font-semibold text-foreground"
+                >{{ contactsCount }}
+                {{ contactsCount === 1 ? 'contato' : 'contatos' }}</span
+            ></template
+        >. O envio é real e não pode ser desfeito.
     </ConfirmDialog>
 </template>

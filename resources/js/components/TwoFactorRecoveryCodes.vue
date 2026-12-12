@@ -4,13 +4,6 @@ import { Eye, EyeOff, LockKeyhole, RefreshCw } from '@lucide/vue';
 import { nextTick, onMounted, ref, useTemplateRef } from 'vue';
 import AlertError from '@/components/AlertError.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
 import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
 import { regenerateRecoveryCodes } from '@/routes/two-factor';
 
@@ -39,25 +32,33 @@ onMounted(async () => {
 </script>
 
 <template>
-    <Card class="w-full">
-        <CardHeader>
-            <CardTitle class="flex gap-3">
-                <LockKeyhole class="size-4" />Códigos de recuperação do 2FA
-            </CardTitle>
-            <CardDescription>
-                Os códigos de recuperação devolvem o acesso se você perder o
-                dispositivo do 2FA. Guarde-os em um gerenciador de senhas
-                seguro.
-            </CardDescription>
-        </CardHeader>
-        <CardContent>
+    <div class="rounded-md border p-4">
+        <h4 class="flex items-center gap-2 font-[650]">
+            <LockKeyhole
+                class="size-[18px] shrink-0"
+                :stroke-width="1.75"
+                aria-hidden="true"
+            />
+            Códigos de recuperação do 2FA
+        </h4>
+        <p class="mt-1 text-sm text-muted-foreground">
+            Os códigos de recuperação devolvem o acesso se você perder o
+            dispositivo do 2FA. Guarde-os em um gerenciador de senhas seguro.
+        </p>
+        <div class="mt-4">
             <div
                 class="flex flex-col gap-3 select-none sm:flex-row sm:items-center sm:justify-between"
             >
-                <Button @click="toggleRecoveryCodesVisibility" class="w-fit">
+                <Button
+                    variant="outline"
+                    class="h-auto min-h-10 w-fit max-w-full whitespace-normal"
+                    :aria-expanded="isRecoveryCodesVisible"
+                    @click="toggleRecoveryCodesVisibility"
+                >
                     <component
                         :is="isRecoveryCodesVisible ? EyeOff : Eye"
-                        class="size-4"
+                        class="size-[18px]"
+                        :stroke-width="1.75"
                     />
                     {{ isRecoveryCodesVisible ? 'Ocultar' : 'Ver' }} códigos de
                     recuperação
@@ -76,7 +77,8 @@ onMounted(async () => {
                         type="submit"
                         :disabled="processing"
                     >
-                        <RefreshCw /> Gerar novos códigos
+                        <RefreshCw class="size-[18px]" :stroke-width="1.75" />
+                        Gerar novos códigos
                     </Button>
                 </Form>
             </div>
@@ -89,12 +91,12 @@ onMounted(async () => {
                 ]"
             >
                 <div v-if="errors?.length" class="mt-6">
-                    <AlertError :errors="errors" />
+                    <AlertError title="Algo deu errado." :errors="errors" />
                 </div>
                 <div v-else class="mt-3 space-y-3">
                     <div
                         ref="recoveryCodeSectionRef"
-                        class="grid gap-1 rounded-lg bg-muted p-4 font-mono text-sm"
+                        class="grid gap-1 rounded-md bg-muted p-4 font-mono text-sm break-all"
                     >
                         <div v-if="!recoveryCodesList.length" class="space-y-2">
                             <div
@@ -111,7 +113,7 @@ onMounted(async () => {
                             {{ code }}
                         </div>
                     </div>
-                    <p class="text-xs text-muted-foreground select-none">
+                    <p class="text-[13px] text-muted-foreground select-none">
                         Cada código de recuperação vale uma única vez e some
                         depois de usado. Se precisar de mais, clique em
                         <span class="font-bold">Gerar novos códigos</span>
@@ -119,6 +121,6 @@ onMounted(async () => {
                     </p>
                 </div>
             </div>
-        </CardContent>
-    </Card>
+        </div>
+    </div>
 </template>

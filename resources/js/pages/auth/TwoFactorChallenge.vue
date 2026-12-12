@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
 import { computed, ref, watchEffect } from 'vue';
+import FormField from '@/components/FormField.vue';
 import InputError from '@/components/InputError.vue';
+import LinkButton from '@/components/LinkButton.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -9,6 +11,7 @@ import {
     InputOTPGroup,
     InputOTPSlot,
 } from '@/components/ui/input-otp';
+import { Spinner } from '@/components/ui/spinner';
 import { store } from '@/routes/two-factor/login';
 import type { TwoFactorConfigContent } from '@/types';
 
@@ -18,18 +21,17 @@ const code = ref<string>('');
 const authConfigContent = computed<TwoFactorConfigContent>(() => {
     if (showRecoveryInput.value) {
         return {
-            title: 'Recovery code',
+            title: 'Código de recuperação',
             description:
-                'Please confirm access to your account by entering one of your emergency recovery codes.',
-            buttonText: 'login using an authentication code',
+                'Digite um dos códigos de recuperação de emergência da sua conta.',
+            buttonText: 'Usar o código do autenticador',
         };
     }
 
     return {
-        title: 'Authentication code',
-        description:
-            'Enter the authentication code provided by your authenticator application.',
-        buttonText: 'login using a recovery code',
+        title: 'Código de autenticação',
+        description: 'Digite o código do seu aplicativo autenticador.',
+        buttonText: 'Usar um código de recuperação',
     };
 });
 
@@ -48,85 +50,88 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
 </script>
 
 <template>
-    <Head title="Two-factor authentication" />
+    <div>
+        <Head title="Verificação em duas etapas" />
 
-    <div class="space-y-6">
         <template v-if="!showRecoveryInput">
             <Form
                 v-bind="store.form()"
-                class="space-y-4"
+                class="flex flex-col gap-4"
                 reset-on-error
                 @error="code = ''"
                 #default="{ errors, processing, clearErrors }"
             >
                 <input type="hidden" name="code" :value="code" />
-                <div
-                    class="flex flex-col items-center justify-center space-y-3 text-center"
-                >
-                    <div class="flex w-full items-center justify-center">
-                        <InputOTP
-                            id="otp"
-                            v-model="code"
-                            :maxlength="6"
-                            :disabled="processing"
-                            autofocus
-                        >
-                            <InputOTPGroup>
-                                <InputOTPSlot
-                                    v-for="index in 6"
-                                    :key="index"
-                                    :index="index - 1"
-                                />
-                            </InputOTPGroup>
-                        </InputOTP>
-                    </div>
+                <div class="flex flex-col items-center gap-1.5 text-center">
+                    <InputOTP
+                        id="otp"
+                        v-model="code"
+                        :maxlength="6"
+                        :disabled="processing"
+                        aria-label="Código de autenticação"
+                        autofocus
+                    >
+                        <InputOTPGroup>
+                            <InputOTPSlot
+                                v-for="index in 6"
+                                :key="index"
+                                :index="index - 1"
+                                :aria-invalid="Boolean(errors.code)"
+                                class="size-11 text-base"
+                            />
+                        </InputOTPGroup>
+                    </InputOTP>
                     <InputError :message="errors.code" />
                 </div>
-                <Button type="submit" class="w-full" :disabled="processing"
-                    >Continue</Button
+                <Button type="submit" class="w-full" :disabled="processing">
+                    <Spinner v-if="processing" />
+                    Continuar
+                </Button>
+                <LinkButton
+                    type="button"
+                    class="self-center"
+                    @click="toggleRecoveryMode(clearErrors)"
                 >
-                <div class="text-center text-sm text-muted-foreground">
-                    <span>or you can </span>
-                    <button
-                        type="button"
-                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                        @click="() => toggleRecoveryMode(clearErrors)"
-                    >
-                        {{ authConfigContent.buttonText }}
-                    </button>
-                </div>
+                    {{ authConfigContent.buttonText }}
+                </LinkButton>
             </Form>
         </template>
 
         <template v-else>
             <Form
                 v-bind="store.form()"
-                class="space-y-4"
+                class="flex flex-col gap-4"
                 reset-on-error
                 #default="{ errors, processing, clearErrors }"
             >
-                <Input
-                    name="recovery_code"
-                    type="text"
-                    placeholder="Enter recovery code"
-                    :autofocus="showRecoveryInput"
-                    required
-                />
-                <InputError :message="errors.recovery_code" />
-                <Button type="submit" class="w-full" :disabled="processing"
-                    >Continue</Button
+                <FormField
+                    for="recovery_code"
+                    label="Código de recuperação"
+                    :error="errors.recovery_code"
+                    v-slot="{ id, invalid, describedBy }"
                 >
-
-                <div class="text-center text-sm text-muted-foreground">
-                    <span>or you can </span>
-                    <button
-                        type="button"
-                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
-                        @click="() => toggleRecoveryMode(clearErrors)"
-                    >
-                        {{ authConfigContent.buttonText }}
-                    </button>
-                </div>
+                    <Input
+                        :id="id"
+                        name="recovery_code"
+                        type="text"
+                        autocomplete="off"
+                        :autofocus="showRecoveryInput"
+                        required
+                        :aria-invalid="invalid"
+                        :aria-describedby="describedBy"
+                    />
+                </FormField>
+                <Button type="submit" class="w-full" :disabled="processing">
+                    <Spinner v-if="processing" />
+                    Continuar
+                </Button>
+                <LinkButton
+                    type="button"
+                    class="self-center"
+                    @click="toggleRecoveryMode(clearErrors)"
+                >
+                    {{ authConfigContent.buttonText }}
+                </LinkButton>
             </Form>
         </template>
     </div>

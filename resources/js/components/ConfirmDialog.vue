@@ -24,6 +24,7 @@ withDefaults(
         cancelLabel?: string;
         processing?: boolean;
         destructive?: boolean;
+        confirmTestId?: string;
     }>(),
     { cancelLabel: 'Cancelar', destructive: true },
 );
@@ -45,6 +46,9 @@ const emit = defineEmits<{ confirm: [] }>();
                 </DialogDescription>
             </DialogHeader>
 
+            <!-- Extra fields the action needs, e.g. a password. -->
+            <slot name="body" />
+
             <DialogFooter class="gap-2">
                 <DialogClose as-child>
                     <Button variant="secondary">{{ cancelLabel }}</Button>
@@ -52,6 +56,7 @@ const emit = defineEmits<{ confirm: [] }>();
                 <Button
                     :variant="destructive ? 'destructive' : 'default'"
                     :disabled="processing"
+                    :data-test="confirmTestId"
                     @click="emit('confirm')"
                 >
                     {{ confirmLabel }}

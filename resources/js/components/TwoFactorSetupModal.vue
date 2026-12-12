@@ -112,36 +112,18 @@ watch(
 
 <template>
     <Dialog :open="isOpen" @update:open="isOpen = $event">
-        <DialogContent class="sm:max-w-md">
+        <DialogContent
+            class="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
+        >
             <DialogHeader class="flex items-center justify-center">
                 <div
-                    class="mb-3 w-auto rounded-full border border-border bg-card p-0.5 shadow-sm"
+                    class="mb-1 flex size-11 items-center justify-center rounded-full bg-accent text-action-text"
                 >
-                    <div
-                        class="relative overflow-hidden rounded-full border border-border bg-muted p-2.5"
-                    >
-                        <div
-                            class="absolute inset-0 grid grid-cols-5 opacity-50"
-                        >
-                            <div
-                                v-for="i in 5"
-                                :key="`col-${i}`"
-                                class="border-r border-border last:border-r-0"
-                            />
-                        </div>
-                        <div
-                            class="absolute inset-0 grid grid-rows-5 opacity-50"
-                        >
-                            <div
-                                v-for="i in 5"
-                                :key="`row-${i}`"
-                                class="border-b border-border last:border-b-0"
-                            />
-                        </div>
-                        <ScanLine
-                            class="relative z-20 size-6 text-foreground"
-                        />
-                    </div>
+                    <ScanLine
+                        class="size-5"
+                        :stroke-width="1.75"
+                        aria-hidden="true"
+                    />
                 </div>
                 <DialogTitle>{{ modalConfig.title }}</DialogTitle>
                 <DialogDescription class="text-center">
@@ -150,16 +132,20 @@ watch(
             </DialogHeader>
 
             <div
-                class="relative flex w-auto flex-col items-center justify-center space-y-5"
+                class="relative flex w-full min-w-0 flex-col items-center justify-center space-y-5"
             >
                 <template v-if="!showVerificationStep">
-                    <AlertError v-if="errors?.length" :errors="errors" />
+                    <AlertError
+                        v-if="errors?.length"
+                        title="Algo deu errado."
+                        :errors="errors"
+                    />
                     <template v-else>
                         <div
                             class="relative mx-auto flex max-w-md items-center overflow-hidden"
                         >
                             <div
-                                class="relative mx-auto aspect-square w-64 overflow-hidden rounded-lg border border-border"
+                                class="relative mx-auto aspect-square w-64 max-w-full overflow-hidden rounded-md border"
                             >
                                 <div
                                     v-if="!qrCodeSvg"
@@ -197,7 +183,8 @@ watch(
                             <div
                                 class="absolute inset-0 top-1/2 h-px w-full bg-border"
                             />
-                            <span class="relative bg-card px-2 py-1"
+                            <span
+                                class="relative bg-background px-2 py-1 text-[13px] text-muted-foreground"
                                 >ou digite o código manualmente</span
                             >
                         </div>
@@ -206,7 +193,7 @@ watch(
                             class="flex w-full items-center justify-center space-x-2"
                         >
                             <div
-                                class="flex w-full items-stretch overflow-hidden rounded-xl border border-border"
+                                class="flex min-h-11 w-full items-stretch overflow-hidden rounded-md border border-input"
                             >
                                 <div
                                     v-if="!manualSetupKey"
@@ -219,17 +206,26 @@ watch(
                                         type="text"
                                         readonly
                                         :value="manualSetupKey"
-                                        class="h-full w-full bg-background p-3 text-foreground"
+                                        aria-label="Chave de configuração"
+                                        class="w-full min-w-0 bg-card p-3 font-mono text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                                     />
                                     <button
                                         @click="copy(manualSetupKey || '')"
-                                        class="relative block h-auto border-l border-border px-3 hover:bg-muted"
+                                        type="button"
+                                        aria-label="Copiar chave"
+                                        title="Copiar chave"
+                                        class="flex min-w-11 shrink-0 items-center justify-center border-l border-input bg-card outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                                     >
                                         <Check
                                             v-if="copied"
-                                            class="w-4 text-success"
+                                            class="size-[18px] text-success"
+                                            :stroke-width="1.75"
                                         />
-                                        <Copy v-else class="w-4" />
+                                        <Copy
+                                            v-else
+                                            class="size-[18px]"
+                                            :stroke-width="1.75"
+                                        />
                                     </button>
                                 </template>
                             </div>

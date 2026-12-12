@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
 import { ref } from 'vue';
-import InputError from '@/components/InputError.vue';
+import FormField from '@/components/FormField.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { usePasswordResetSuccess } from '@/composables/usePasswordResetSuccess';
 import { update } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Reset password',
-        description: 'Please enter your new password below',
+        title: 'Redefinir senha',
+        description: 'Escolha uma nova senha para a sua conta.',
     },
 });
 
@@ -23,68 +23,83 @@ const props = defineProps<{
 }>();
 
 const inputEmail = ref(props.email);
+const { wasPasswordReset } = usePasswordResetSuccess();
 </script>
 
 <template>
-    <Head title="Reset password" />
+    <div>
+        <Head title="Redefinir senha" />
 
-    <Form
-        v-bind="update.form()"
-        :transform="(data) => ({ ...data, token, email })"
-        :reset-on-success="['password', 'password_confirmation']"
-        v-slot="{ errors, processing }"
-    >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="email">Email</Label>
+        <Form
+            v-bind="update.form()"
+            :transform="(data) => ({ ...data, token, email })"
+            :reset-on-success="['password', 'password_confirmation']"
+            @success="wasPasswordReset = true"
+            v-slot="{ errors, processing }"
+            class="flex flex-col gap-4"
+        >
+            <FormField
+                for="email"
+                label="E-mail"
+                :error="errors.email"
+                v-slot="{ id, invalid, describedBy }"
+            >
                 <Input
-                    id="email"
+                    :id="id"
+                    v-model="inputEmail"
                     type="email"
                     name="email"
                     autocomplete="email"
-                    v-model="inputEmail"
-                    class="mt-1 block w-full"
                     readonly
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
                 />
-                <InputError :message="errors.email" class="mt-2" />
-            </div>
+            </FormField>
 
-            <div class="grid gap-2">
-                <Label for="password">Password</Label>
+            <FormField
+                for="password"
+                label="Nova senha"
+                :error="errors.password"
+                v-slot="{ id, invalid, describedBy }"
+            >
                 <PasswordInput
-                    id="password"
+                    :id="id"
                     name="password"
                     autocomplete="new-password"
-                    class="mt-1 block w-full"
                     autofocus
-                    placeholder="Password"
+                    placeholder="Nova senha"
                     :passwordrules="passwordRules"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
                 />
-                <InputError :message="errors.password" />
-            </div>
+            </FormField>
 
-            <div class="grid gap-2">
-                <Label for="password_confirmation"> Confirm password </Label>
+            <FormField
+                for="password_confirmation"
+                label="Confirmar nova senha"
+                :error="errors.password_confirmation"
+                v-slot="{ id, invalid, describedBy }"
+            >
                 <PasswordInput
-                    id="password_confirmation"
+                    :id="id"
                     name="password_confirmation"
                     autocomplete="new-password"
-                    class="mt-1 block w-full"
-                    placeholder="Confirm password"
+                    placeholder="Repita a nova senha"
                     :passwordrules="passwordRules"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
                 />
-                <InputError :message="errors.password_confirmation" />
-            </div>
+            </FormField>
 
             <Button
                 type="submit"
-                class="mt-4 w-full"
+                class="w-full"
                 :disabled="processing"
                 data-test="reset-password-button"
             >
                 <Spinner v-if="processing" />
-                Reset password
+                Alterar senha
             </Button>
-        </div>
-    </Form>
+        </Form>
+    </div>
 </template>
