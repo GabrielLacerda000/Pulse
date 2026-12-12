@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { Form, Head, router } from '@inertiajs/vue3';
-import { AlertTriangle, LogIn, LogOut, MessageCircle } from '@lucide/vue';
+import {
+    Activity,
+    Clock,
+    LogIn,
+    LogOut,
+    RefreshCw,
+    Smartphone,
+    TriangleAlert,
+} from '@lucide/vue';
 import QrcodeVue from 'qrcode.vue';
-import { computed, onUnmounted, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import KeyValueRow from '@/components/KeyValueRow.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import StatusPill from '@/components/StatusPill.vue';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { usePhoneMask } from '@/composables/usePhoneMask';
-import { WHATSAPP_STATUS_LABELS } from '@/constants/whatsAppStatus';
 import { dashboard } from '@/routes';
 import { connect, disconnect, show } from '@/routes/whatsapp';
 import type { WhatsAppConnection } from '@/types';
@@ -40,24 +45,29 @@ defineOptions({
     layout: { panels: true },
 });
 
-const STATUS_TONES = {
-    connected: 'success',
-    connecting: 'attention',
-    qr_required: 'action',
-    disconnected: 'neutral',
-    logged_out: 'danger',
-} as const;
+const isPairing = computed(
+    () =>
+        props.connection?.status === 'qr_required' ||
+        props.connection?.status === 'connecting',
+);
 
-const cardTitle = computed(() => {
-    if (!props.connection) {
-        return 'WhatsApp';
-    }
+const retrying = ref(false);
 
-    return props.connection.status === 'qr_required' ||
-        props.connection.status === 'connecting'
-        ? 'Conectar WhatsApp'
-        : 'WhatsApp';
-});
+function retry() {
+    router.reload({
+        only: ['connection', 'error'],
+        onStart: () => (retrying.value = true),
+        onFinish: () => {
+            retrying.value = false;
+            schedulePoll();
+        },
+    });
+}
+
+const stepNumberClass =
+    'grid size-7 shrink-0 place-items-center rounded-full bg-accent text-sm font-bold text-action-text';
+const cardClass =
+    'flex flex-col gap-4 rounded-lg border bg-card px-4 py-5 md:px-6';
 
 const POLL_STATUSES: WhatsAppConnection['status'][] = [
     'connecting',
@@ -103,191 +113,251 @@ onUnmounted(clearPoll);
     <PageFrame
         :breadcrumbs="breadcrumbs"
         title="WhatsApp"
-        description="Conecte e gerencie o número usado nas suas campanhas."
-        body-class="max-w-xl"
+        :description="
+            isPairing
+                ? 'Conecte o número usado nas suas campanhas'
+                : 'Conecte e gerencie o número usado nas suas campanhas'
+        "
+        body-class="max-w-[880px]"
     >
-        <Alert v-if="props.error" variant="destructive">
-            <AlertTriangle />
-            <AlertTitle>Não foi possível falar com o WhatsApp</AlertTitle>
-            <AlertDescription>{{ props.error }}</AlertDescription>
-        </Alert>
+        <!-- Erro ao falar com o WhatsApp -->
+        <section v-if="props.error" :class="cardClass">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-lg leading-6 font-[650] tracking-tight">
+                    Não conseguimos conectar
+                </h2>
+                <StatusPill tone="danger" :icon="TriangleAlert"
+                    >Erro</StatusPill
+                >
+            </div>
+            <div
+                role="alert"
+                class="flex items-start gap-3 rounded-md border border-l-4 border-input border-l-danger px-4 py-3"
+            >
+                <TriangleAlert class="size-5 shrink-0 text-danger" />
+                <div class="min-w-0 text-sm">
+                    <p class="font-semibold">
+                        Não foi possível falar com o WhatsApp
+                    </p>
+                    <p class="break-words text-muted-foreground">
+                        {{ props.error }}
+                    </p>
+                </div>
+            </div>
+            <Button :disabled="retrying" @click="retry">
+                <Spinner v-if="retrying" />
+                <RefreshCw v-else class="size-4" />
+                Tentar de novo
+            </Button>
+        </section>
 
-        <template v-else-if="props.connection">
-            <Card>
-                <CardHeader class="flex flex-row items-center justify-between">
-                    <CardTitle class="text-lg font-[650]">{{
-                        cardTitle
-                    }}</CardTitle>
-                    <StatusPill :tone="STATUS_TONES[props.connection.status]">
-                        {{ WHATSAPP_STATUS_LABELS[props.connection.status] }}
-                    </StatusPill>
-                </CardHeader>
-                <CardContent class="flex flex-col gap-4">
-                    <!-- Conectado -->
-                    <template v-if="props.connection.status === 'connected'">
-                        <div class="flex items-center gap-3">
-                            <span
-                                class="flex size-12 items-center justify-center rounded-full bg-success-soft"
-                            >
-                                <MessageCircle class="size-6 text-success" />
-                            </span>
-                            <div>
-                                <p class="text-lg font-[650]">
-                                    {{ formattedPhone }}
-                                </p>
-                                <p class="text-sm text-muted-foreground">
-                                    Número conectado
-                                </p>
-                            </div>
-                        </div>
-
-                        <dl class="divide-y">
-                            <KeyValueRow label="Status">
-                                <StatusPill tone="success"
-                                    >Conectado</StatusPill
-                                >
-                            </KeyValueRow>
-                            <KeyValueRow
-                                label="Número"
-                                :value="formattedPhone"
-                            />
-                            <KeyValueRow label="Atualizado" value="Agora" />
-                        </dl>
-
-                        <p class="text-sm text-muted-foreground">
-                            Ao desconectar, os envios e as respostas do agente
-                            param até você conectar de novo.
-                        </p>
-
-                        <div class="flex justify-end">
-                            <Form
-                                v-bind="disconnect.form()"
-                                :options="{ preserveScroll: true }"
-                                v-slot="{ processing }"
-                            >
-                                <Button
-                                    variant="outline"
-                                    :disabled="processing"
-                                >
-                                    <Spinner v-if="processing" />
-                                    <LogOut v-else class="size-4" />
-                                    Desconectar
-                                </Button>
-                            </Form>
-                        </div>
-                    </template>
-
-                    <!-- Desconectado / Sessão encerrada -->
-                    <template
-                        v-else-if="
-                            props.connection.status === 'disconnected' ||
-                            props.connection.status === 'logged_out'
-                        "
+        <!-- Conectado -->
+        <section
+            v-else-if="props.connection?.status === 'connected'"
+            :class="cardClass"
+        >
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3.5">
+                    <span
+                        class="grid size-12 shrink-0 place-items-center rounded-lg bg-accent text-action-text"
                     >
-                        <Alert v-if="props.connection.status === 'logged_out'">
-                            <AlertTriangle />
-                            <AlertTitle>Sessão encerrada no celular</AlertTitle>
-                            <AlertDescription>
-                                A conexão foi encerrada de fato (ex: número
-                                removido no WhatsApp do celular). Conecte
-                                novamente e escaneie o QR Code para
-                                reautenticar.
-                            </AlertDescription>
-                        </Alert>
+                        <Smartphone class="size-6" />
+                    </span>
+                    <div>
+                        <h2 class="text-lg leading-6 font-[650] tracking-tight">
+                            {{ formattedPhone }}
+                        </h2>
+                        <p class="text-sm text-muted-foreground">
+                            Número conectado
+                        </p>
+                    </div>
+                </div>
+                <StatusPill tone="success">Conectado</StatusPill>
+            </div>
 
-                        <div
-                            class="flex flex-col items-center gap-3 py-6 text-center"
+            <dl class="border-t pt-1.5">
+                <KeyValueRow
+                    label="Status"
+                    value="Pronto para enviar mensagens"
+                />
+                <KeyValueRow label="Atualizado" value="Agora" />
+            </dl>
+
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 border-t pt-3.5"
+            >
+                <p class="max-w-md text-sm text-muted-foreground">
+                    Ao desconectar, os envios e as respostas do agente param até
+                    você conectar de novo.
+                </p>
+                <Form
+                    v-bind="disconnect.form()"
+                    :options="{ preserveScroll: true }"
+                    v-slot="{ processing }"
+                >
+                    <Button
+                        variant="outline"
+                        class="text-danger hover:text-danger"
+                        :disabled="processing"
+                    >
+                        <Spinner v-if="processing" />
+                        <LogOut v-else class="size-4" />
+                        Desconectar
+                    </Button>
+                </Form>
+            </div>
+        </section>
+
+        <!-- Aguardando leitura do QR Code -->
+        <section
+            v-else-if="isPairing && props.connection?.qr"
+            class="flex flex-col items-center gap-8 rounded-lg border bg-card px-4 py-5 md:flex-row md:px-6"
+        >
+            <div class="flex flex-col items-center gap-2.5">
+                <div class="rounded-md border border-input bg-white p-3">
+                    <QrcodeVue
+                        :value="props.connection.qr"
+                        :size="232"
+                        :margin="2"
+                        level="L"
+                        background="#ffffff"
+                        foreground="#000000"
+                        class="h-auto max-w-full"
+                    />
+                </div>
+                <p class="text-sm text-muted-foreground">
+                    O código é atualizado sozinho
+                </p>
+            </div>
+
+            <div class="flex min-w-0 flex-1 flex-col items-start gap-4">
+                <StatusPill tone="attention" :icon="Clock">
+                    Aguardando leitura
+                </StatusPill>
+                <ol class="flex flex-col gap-3">
+                    <li class="flex items-start gap-3">
+                        <span :class="stepNumberClass" aria-hidden="true"
+                            >1</span
                         >
-                            <div
-                                class="flex size-16 items-center justify-center rounded-full bg-secondary"
-                            >
-                                <MessageCircle
-                                    class="size-8 text-muted-foreground"
-                                />
-                            </div>
-                            <p class="text-sm font-medium text-foreground">
-                                WhatsApp não conectado
-                            </p>
-                            <p class="max-w-xs text-sm text-muted-foreground">
-                                Conecte um número para começar a enviar
-                                campanhas.
-                            </p>
-                        </div>
-
-                        <div class="flex justify-center">
-                            <Form
-                                v-bind="connect.form()"
-                                :options="{ preserveScroll: true }"
-                                v-slot="{ processing }"
-                            >
-                                <Button :disabled="processing">
-                                    <Spinner v-if="processing" />
-                                    <LogIn v-else class="size-4" />
-                                    Conectar WhatsApp
-                                </Button>
-                            </Form>
-                        </div>
-                    </template>
-
-                    <!-- QR Code / conectando -->
-                    <template v-else>
-                        <div
-                            class="flex flex-col items-center gap-4 rounded-lg border bg-secondary p-6"
+                        <span
+                            >Abra o WhatsApp no celular do número que vai
+                            enviar.</span
                         >
-                            <div
-                                v-if="props.connection.qr"
-                                class="rounded-lg bg-white p-2"
-                            >
-                                <QrcodeVue
-                                    :value="props.connection.qr"
-                                    :size="280"
-                                    :margin="4"
-                                    level="L"
-                                    background="#ffffff"
-                                    foreground="#000000"
-                                />
-                            </div>
-                            <Spinner v-else class="size-6" />
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span :class="stepNumberClass" aria-hidden="true"
+                            >2</span
+                        >
+                        <span
+                            >Toque em <strong>Configurações</strong> e depois em
+                            <strong>Aparelhos conectados</strong>.</span
+                        >
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span :class="stepNumberClass" aria-hidden="true"
+                            >3</span
+                        >
+                        <span
+                            >Toque em <strong>Conectar um aparelho</strong> e
+                            aponte a câmera para este QR code.</span
+                        >
+                    </li>
+                </ol>
+                <Form
+                    v-bind="disconnect.form()"
+                    :options="{ preserveScroll: true }"
+                    v-slot="{ processing }"
+                >
+                    <Button variant="outline" :disabled="processing">
+                        <Spinner v-if="processing" />
+                        Cancelar
+                    </Button>
+                </Form>
+            </div>
+        </section>
 
-                            <p
-                                class="text-center text-sm font-medium text-foreground"
-                            >
-                                {{
-                                    props.connection.qr
-                                        ? 'Escaneie o código com seu celular'
-                                        : 'Gerando QR Code, aguarde...'
-                                }}
-                            </p>
+        <!-- Conectando -->
+        <section v-else-if="isPairing" :class="cardClass">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-lg leading-6 font-[650] tracking-tight">
+                    Conectando
+                </h2>
+                <StatusPill tone="action" :icon="RefreshCw">
+                    Conectando
+                </StatusPill>
+            </div>
+            <div class="flex flex-col items-center gap-2.5 py-6 text-center">
+                <Activity class="size-10 animate-pulse text-primary" />
+                <p class="font-semibold">Conectando o número…</p>
+                <p class="text-sm text-muted-foreground">
+                    Pode levar até 30 segundos. Não feche esta página.
+                </p>
+            </div>
+            <Form
+                v-bind="disconnect.form()"
+                :options="{ preserveScroll: true }"
+                v-slot="{ processing }"
+                class="self-center"
+            >
+                <Button variant="outline" :disabled="processing">
+                    <Spinner v-if="processing" />
+                    Cancelar
+                </Button>
+            </Form>
+        </section>
 
-                            <ol
-                                v-if="props.connection.qr"
-                                class="w-full max-w-xs list-decimal space-y-1 pl-5 text-sm text-muted-foreground"
-                            >
-                                <li>Abra o WhatsApp</li>
-                                <li>Acesse Aparelhos conectados</li>
-                                <li>Toque em Conectar aparelho</li>
-                                <li>Escaneie este código</li>
-                            </ol>
-                        </div>
+        <!-- Desconectado / Sessão encerrada -->
+        <section v-else-if="props.connection" :class="cardClass">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3.5">
+                    <span
+                        class="grid size-12 shrink-0 place-items-center rounded-lg bg-secondary text-muted-foreground"
+                    >
+                        <Smartphone class="size-6" />
+                    </span>
+                    <div>
+                        <h2 class="text-lg leading-6 font-[650] tracking-tight">
+                            WhatsApp não conectado
+                        </h2>
+                        <p class="text-sm text-muted-foreground">
+                            Conecte um número para começar a enviar campanhas.
+                        </p>
+                    </div>
+                </div>
+                <StatusPill
+                    v-if="props.connection.status === 'logged_out'"
+                    tone="danger"
+                    :icon="TriangleAlert"
+                >
+                    Sessão encerrada
+                </StatusPill>
+                <StatusPill v-else>Desconectado</StatusPill>
+            </div>
 
-                        <div class="flex justify-center">
-                            <Form
-                                v-bind="disconnect.form()"
-                                :options="{ preserveScroll: true }"
-                                v-slot="{ processing }"
-                            >
-                                <Button
-                                    variant="outline"
-                                    :disabled="processing"
-                                >
-                                    <Spinner v-if="processing" />
-                                    Cancelar
-                                </Button>
-                            </Form>
-                        </div>
-                    </template>
-                </CardContent>
-            </Card>
-        </template>
+            <div
+                v-if="props.connection.status === 'logged_out'"
+                role="alert"
+                class="rounded-md border border-l-4 border-input border-l-danger px-4 py-3 text-sm"
+            >
+                <p class="font-semibold">Sessão encerrada no celular</p>
+                <p class="text-muted-foreground">
+                    A conexão foi encerrada no WhatsApp do celular. Conecte de
+                    novo e leia o QR code.
+                </p>
+            </div>
+
+            <Form
+                v-bind="connect.form()"
+                :options="{ preserveScroll: true }"
+                v-slot="{ processing }"
+                class="border-t pt-3.5"
+            >
+                <Button class="w-full sm:w-auto" :disabled="processing">
+                    <Spinner v-if="processing" />
+                    <LogIn v-else class="size-4" />
+                    Conectar WhatsApp
+                </Button>
+            </Form>
+        </section>
     </PageFrame>
 </template>

@@ -66,6 +66,7 @@ const recipientColumns: DataTableColumn[] = [
         class: 'max-w-xs text-muted-foreground',
     },
     { key: 'status', label: 'Situação' },
+    { key: 'error_code', label: 'Detalhe', class: 'text-muted-foreground' },
     { key: 'actions', label: 'Ações', srOnlyLabel: true, class: 'w-32' },
 ];
 
@@ -91,16 +92,6 @@ const { filters, goToPage } = useCampaignRecipientFilters(
 );
 
 const { formatPhoneDisplay } = usePhoneMask();
-
-const successRate = computed(() => {
-    if (liveProgress.value.total === 0) {
-        return 0;
-    }
-
-    return Math.round(
-        (liveProgress.value.sent / liveProgress.value.total) * 100,
-    );
-});
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
     dateStyle: 'short',
@@ -171,6 +162,7 @@ function handleProgressUpdate(data: CampaignProgress) {
             <CampaignStartDialog
                 v-if="props.campaign.status === 'draft'"
                 :campaign="props.campaign"
+                :contacts-count="liveProgress.total"
                 :blocked-reason="startBlockedReason"
                 return-to="show"
                 labeled
@@ -184,6 +176,8 @@ function handleProgressUpdate(data: CampaignProgress) {
                     Tentar novamente com falhas
                 </Link>
             </Button>
+        </template>
+        <template #title-badge>
             <CampaignStatusPill :status="currentStatus" />
         </template>
 
@@ -198,12 +192,6 @@ function handleProgressUpdate(data: CampaignProgress) {
             />
 
             <dl class="flex flex-wrap gap-x-12 gap-y-4">
-                <div class="flex flex-col">
-                    <dd class="text-[28px] leading-[34px] font-bold">
-                        {{ liveProgress.total }}
-                    </dd>
-                    <dt class="text-sm text-muted-foreground">Destinatários</dt>
-                </div>
                 <div class="flex flex-col">
                     <dd class="text-[28px] leading-[34px] font-bold">
                         {{ liveProgress.sent }}
@@ -225,14 +213,6 @@ function handleProgressUpdate(data: CampaignProgress) {
                         {{ liveProgress.pending }}
                     </dd>
                     <dt class="text-sm text-muted-foreground">Pendentes</dt>
-                </div>
-                <div class="flex flex-col">
-                    <dd class="text-[28px] leading-[34px] font-bold">
-                        {{ successRate }}%
-                    </dd>
-                    <dt class="text-sm text-muted-foreground">
-                        Taxa de sucesso
-                    </dt>
                 </div>
             </dl>
 
@@ -266,15 +246,14 @@ function handleProgressUpdate(data: CampaignProgress) {
                     </p>
                 </template>
                 <template #cell-status="{ row }">
-                    <div class="flex flex-col items-start gap-1">
-                        <CampaignRecipientStatusBadge :status="row.status" />
-                        <span
-                            v-if="row.status === 'failed' && row.error_code"
-                            class="text-[13px] text-danger"
-                        >
-                            {{ PULSE_WPP_ERROR_CODE_LABELS[row.error_code] }}
-                        </span>
-                    </div>
+                    <CampaignRecipientStatusBadge :status="row.status" />
+                </template>
+                <template #cell-error_code="{ row }">
+                    {{
+                        row.status === 'failed' && row.error_code
+                            ? PULSE_WPP_ERROR_CODE_LABELS[row.error_code]
+                            : '—'
+                    }}
                 </template>
                 <template #cell-actions="{ row }">
                     <div class="flex justify-end">

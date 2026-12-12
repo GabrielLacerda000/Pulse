@@ -1,25 +1,22 @@
 <script setup lang="ts">
-import { computed, reactive } from 'vue';
 import CampaignLeadsField from '@/components/campaigns/CampaignLeadsField.vue';
 import CampaignMessagesField from '@/components/campaigns/CampaignMessagesField.vue';
 import FormField from '@/components/FormField.vue';
 import FormSection from '@/components/FormSection.vue';
-import LeadsFilterBar from '@/components/leads/LeadsFilterBar.vue';
 import { Input } from '@/components/ui/input';
-import { usePhoneMask } from '@/composables/usePhoneMask';
 import type {
     CampaignForEdit,
     Lead,
     LeadFilterOptions,
-    LeadFilters,
     MessageTemplate,
 } from '@/types';
 
-const props = withDefaults(
+withDefaults(
     defineProps<{
         campaign?: Partial<CampaignForEdit>;
         leads: Lead[];
         filterOptions: LeadFilterOptions;
+        excludedLeadsCount: number;
         messageTemplates: MessageTemplate[];
         errors?: Partial<
             Record<
@@ -42,62 +39,11 @@ const selectedLeadIds = defineModel<number[]>('selectedLeadIds', {
     default: () => [],
 });
 const messages = defineModel<string[]>('messages', { default: () => [''] });
-
-const { stripPhoneDigits } = usePhoneMask();
-
-const leadFilters = reactive<
-    Pick<LeadFilters, 'search' | 'status' | 'category' | 'city' | 'phone'>
->({
-    search: '',
-    status: '',
-    category: '',
-    city: '',
-    phone: '',
-});
-
-const filteredLeads = computed(() =>
-    props.leads.filter((lead) => {
-        if (
-            leadFilters.search &&
-            !lead.company_name
-                .toLowerCase()
-                .includes(leadFilters.search.toLowerCase())
-        ) {
-            return false;
-        }
-
-        if (leadFilters.status && lead.status !== leadFilters.status) {
-            return false;
-        }
-
-        if (leadFilters.category && lead.category !== leadFilters.category) {
-            return false;
-        }
-
-        if (leadFilters.city && lead.city !== leadFilters.city) {
-            return false;
-        }
-
-        if (
-            leadFilters.phone &&
-            !stripPhoneDigits(lead.phone).includes(
-                stripPhoneDigits(leadFilters.phone),
-            )
-        ) {
-            return false;
-        }
-
-        return true;
-    }),
-);
 </script>
 
 <template>
     <div class="[&>section:last-child]:border-b">
-        <FormSection
-            title="Campanha"
-            description="O nome é só para você; o intervalo espaça os envios para reduzir o risco de bloqueio."
-        >
+        <FormSection title="Nome" description="Só você vê.">
             <FormField
                 v-slot="{ id, invalid, describedBy }"
                 label="Nome da campanha"
@@ -114,7 +60,36 @@ const filteredLeads = computed(() =>
                     :aria-describedby="describedBy"
                 />
             </FormField>
+        </FormSection>
 
+        <FormSection
+            title="Quem recebe"
+            description="Filtre os contatos da campanha."
+        >
+            <CampaignLeadsField
+                v-model="selectedLeadIds"
+                :leads="leads"
+                :filter-options="filterOptions"
+                :excluded-count="excludedLeadsCount"
+                :error="errors.lead_ids"
+            />
+        </FormSection>
+
+        <FormSection
+            title="Mensagem"
+            description="Cada envio usa uma das mensagens. Use {nome} e {cidade} para personalizar. A prévia usa dados fictícios."
+        >
+            <CampaignMessagesField
+                v-model="messages"
+                :message-templates="messageTemplates"
+                :error="errors.messages"
+            />
+        </FormSection>
+
+        <FormSection
+            title="Envio"
+            description="O intervalo espaça os envios e reduz o risco de bloqueio do número."
+        >
             <div class="grid gap-4 sm:grid-cols-2">
                 <FormField
                     v-slot="{ id, invalid, describedBy }"
@@ -152,37 +127,6 @@ const filteredLeads = computed(() =>
                     />
                 </FormField>
             </div>
-        </FormSection>
-
-        <FormSection
-            title="Destinatários"
-            description="Filtre e marque os leads que vão receber a campanha."
-        >
-            <LeadsFilterBar
-                v-model:search="leadFilters.search"
-                v-model:status="leadFilters.status"
-                v-model:category="leadFilters.category"
-                v-model:city="leadFilters.city"
-                v-model:phone="leadFilters.phone"
-                :filter-options="filterOptions"
-            />
-
-            <CampaignLeadsField
-                v-model="selectedLeadIds"
-                :leads="filteredLeads"
-                :error="errors.lead_ids"
-            />
-        </FormSection>
-
-        <FormSection
-            title="Mensagens"
-            description="Cada envio usa uma das mensagens. Use {nome} e {cidade} para personalizar."
-        >
-            <CampaignMessagesField
-                v-model="messages"
-                :message-templates="messageTemplates"
-                :error="errors.messages"
-            />
         </FormSection>
     </div>
 </template>

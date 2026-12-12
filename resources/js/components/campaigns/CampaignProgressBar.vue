@@ -16,15 +16,12 @@ const emit = defineEmits<{
 
 const progress = ref<CampaignProgress>(props.initialProgress);
 
+const percentOf = (count: number) =>
+    progress.value.total === 0 ? 0 : (count / progress.value.total) * 100;
+
 // Skipped recipients are done with too, though nothing was sent to them.
 const percentage = () =>
-    progress.value.total === 0
-        ? 0
-        : Math.round(
-              ((progress.value.total - progress.value.pending) /
-                  progress.value.total) *
-                  100,
-          );
+    Math.round(percentOf(progress.value.total - progress.value.pending));
 
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -71,15 +68,17 @@ onUnmounted(() => {
         <div class="flex items-center justify-between gap-4 text-sm">
             <span class="font-semibold"
                 >{{ progress.sent + progress.failed }} de
-                {{ progress.total }} enviadas<template v-if="progress.skipped"
+                {{ progress.total }} mensagens<template v-if="progress.skipped"
                     >, {{ progress.skipped }} ignoradas por opt-out</template
                 ></span
             >
             <span class="text-muted-foreground">{{ percentage() }}%</span>
         </div>
         <ProgressMeter
-            :value="percentage()"
+            :value="percentOf(progress.sent)"
+            :failed-value="percentOf(progress.failed)"
             label="Progresso da campanha"
+            class="!h-3"
             :class="{ 'animate-pulse': progress.status === 'running' }"
         />
     </div>

@@ -41,6 +41,10 @@ class CampaignController extends Controller
                 ])
                 ->latest()
                 ->paginate(15),
+            'statusCounts' => Campaign::query()
+                ->selectRaw('status, count(*) as aggregate')
+                ->groupBy('status')
+                ->pluck('aggregate', 'status'),
             'filters' => $filters,
             'startBlockedReason' => $guard->blockedReason((int) Auth::id()),
         ]);
@@ -55,6 +59,7 @@ class CampaignController extends Controller
 
         return Inertia::render('campaigns/Create', [
             'leads' => $leads,
+            'excludedLeadsCount' => Lead::query()->count() - $leads->count(),
             'filterOptions' => Lead::filterOptionsFor($leads),
             'messageTemplates' => MessageTemplate::all(),
             'preselectedLeadIds' => Lead::preselectedIdsFrom($leads, $request->query('lead_ids', [])),
@@ -62,11 +67,18 @@ class CampaignController extends Controller
     }
 
     /**
-     * Store a newly created campaign in storage.
+     * Store a newly created campaign in storage, starting it right away when
+     * asked to. A blocked start leaves the campaign saved as a draft.
      */
-    public function store(StoreCampaignRequest $request, CreateCampaignAction $action): RedirectResponse
+    public function store(StoreCampaignRequest $request, CreateCampaignAction $action, StartCampaignAction $startAction): RedirectResponse
     {
         $campaign = $action->execute(CampaignData::from($request->validated()));
+
+        if ($request->boolean('start')) {
+            return $this->startAndFlash($campaign, $startAction)
+                ? to_route('campaigns.show', $campaign)
+                : to_route('campaigns.index');
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Campanha ":name" criada.', ['name' => $campaign->name])]);
 
@@ -123,6 +135,7 @@ class CampaignController extends Controller
         return Inertia::render('campaigns/Edit', [
             'campaign' => $campaign->toEditPayload(),
             'leads' => $leads,
+            'excludedLeadsCount' => Lead::query()->count() - $leads->count(),
             'filterOptions' => Lead::filterOptionsFor($leads),
             'messageTemplates' => MessageTemplate::all(),
         ]);
@@ -155,15 +168,7 @@ class CampaignController extends Controller
             ? to_route('campaigns.show', $campaign)
             : to_route('campaigns.index');
 
-        try {
-            $action->execute($campaign);
-        } catch (CampaignStartBlockedException $exception) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => $exception->getMessage()]);
-
-            return $destination;
-        }
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Campanha ":name" iniciada.', ['name' => $campaign->name])]);
+        $this->startAndFlash($campaign, $action);
 
         return $destination;
     }
@@ -182,5 +187,23 @@ class CampaignController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Campanha ":name" excluída.', ['name' => $campaign->name])]);
 
         return to_route('campaigns.index');
+    }
+
+    /**
+     * Start a campaign and flash the outcome, returning whether it started.
+     */
+    private function startAndFlash(Campaign $campaign, StartCampaignAction $action): bool
+    {
+        try {
+            $action->execute($campaign);
+        } catch (CampaignStartBlockedException $exception) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => $exception->getMessage()]);
+
+            return false;
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Campanha ":name" iniciada.', ['name' => $campaign->name])]);
+
+        return true;
     }
 }

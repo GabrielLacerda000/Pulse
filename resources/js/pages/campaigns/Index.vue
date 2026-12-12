@@ -10,14 +10,21 @@ import DataTable from '@/components/DataTable.vue';
 import IconButton from '@/components/IconButton.vue';
 import LeadsPagination from '@/components/LeadsPagination.vue';
 import PageFrame from '@/components/PageFrame.vue';
+import ProgressMeter from '@/components/ProgressMeter.vue';
 import { Button } from '@/components/ui/button';
 import { useCampaignFilters } from '@/composables/useCampaignFilters';
 import { dashboard } from '@/routes';
 import { create, edit, index, show } from '@/routes/campaigns';
-import type { Campaign, CampaignFilters, Paginated } from '@/types';
+import type {
+    Campaign,
+    CampaignFilters,
+    CampaignStatus,
+    Paginated,
+} from '@/types';
 
 const props = defineProps<{
     campaigns: Paginated<Campaign>;
+    statusCounts: Partial<Record<CampaignStatus, number>>;
     filters: CampaignFilters;
     startBlockedReason: string | null;
 }>();
@@ -32,13 +39,46 @@ defineOptions({
 });
 
 const columns: DataTableColumn[] = [
-    { key: 'name', label: 'Nome', class: 'font-semibold' },
-    { key: 'status', label: 'Status' },
-    { key: 'recipients_count', label: 'Leads', class: 'text-muted-foreground' },
-    { key: 'sent_count', label: 'Enviadas', class: 'text-muted-foreground' },
-    { key: 'failed_count', label: 'Falhas', class: 'text-muted-foreground' },
-    { key: 'actions', label: 'Ações', srOnlyLabel: true, class: 'w-40' },
+    { key: 'name', label: 'Campanha', class: 'font-semibold' },
+    { key: 'status', label: 'Situação' },
+    { key: 'progress', label: 'Progresso', class: 'w-56 min-w-44' },
+    { key: 'sent_count', label: 'Enviadas', class: 'font-semibold' },
+    {
+        key: 'failed_count',
+        label: 'Falhas',
+        class: 'font-semibold text-danger',
+    },
+    { key: 'created_at', label: 'Criada', class: 'text-muted-foreground' },
+    { key: 'actions', label: 'Ações', class: 'w-40 text-right' },
 ];
+
+const dayMonthFormatter = new Intl.DateTimeFormat('pt-BR', {
+    day: 'numeric',
+    month: 'short',
+});
+
+function createdLabel(value: string): string {
+    const created = new Date(value);
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+
+    if (created.toDateString() === new Date().toDateString()) {
+        return 'Hoje';
+    }
+
+    if (created.toDateString() === yesterday.toDateString()) {
+        return 'Ontem';
+    }
+
+    return dayMonthFormatter
+        .format(created)
+        .replace(' de ', ' ')
+        .replace('.', '');
+}
+
+function percentOf(count: number, total: number): number {
+    return total === 0 ? 0 : (count / total) * 100;
+}
 
 const { filters, goToPage } = useCampaignFilters(props.filters);
 </script>
@@ -49,7 +89,7 @@ const { filters, goToPage } = useCampaignFilters(props.filters);
     <PageFrame
         :breadcrumbs="breadcrumbs"
         title="Campanhas"
-        description="Gerencie suas campanhas de disparo em massa pelo WhatsApp"
+        description="Envie uma mensagem para vários contatos de uma vez"
     >
         <template #actions>
             <Button as-child>
@@ -63,6 +103,7 @@ const { filters, goToPage } = useCampaignFilters(props.filters);
         <CampaignsFilterBar
             v-model:search="filters.search"
             v-model:status="filters.status"
+            :status-counts="statusCounts"
         />
 
         <DataTable
@@ -74,11 +115,32 @@ const { filters, goToPage } = useCampaignFilters(props.filters);
             <template #cell-status="{ row }">
                 <CampaignStatusPill :status="row.status" />
             </template>
+            <template #cell-progress="{ row }">
+                <ProgressMeter
+                    :value="percentOf(row.sent_count, row.recipients_count)"
+                    :failed-value="
+                        percentOf(row.failed_count, row.recipients_count)
+                    "
+                    :label="`Progresso de ${row.name}`"
+                />
+                <span
+                    class="mt-1 block text-[13px] font-medium text-muted-foreground"
+                >
+                    {{ row.sent_count + row.failed_count }} de
+                    {{ row.recipients_count }} mensagens
+                </span>
+            </template>
+            <template #cell-created_at="{ row }">
+                <span class="whitespace-nowrap">{{
+                    createdLabel(row.created_at)
+                }}</span>
+            </template>
             <template #cell-actions="{ row }">
                 <div class="flex items-center justify-end gap-1">
                     <template v-if="row.status === 'draft'">
                         <CampaignStartDialog
                             :campaign="row"
+                            :contacts-count="row.recipients_count"
                             :blocked-reason="startBlockedReason"
                         />
                         <IconButton label="Editar" as-child>
@@ -103,7 +165,11 @@ const { filters, goToPage } = useCampaignFilters(props.filters);
             </template>
             <template #empty>
                 <p class="text-center text-muted-foreground">
-                    Nenhuma campanha cadastrada.
+                    {{
+                        filters.search || filters.status
+                            ? 'Nenhuma campanha encontrada.'
+                            : 'Nenhuma campanha cadastrada.'
+                    }}
                 </p>
             </template>
         </DataTable>
