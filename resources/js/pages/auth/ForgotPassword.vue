@@ -1,66 +1,95 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
+import { Form, Head, Link, setLayoutProps } from '@inertiajs/vue3';
+import { MailCheck } from '@lucide/vue';
+import { ref, watchEffect } from 'vue';
+import FormField from '@/components/FormField.vue';
 import InputError from '@/components/InputError.vue';
-import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { login } from '@/routes';
-import { email } from '@/routes/password';
+import { email as sendResetLink } from '@/routes/password';
 
-defineOptions({
-    layout: {
-        title: 'Forgot password',
-        description: 'Enter your email to receive a password reset link',
-    },
-});
-
-defineProps<{
+const props = defineProps<{
     status?: string;
 }>();
+
+/** Survives the redirect back, so the sent state can name and resend to it. */
+const email = ref('');
+
+watchEffect(() => {
+    if (!props.status) {
+        setLayoutProps({
+            title: 'Esqueci minha senha',
+            description: 'Enviamos um link para o seu e-mail.',
+        });
+
+        return;
+    }
+
+    setLayoutProps({
+        title: 'Verifique seu e-mail',
+        description: email.value
+            ? `Enviamos o link para ${email.value}.`
+            : 'Enviamos o link para o seu e-mail.',
+    });
+});
 </script>
 
 <template>
-    <Head title="Forgot password" />
+    <div class="flex flex-col gap-4">
+        <Head title="Esqueci minha senha" />
 
-    <div
-        v-if="status"
-        class="mb-4 text-center text-sm font-medium text-success"
-    >
-        {{ status }}
-    </div>
+        <!-- One form for both states, so resend errors survive the switch. -->
+        <Form
+            v-bind="sendResetLink.form()"
+            v-slot="{ errors, processing }"
+            class="flex flex-col gap-4"
+        >
+            <template v-if="status">
+                <MailCheck
+                    class="size-10 self-center text-primary"
+                    aria-hidden="true"
+                />
+                <p role="status" class="sr-only">{{ status }}</p>
+                <input type="hidden" name="email" :value="email" />
+                <InputError :message="errors.email" />
+            </template>
 
-    <div class="space-y-6">
-        <Form v-bind="email.form()" v-slot="{ errors, processing }">
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
+            <FormField
+                v-else
+                for="email"
+                label="E-mail"
+                :error="errors.email"
+                v-slot="{ id, invalid, describedBy }"
+            >
                 <Input
-                    id="email"
+                    :id="id"
+                    v-model="email"
                     type="email"
                     name="email"
                     autocomplete="off"
                     autofocus
-                    placeholder="email@example.com"
+                    placeholder="voce@empresa.com.br"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
                 />
-                <InputError :message="errors.email" />
-            </div>
+            </FormField>
 
-            <div class="my-6 flex items-center justify-start">
-                <Button
-                    class="w-full"
-                    :disabled="processing"
-                    data-test="email-password-reset-link-button"
-                >
-                    <Spinner v-if="processing" />
-                    Email password reset link
-                </Button>
-            </div>
+            <Button
+                type="submit"
+                class="w-full"
+                :variant="status ? 'outline' : 'default'"
+                :disabled="processing"
+                data-test="email-password-reset-link-button"
+            >
+                <Spinner v-if="processing" />
+                {{ status ? 'Enviar de novo' : 'Enviar link' }}
+            </Button>
         </Form>
 
-        <div class="space-x-1 text-center text-sm text-muted-foreground">
-            <span>Or, return to</span>
-            <TextLink :href="login()">log in</TextLink>
-        </div>
+        <Button as-child variant="link" class="h-auto self-center p-0">
+            <Link :href="login()">Voltar para Entrar</Link>
+        </Button>
     </div>
 </template>
