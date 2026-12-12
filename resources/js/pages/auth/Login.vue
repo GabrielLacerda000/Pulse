@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
-import { CircleCheck } from '@lucide/vue';
 import FormField from '@/components/FormField.vue';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
+import StatusBanner from '@/components/StatusBanner.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -30,14 +30,7 @@ defineProps<{
     <div class="flex flex-col gap-4">
         <Head title="Entrar" />
 
-        <div
-            v-if="status"
-            role="status"
-            class="flex items-center gap-2.5 rounded-md bg-success-soft px-3.5 py-3 text-sm font-semibold"
-        >
-            <CircleCheck class="size-4 shrink-0 text-success" />
-            {{ status }}
-        </div>
+        <StatusBanner v-if="status">{{ status }}</StatusBanner>
 
         <!-- No gap here: the passkey separator carries its own margin. -->
         <div>

@@ -52,6 +52,9 @@ export default defineConfigWithVueTs(
                 {
                     groups: ['builtin', 'external', 'internal', 'parent', 'sibling', 'index'],
                     alphabetize: { order: 'asc', caseInsensitive: true },
+                    // `@/routes` and `@/actions` are generated: without this their
+                    // group, and so the expected order, depends on a build.
+                    pathGroups: [{ pattern: '@/**', group: 'internal' }],
                 },
             ],
             'import/consistent-type-specifier-style': [
