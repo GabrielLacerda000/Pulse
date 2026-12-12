@@ -56,3 +56,11 @@ No celular, Conversas mostra uma coluna por vez e a barra lateral vira gaveta.
 ## Referências
 
 Do estilo Relate vêm o azul, os botões em pílula e a densidade compacta. O arranjo de Conversas segue o modelo de caixa de entrada com painel de assistente. O pulso é próprio do Pulse.
+
+## Telas adicionais
+- **Campanhas:** lista, nova campanha e confirmação de início. Situação sempre com ícone e palavra.
+- **Leads:** importar CSV em três passos (arquivo, colunas, resultado).
+- **Configurações:** WhatsApp (QR e estados), menu do usuário, excluir modelo.
+- **Acesso:** entrar e recuperar senha, sem a barra lateral.
+- **Estados:** vazios, carregando, erro e confirmação. Esqueleto só pisca opacidade; mensagem de sucesso some em 4 segundos, erro não.
+- **Celular:** Leads em cartões, lead, formulário e Agente com abas que rolam.
