@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { Form, Head } from '@inertiajs/vue3';
-import InputError from '@/components/InputError.vue';
+import { Form, Head, Link } from '@inertiajs/vue3';
+import { CircleCheck } from '@lucide/vue';
+import FormField from '@/components/FormField.vue';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
-import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -15,8 +15,8 @@ import { request } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Log in to your account',
-        description: 'Enter your email and password below to log in',
+        title: 'Entrar',
+        description: 'Use o e-mail da sua conta',
     },
 });
 
@@ -27,84 +27,99 @@ defineProps<{
 </script>
 
 <template>
-    <Head title="Log in" />
+    <div class="flex flex-col gap-4">
+        <Head title="Entrar" />
 
-    <div
-        v-if="status"
-        class="mb-4 text-center text-sm font-medium text-success"
-    >
-        {{ status }}
-    </div>
+        <div
+            v-if="status"
+            role="status"
+            class="flex items-center gap-2.5 rounded-md bg-success-soft px-3.5 py-3 text-sm font-semibold"
+        >
+            <CircleCheck class="size-4 shrink-0 text-success" />
+            {{ status }}
+        </div>
 
-    <PasskeyVerify />
-
-    <Form
-        v-bind="store.form()"
-        :reset-on-success="['password']"
-        v-slot="{ errors, processing }"
-        class="flex flex-col gap-6"
-    >
-        <div class="grid gap-6">
-            <div class="grid gap-2">
-                <Label for="email">Email address</Label>
-                <Input
-                    id="email"
-                    type="email"
-                    name="email"
-                    required
-                    autofocus
-                    :tabindex="1"
-                    autocomplete="email"
-                    placeholder="email@example.com"
-                />
-                <InputError :message="errors.email" />
-            </div>
-
-            <div class="grid gap-2">
-                <div class="flex items-center justify-between">
-                    <Label for="password">Password</Label>
-                    <TextLink
-                        v-if="canResetPassword"
-                        :href="request()"
-                        class="text-sm"
-                        :tabindex="5"
-                    >
-                        Forgot your password?
-                    </TextLink>
-                </div>
-                <PasswordInput
-                    id="password"
-                    name="password"
-                    required
-                    :tabindex="2"
-                    autocomplete="current-password"
-                    placeholder="Password"
-                />
-                <InputError :message="errors.password" />
-            </div>
-
-            <div class="flex items-center justify-between">
-                <Label for="remember" class="flex items-center space-x-3">
-                    <Checkbox id="remember" name="remember" :tabindex="3" />
-                    <span>Remember me</span>
-                </Label>
-            </div>
-
-            <Button
-                type="submit"
-                class="mt-4 w-full"
-                :tabindex="4"
-                :disabled="processing"
-                data-test="login-button"
+        <!-- No gap here: the passkey separator carries its own margin. -->
+        <div>
+            <PasskeyVerify
+                label="Entrar com chave de acesso"
+                loading-label="Autenticando..."
+                separator="Ou entre com e-mail"
+            />
+            <Form
+                v-bind="store.form()"
+                :reset-on-success="['password']"
+                v-slot="{ errors, processing }"
+                class="flex flex-col gap-4"
             >
-                <Spinner v-if="processing" />
-                Log in
-            </Button>
-        </div>
+                <FormField
+                    for="email"
+                    label="E-mail"
+                    :error="errors.email"
+                    v-slot="{ id, invalid, describedBy }"
+                >
+                    <Input
+                        :id="id"
+                        type="email"
+                        name="email"
+                        required
+                        autofocus
+                        autocomplete="email"
+                        placeholder="voce@empresa.com.br"
+                        :aria-invalid="invalid"
+                        :aria-describedby="describedBy"
+                    />
+                </FormField>
 
-        <div class="text-center text-sm text-muted-foreground">
-            Don't have an account?
-            <TextLink :href="register()" :tabindex="5">Sign up</TextLink>
+                <FormField
+                    for="password"
+                    label="Senha"
+                    :error="errors.password"
+                    v-slot="{ id, invalid, describedBy }"
+                >
+                    <PasswordInput
+                        :id="id"
+                        name="password"
+                        required
+                        autocomplete="current-password"
+                        placeholder="Sua senha"
+                        :aria-invalid="invalid"
+                        :aria-describedby="describedBy"
+                    />
+                </FormField>
+
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <Label for="remember">
+                        <Checkbox id="remember" name="remember" />
+                        Manter conectado
+                    </Label>
+                    <Button
+                        v-if="canResetPassword"
+                        as-child
+                        variant="link"
+                        class="h-auto p-0"
+                    >
+                        <Link :href="request()">Esqueci minha senha</Link>
+                    </Button>
+                </div>
+
+                <Button
+                    type="submit"
+                    class="w-full"
+                    :disabled="processing"
+                    data-test="login-button"
+                >
+                    <Spinner v-if="processing" />
+                    Entrar
+                </Button>
+
+                <p class="text-center text-sm text-muted-foreground">
+                    Ainda não tem conta?
+                    <Button as-child variant="link" class="h-auto p-0">
+                        <Link :href="register()">Criar conta</Link>
+                    </Button>
+                </p>
+            </Form>
         </div>
-    </Form>
+    </div>
 </template>
