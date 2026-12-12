@@ -2,9 +2,9 @@
 import { router } from '@inertiajs/vue3';
 import { KeyRound } from '@lucide/vue';
 import { destroy } from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyRegistrationController';
-import Heading from '@/components/Heading.vue';
 import PasskeyItem from '@/components/PasskeyItem.vue';
 import PasskeyRegister from '@/components/PasskeyRegister.vue';
+import SettingsCard from '@/components/SettingsCard.vue';
 import type { Passkey } from '@/types/auth';
 
 export type Props = {
@@ -30,36 +30,36 @@ const handleRegisterSuccess = () => {
 </script>
 
 <template>
-    <div v-if="canManagePasskeys" class="space-y-6">
-        <Heading
-            variant="small"
-            title="Passkeys"
-            description="Gerencie suas passkeys para entrar sem senha"
-        />
+    <SettingsCard
+        v-if="canManagePasskeys"
+        title="Passkeys"
+        description="Gerencie suas passkeys para entrar sem senha"
+    >
+        <ul v-if="passkeys.length" class="divide-y rounded-md border">
+            <PasskeyItem
+                v-for="passkey in passkeys"
+                :key="passkey.id"
+                :passkey="passkey"
+                @remove="handleDelete"
+            />
+        </ul>
 
-        <div class="overflow-hidden rounded-lg border border-border">
-            <template v-if="passkeys.length">
-                <PasskeyItem
-                    v-for="passkey in passkeys"
-                    :key="passkey.id"
-                    :passkey="passkey"
-                    @remove="handleDelete"
+        <div v-else class="rounded-md border px-4 py-6 text-center">
+            <div
+                class="mx-auto mb-3 flex size-11 items-center justify-center rounded-full bg-accent text-action-text"
+            >
+                <KeyRound
+                    class="size-5"
+                    :stroke-width="1.75"
+                    aria-hidden="true"
                 />
-            </template>
-
-            <div v-else class="p-8 text-center">
-                <div
-                    class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-muted"
-                >
-                    <KeyRound class="h-7 w-7 text-muted-foreground" />
-                </div>
-                <p class="font-medium">Nenhuma passkey ainda</p>
-                <p class="mt-1 text-sm text-muted-foreground">
-                    Adicione uma passkey para entrar sem senha
-                </p>
             </div>
+            <p class="font-semibold">Nenhuma passkey ainda</p>
+            <p class="mt-1 text-sm text-muted-foreground">
+                Adicione uma passkey para entrar sem senha
+            </p>
         </div>
 
         <PasskeyRegister @success="handleRegisterSuccess" />
-    </div>
+    </SettingsCard>
 </template>

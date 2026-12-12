@@ -2,7 +2,8 @@
 import { Form } from '@inertiajs/vue3';
 import { ShieldCheck } from '@lucide/vue';
 import { onUnmounted, ref } from 'vue';
-import Heading from '@/components/Heading.vue';
+import SettingsCard from '@/components/SettingsCard.vue';
+import StatusPill from '@/components/StatusPill.vue';
 import TwoFactorRecoveryCodes from '@/components/TwoFactorRecoveryCodes.vue';
 import TwoFactorSetupModal from '@/components/TwoFactorSetupModal.vue';
 import { Button } from '@/components/ui/button';
@@ -28,26 +29,46 @@ onUnmounted(() => clearTwoFactorAuthData());
 </script>
 
 <template>
-    <div v-if="canManageTwoFactor" class="space-y-6">
-        <Heading
-            variant="small"
+    <div v-if="canManageTwoFactor">
+        <SettingsCard
             title="Autenticação em dois fatores"
             description="Gerencie a autenticação em dois fatores da sua conta"
-        />
-
-        <div
-            v-if="!twoFactorEnabled"
-            class="flex flex-col items-start justify-start space-y-4"
         >
-            <p class="text-sm text-muted-foreground">
+            <StatusPill :tone="twoFactorEnabled ? 'success' : 'neutral'">
+                {{ twoFactorEnabled ? 'Ativada' : 'Desativada' }}
+            </StatusPill>
+
+            <p v-if="!twoFactorEnabled" class="text-sm text-muted-foreground">
                 Ao ativar a autenticação em dois fatores, será pedido um código
                 seguro no login. Você o obtém em um aplicativo autenticador
                 (TOTP) no celular.
             </p>
 
-            <div>
-                <Button v-if="hasSetupData" @click="showSetupModal = true">
-                    <ShieldCheck />Continuar configuração
+            <template v-else>
+                <p class="text-sm text-muted-foreground">
+                    Será pedido um código seguro e aleatório no login, que você
+                    obtém no aplicativo autenticador (TOTP) do seu celular.
+                </p>
+
+                <TwoFactorRecoveryCodes />
+            </template>
+
+            <template #footer>
+                <Form
+                    v-if="twoFactorEnabled"
+                    v-bind="disable.form()"
+                    #default="{ processing }"
+                >
+                    <Button
+                        variant="destructive"
+                        type="submit"
+                        :disabled="processing"
+                    >
+                        Desativar 2FA
+                    </Button>
+                </Form>
+                <Button v-else-if="hasSetupData" @click="showSetupModal = true">
+                    <ShieldCheck :stroke-width="1.75" />Continuar configuração
                 </Button>
                 <Form
                     v-else
@@ -59,29 +80,8 @@ onUnmounted(() => clearTwoFactorAuthData());
                         Ativar 2FA
                     </Button>
                 </Form>
-            </div>
-        </div>
-
-        <div v-else class="flex flex-col items-start justify-start space-y-4">
-            <p class="text-sm text-muted-foreground">
-                Será pedido um código seguro e aleatório no login, que você
-                obtém no aplicativo autenticador (TOTP) do seu celular.
-            </p>
-
-            <div class="relative inline">
-                <Form v-bind="disable.form()" #default="{ processing }">
-                    <Button
-                        variant="destructive"
-                        type="submit"
-                        :disabled="processing"
-                    >
-                        Desativar 2FA
-                    </Button>
-                </Form>
-            </div>
-
-            <TwoFactorRecoveryCodes />
-        </div>
+            </template>
+        </SettingsCard>
 
         <TwoFactorSetupModal
             v-model:isOpen="showSetupModal"
