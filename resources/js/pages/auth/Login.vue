@@ -64,7 +64,9 @@ onUnmounted(() => (wasPasswordReset.value = false));
         </template>
 
         <template v-else>
-            <StatusBanner v-if="status && !isStatusDismissed">{{ status }}</StatusBanner>
+            <StatusBanner v-if="status && !isStatusDismissed">{{
+                status
+            }}</StatusBanner>
 
             <!-- No gap here: the passkey separator carries its own margin. -->
             <div>
