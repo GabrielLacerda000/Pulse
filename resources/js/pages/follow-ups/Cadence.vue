@@ -2,11 +2,11 @@
 import { Head } from '@inertiajs/vue3';
 import { Plus, Trash2 } from '@lucide/vue';
 import AutomaticFollowUpForm from '@/components/cadence/AutomaticFollowUpForm.vue';
-import Heading from '@/components/Heading.vue';
-import InputError from '@/components/InputError.vue';
+import FormField from '@/components/FormField.vue';
+import IconButton from '@/components/IconButton.vue';
+import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useCadenceStepsForm } from '@/composables/useCadenceStepsForm';
 import { dashboard } from '@/routes';
@@ -19,14 +19,14 @@ const props = defineProps<{
     automation: FollowUpAutomation;
 }>();
 
+const breadcrumbs = [
+    { title: 'Dashboard', href: dashboard() },
+    { title: 'Follow-ups', href: index() },
+    { title: 'Cadência', href: edit() },
+];
+
 defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Dashboard', href: dashboard() },
-            { title: 'Follow-ups', href: index() },
-            { title: 'Cadência', href: edit() },
-        ],
-    },
+    layout: { panels: true },
 });
 
 const { form, errors, canAddStep, addStep, removeStep, save } =
@@ -39,81 +39,103 @@ const variablesHint = 'Use {nome} e {cidade} para personalizar o texto.';
 <template>
     <Head title="Cadência" />
 
-    <div class="mx-auto flex w-full max-w-xl flex-col gap-12 p-6">
-        <div class="flex flex-col space-y-6">
-            <Heading
-                title="Cadência"
-                description="Os follow-ups enviados a um lead que ainda não respondeu. O dia 1 é o da primeira mensagem."
-            />
+    <PageFrame
+        :breadcrumbs="breadcrumbs"
+        title="Cadência"
+        description="Os follow-ups enviados a um lead que ainda não respondeu. O dia 1 é o da primeira mensagem."
+        body-class="max-w-6xl"
+    >
+        <div class="grid items-start gap-4 lg:grid-cols-[1.8fr_1fr]">
+            <section class="flex flex-col gap-2 rounded-lg border bg-card p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="text-lg leading-6 font-[650] tracking-tight">
+                        Etapas
+                    </h2>
+                    <p class="text-sm text-muted-foreground">
+                        {{ variablesHint }}
+                    </p>
+                </div>
 
-            <p class="text-sm text-muted-foreground">{{ variablesHint }}</p>
-
-            <form class="space-y-6" @submit.prevent="save">
-                <fieldset
-                    v-for="(step, index) in form.steps"
-                    :key="step.key"
-                    class="grid gap-3 rounded-xl border border-border p-4"
-                >
-                    <div class="flex items-end justify-between gap-3">
-                        <div class="grid gap-2">
-                            <Label :for="`day-${step.key}`">Dia</Label>
+                <form class="flex flex-col" @submit.prevent="save">
+                    <fieldset
+                        v-for="(step, index) in form.steps"
+                        :key="step.key"
+                        class="flex flex-col gap-4 border-t py-4 sm:flex-row sm:items-start"
+                    >
+                        <FormField
+                            v-slot="{ id, invalid, describedBy }"
+                            label="Dia"
+                            :for="`day-${step.key}`"
+                            :error="errors[`steps.${index}.day`]"
+                            class="sm:w-24"
+                        >
                             <Input
-                                :id="`day-${step.key}`"
+                                :id="id"
                                 v-model.number="step.day"
                                 type="number"
                                 min="2"
                                 max="365"
                                 required
-                                class="w-24"
+                                :aria-invalid="invalid"
+                                :aria-describedby="describedBy"
                             />
-                        </div>
+                        </FormField>
 
-                        <Button
+                        <FormField
+                            v-slot="{ id, invalid, describedBy }"
+                            label="Texto"
+                            :for="`content-${step.key}`"
+                            :error="errors[`steps.${index}.content`]"
+                            class="min-w-0 flex-1"
+                        >
+                            <Textarea
+                                :id="id"
+                                v-model="step.content"
+                                required
+                                class="min-h-24"
+                                :aria-invalid="invalid"
+                                :aria-describedby="describedBy"
+                            />
+                        </FormField>
+
+                        <IconButton
                             v-if="form.steps.length > 1"
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            title="Remover etapa"
+                            label="Remover etapa"
+                            class="self-end sm:mt-[26px] sm:self-start"
                             @click="removeStep(index)"
                         >
-                            <Trash2 class="size-4" />
+                            <Trash2 />
+                        </IconButton>
+                    </fieldset>
+
+                    <p
+                        v-if="errors.steps"
+                        class="text-[13px] font-semibold text-destructive"
+                    >
+                        {{ errors.steps }}
+                    </p>
+
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2 border-t pt-4"
+                    >
+                        <Button
+                            v-if="canAddStep"
+                            type="button"
+                            variant="outline"
+                            @click="addStep"
+                        >
+                            <Plus />
+                            Nova etapa
+                        </Button>
+                        <span v-else />
+                        <Button type="submit" :disabled="form.processing">
+                            Salvar
                         </Button>
                     </div>
-                    <InputError :message="errors[`steps.${index}.day`]" />
+                </form>
+            </section>
 
-                    <div class="grid gap-2">
-                        <Label :for="`content-${step.key}`">Texto</Label>
-                        <Textarea
-                            :id="`content-${step.key}`"
-                            v-model="step.content"
-                            required
-                            class="min-h-24"
-                        />
-                        <InputError
-                            :message="errors[`steps.${index}.content`]"
-                        />
-                    </div>
-                </fieldset>
-
-                <InputError :message="errors.steps" />
-
-                <div class="flex flex-wrap gap-2">
-                    <Button type="submit" :disabled="form.processing">
-                        Salvar
-                    </Button>
-                    <Button
-                        v-if="canAddStep"
-                        type="button"
-                        variant="secondary"
-                        @click="addStep"
-                    >
-                        <Plus class="size-4" />
-                        Nova etapa
-                    </Button>
-                </div>
-            </form>
+            <AutomaticFollowUpForm :automation="automation" />
         </div>
-
-        <AutomaticFollowUpForm :automation="automation" />
-    </div>
+    </PageFrame>
 </template>

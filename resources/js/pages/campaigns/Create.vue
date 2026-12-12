@@ -3,7 +3,7 @@ import { Form, Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import CampaignFormFields from '@/components/campaigns/CampaignFormFields.vue';
 import CampaignSelectedLeadsPanel from '@/components/campaigns/CampaignSelectedLeadsPanel.vue';
-import Heading from '@/components/Heading.vue';
+import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 import { index, store } from '@/routes/campaigns';
@@ -16,14 +16,14 @@ const props = defineProps<{
     preselectedLeadIds: number[];
 }>();
 
+const breadcrumbs = [
+    { title: 'Dashboard', href: dashboard() },
+    { title: 'Campanhas', href: index() },
+    { title: 'Nova campanha', href: store() },
+];
+
 defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Dashboard', href: dashboard() },
-            { title: 'Campanhas', href: index() },
-            { title: 'Nova campanha', href: store() },
-        ],
-    },
+    layout: { panels: true },
 });
 
 const selectedLeadIds = ref<number[]>([...props.preselectedLeadIds]);
@@ -33,18 +33,17 @@ const messages = ref<string[]>(['']);
 <template>
     <Head title="Nova campanha" />
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
-        <Heading
-            title="Nova campanha"
-            description="Monte uma campanha de disparo em massa pelo WhatsApp."
-        />
-
+    <PageFrame
+        :breadcrumbs="breadcrumbs"
+        title="Nova campanha"
+        description="Monte uma campanha de disparo em massa pelo WhatsApp."
+    >
         <Form
             v-bind="store.form()"
-            class="flex flex-col gap-6 lg:grid lg:grid-cols-[1fr_320px] lg:items-start lg:gap-6"
+            class="flex flex-col gap-4 lg:grid lg:grid-cols-[1fr_300px] lg:items-start"
             v-slot="{ errors, processing }"
         >
-            <div class="flex flex-col gap-6">
+            <div class="overflow-hidden rounded-lg border bg-card">
                 <CampaignFormFields
                     v-model:selected-lead-ids="selectedLeadIds"
                     v-model:messages="messages"
@@ -53,26 +52,27 @@ const messages = ref<string[]>(['']);
                     :message-templates="messageTemplates"
                     :errors="errors"
                 />
+
+                <div
+                    class="flex justify-end gap-2 bg-secondary px-4 py-3.5 md:px-6"
+                >
+                    <Button as-child variant="outline">
+                        <Link :href="index()">Cancelar</Link>
+                    </Button>
+                    <Button
+                        type="submit"
+                        :disabled="processing || selectedLeadIds.length === 0"
+                    >
+                        Criar campanha
+                    </Button>
+                </div>
             </div>
 
             <CampaignSelectedLeadsPanel
                 v-model:selected-lead-ids="selectedLeadIds"
                 :leads="leads"
-                class="lg:sticky lg:top-6"
+                class="lg:sticky lg:top-0"
             />
-
-            <div class="flex items-center gap-3 lg:col-span-2">
-                <Button
-                    type="submit"
-                    :disabled="processing || selectedLeadIds.length === 0"
-                    class="rounded-full"
-                >
-                    Criar campanha
-                </Button>
-                <Button as-child variant="secondary" class="rounded-full">
-                    <Link :href="index()">Cancelar</Link>
-                </Button>
-            </div>
         </Form>
-    </div>
+    </PageFrame>
 </template>

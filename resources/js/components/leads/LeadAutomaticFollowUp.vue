@@ -11,7 +11,9 @@ defineProps<{
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+    <div
+        class="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm"
+    >
         <p class="text-muted-foreground">
             <template v-if="automaticForAll">
                 Envio automático ativo para todos os leads.
@@ -37,7 +39,6 @@ defineProps<{
                 type="submit"
                 variant="secondary"
                 size="sm"
-                class="rounded-full"
                 :disabled="processing"
             >
                 {{ isAutomatic ? 'Desativar' : 'Ativar envio automático' }}

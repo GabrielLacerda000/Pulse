@@ -7,7 +7,7 @@ import { update as updateNotes } from '@/routes/leads/notes';
 import type { Lead } from '@/types';
 
 defineProps<{
-    lead: Lead;
+    lead: Pick<Lead, 'id' | 'notes'>;
 }>();
 </script>
 
@@ -27,12 +27,7 @@ defineProps<{
         />
         <InputError :message="errors.notes" />
 
-        <Button
-            type="submit"
-            :disabled="processing"
-            size="sm"
-            class="rounded-full"
-        >
+        <Button type="submit" :disabled="processing" size="sm">
             Salvar notas
         </Button>
     </Form>

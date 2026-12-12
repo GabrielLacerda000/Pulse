@@ -1,12 +1,24 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import ConversationAvatar from '@/components/conversations/ConversationAvatar.vue';
+import LeadNotesForm from '@/components/leads/LeadNotesForm.vue';
 import LeadStatusBadge from '@/components/leads/LeadStatusBadge.vue';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { usePhoneMask } from '@/composables/usePhoneMask';
+import { LEAD_STATUS_LABELS, LEAD_STATUS_ORDER } from '@/constants/leadStatus';
 import { create as createLead } from '@/routes/conversations/lead';
 import { show as showLead } from '@/routes/leads';
-import type { ConversationDetail } from '@/types';
+import { update as updateStatus } from '@/routes/leads/status';
+import type { ConversationDetail, LeadStatus } from '@/types';
 
 const props = defineProps<{
     conversation: ConversationDetail;
@@ -22,57 +34,117 @@ const details = computed(() => {
     }
 
     return [
-        { label: 'Categoria', value: lead.category },
         { label: 'Telefone', value: formatPhoneDisplay(lead.phone) },
+        {
+            label: 'Cidade',
+            value: [lead.city, lead.state].filter(Boolean).join(', '),
+        },
+        { label: 'Categoria', value: lead.category },
         { label: 'E-mail', value: lead.email },
         { label: 'Site', value: lead.website },
         { label: 'Instagram', value: lead.instagram },
-        {
-            label: 'Local',
-            value: [lead.city, lead.state].filter(Boolean).join(' - '),
-        },
-        { label: 'Resumo', value: lead.summary },
-        { label: 'Notas', value: lead.notes },
     ].filter((detail) => detail.value);
 });
+
+function changeStatus(value: unknown) {
+    if (!props.conversation.lead) {
+        return;
+    }
+
+    router.patch(
+        updateStatus(props.conversation.lead.id).url,
+        { status: value as LeadStatus },
+        { preserveScroll: true, preserveState: true },
+    );
+}
 </script>
 
 <template>
-    <aside class="flex flex-col gap-4 rounded-xl border border-border p-4">
+    <div class="flex flex-col gap-4">
         <template v-if="props.conversation.lead">
-            <div class="flex flex-col gap-2">
-                <h2 class="font-semibold break-words text-foreground">
+            <div class="flex flex-col items-center gap-2 text-center">
+                <ConversationAvatar
+                    :name="props.conversation.lead.company_name"
+                    size="lg"
+                />
+                <h2 class="text-h2 break-words text-foreground">
                     {{ props.conversation.lead.company_name }}
                 </h2>
                 <LeadStatusBadge :status="props.conversation.lead.status" />
+                <Link
+                    :href="showLead(props.conversation.lead.id)"
+                    class="text-sm font-semibold text-action-text hover:underline"
+                >
+                    Ver contato
+                </Link>
             </div>
 
             <dl class="flex flex-col gap-3 text-sm">
-                <div v-for="detail in details" :key="detail.label">
-                    <dt class="text-muted-foreground">{{ detail.label }}</dt>
-                    <dd class="break-words whitespace-pre-line text-foreground">
+                <div
+                    v-for="detail in details"
+                    :key="detail.label"
+                    class="flex items-baseline justify-between gap-4"
+                >
+                    <dt class="shrink-0 text-muted-foreground">
+                        {{ detail.label }}
+                    </dt>
+                    <dd
+                        class="min-w-0 text-right font-semibold break-words text-foreground"
+                    >
                         {{ detail.value }}
                     </dd>
                 </div>
             </dl>
 
-            <Link
-                :href="showLead(props.conversation.lead.id)"
-                class="text-sm text-info hover:underline"
-            >
-                Ver contato
-            </Link>
+            <div class="flex flex-col gap-1">
+                <Label for="lead_status" class="text-muted-foreground">
+                    Etapa
+                </Label>
+                <Select
+                    :model-value="props.conversation.lead.status"
+                    @update:model-value="changeStatus"
+                >
+                    <SelectTrigger id="lead_status" class="w-full">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem
+                            v-for="status in LEAD_STATUS_ORDER"
+                            :key="status"
+                            :value="status"
+                        >
+                            {{ LEAD_STATUS_LABELS[status] }}
+                        </SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
+
+            <div class="flex flex-col gap-1">
+                <Label for="notes" class="text-muted-foreground">
+                    Anotações
+                </Label>
+                <LeadNotesForm
+                    :key="props.conversation.lead.id"
+                    :lead="props.conversation.lead"
+                />
+            </div>
         </template>
 
         <template v-else>
-            <p class="text-sm text-muted-foreground">
-                Este número ainda não é um contato.
-            </p>
-            <Button as-child class="rounded-full">
+            <div class="flex flex-col items-center gap-2 text-center">
+                <ConversationAvatar size="lg" />
+                <h2 class="text-h3 text-foreground">
+                    {{ formatPhoneDisplay(props.conversation.phone) }}
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                    Este número ainda não é um contato.
+                </p>
+            </div>
+            <Button as-child>
                 <Link :href="createLead(props.conversation.id)">
                     Criar contato
                 </Link>
             </Button>
         </template>
-    </aside>
+    </div>
 </template>

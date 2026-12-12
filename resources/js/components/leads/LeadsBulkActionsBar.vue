@@ -14,7 +14,7 @@ const emit = defineEmits<{
 
 <template>
     <div
-        class="flex flex-wrap items-center justify-between gap-3 rounded-full border border-border bg-muted px-4 py-2"
+        class="flex min-h-11 flex-wrap items-center justify-between gap-3 rounded-lg border bg-accent px-4 py-2"
     >
         <span class="text-sm font-medium">
             {{ count }} lead{{ count === 1 ? '' : 's' }} selecionado{{
@@ -23,19 +23,14 @@ const emit = defineEmits<{
         </span>
 
         <div class="flex items-center gap-2">
-            <Button
-                variant="destructive"
-                size="sm"
-                class="rounded-full"
-                @click="emit('delete')"
-            >
+            <Button variant="destructive" size="sm" @click="emit('delete')">
                 <Trash2 class="size-4" />
                 Excluir selecionados
             </Button>
             <Button
                 variant="ghost"
                 size="sm"
-                class="rounded-full text-muted-foreground"
+                class="text-muted-foreground"
                 @click="emit('clear')"
             >
                 <X class="size-4" />

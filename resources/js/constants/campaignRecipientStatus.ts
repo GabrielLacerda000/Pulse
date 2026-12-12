@@ -1,3 +1,4 @@
+import type { StatusPillTone } from '@/components/StatusPill.vue';
 import type { CampaignRecipientStatus } from '@/types';
 
 export const CAMPAIGN_RECIPIENT_STATUS_LABELS: Record<
@@ -11,13 +12,13 @@ export const CAMPAIGN_RECIPIENT_STATUS_LABELS: Record<
     skipped: 'Ignorada (opt-out)',
 };
 
-export const CAMPAIGN_RECIPIENT_STATUS_BADGE_CLASSES: Record<
+export const CAMPAIGN_RECIPIENT_STATUS_TONES: Record<
     CampaignRecipientStatus,
-    string
+    StatusPillTone
 > = {
-    pending: 'bg-status-new-bg text-status-new-fg',
-    processing: 'bg-status-contacted-bg text-status-contacted-fg',
-    sent: 'bg-status-won-bg text-status-won-fg',
-    failed: 'bg-status-lost-bg text-status-lost-fg',
-    skipped: 'bg-muted text-muted-foreground',
+    pending: 'neutral',
+    processing: 'action',
+    sent: 'success',
+    failed: 'danger',
+    skipped: 'attention',
 };

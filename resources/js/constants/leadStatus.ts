@@ -21,11 +21,22 @@ export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
 };
 
 export const LEAD_STATUS_BADGE_CLASSES: Record<LeadStatus, string> = {
-    new: 'bg-status-new-bg text-status-new-fg',
-    contacted: 'bg-status-contacted-bg text-status-contacted-fg',
-    conversation: 'bg-status-conversation-bg text-status-conversation-fg',
-    meeting: 'bg-status-meeting-bg text-status-meeting-fg',
-    proposal: 'bg-status-proposal-bg text-status-proposal-fg',
-    won: 'bg-status-won-bg text-status-won-fg',
-    lost: 'bg-status-lost-bg text-status-lost-fg',
+    new: 'bg-stage-novo-soft text-stage-novo',
+    contacted: 'bg-stage-contatado-soft text-stage-contatado',
+    conversation: 'bg-stage-conversa-soft text-stage-conversa',
+    meeting: 'bg-stage-reuniao-soft text-stage-reuniao',
+    proposal: 'bg-stage-proposta-soft text-stage-proposta',
+    won: 'bg-stage-ganho-soft text-stage-ganho',
+    lost: 'bg-stage-perdido-soft text-stage-perdido',
+};
+
+/** Pipeline column header: stage-coloured label over a 3px stage rule. */
+export const LEAD_STATUS_COLUMN_CLASSES: Record<LeadStatus, string> = {
+    new: 'border-stage-novo text-stage-novo',
+    contacted: 'border-stage-contatado text-stage-contatado',
+    conversation: 'border-stage-conversa text-stage-conversa',
+    meeting: 'border-stage-reuniao text-stage-reuniao',
+    proposal: 'border-stage-proposta text-stage-proposta',
+    won: 'border-stage-ganho text-stage-ganho',
+    lost: 'border-stage-perdido text-stage-perdido',
 };

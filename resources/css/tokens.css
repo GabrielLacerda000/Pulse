@@ -1,0 +1,122 @@
+/* Pulse: tokens. Azul é o padrão; <html data-theme="grafite"> troca para grafite. */
+@font-face {
+    font-family: 'Manrope';
+    src: url('../fonts/manrope.woff2') format('woff2');
+    font-weight: 200 800;
+    font-display: swap;
+}
+
+:root {
+    --page: #f0f2f5;
+    --background: #e8eaef;
+    --surface: #fcfcfd;
+    --surface-sunken: #e9ebf0;
+    --sidebar-surface: #e8eaef;
+    --border: #d9dce3;
+    --border-strong: #7d808b;
+    --text: #16171b;
+    --text-muted: #595c66;
+    --action: #1f5be3;
+    --action-hover: #1848bc;
+    --on-action: #ffffff;
+    --action-soft: #e9f0fe;
+    --action-text: #1a4dc4;
+    --bubble-agent: #e6effd;
+    --bubble-user: #26272d;
+    --on-bubble-user: #ffffff;
+    --success: #1d6b3a;
+    --success-soft: #e3f3e8;
+    --danger: #b02a2a;
+    --danger-soft: #fbe6e6;
+    --attention: #7a4300;
+    --attention-soft: #fdebc4;
+    --stage-novo: #4a5866;
+    --stage-novo-soft: #e8ecef;
+    --stage-contatado: #1f5c96;
+    --stage-contatado-soft: #e2edf8;
+    --stage-conversa: #0d666f;
+    --stage-conversa-soft: #dbeff0;
+    --stage-reuniao: #6a478c;
+    --stage-reuniao-soft: #eee7f5;
+    --stage-proposta: #855000;
+    --stage-proposta-soft: #faebcb;
+    --stage-ganho: #2f6b2a;
+    --stage-ganho-soft: #e2f0dc;
+    --stage-perdido: #8a3d4a;
+    --stage-perdido-soft: #f6e4e6;
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --space-7: 48px;
+    --space-8: 64px;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-full: 999px;
+    --shadow-overlay: 0 12px 32px rgba(38, 35, 31, 0.14);
+    --font-display: 'Manrope', system-ui, sans-serif;
+    --font-ui: 'Manrope', system-ui, -apple-system, sans-serif;
+}
+
+[data-theme='grafite'] {
+    --action: #17181c;
+    --action-hover: #33353c;
+    --action-soft: #e9eaee;
+    --bubble-agent: #e8f1fa;
+}
+
+.text-display {
+    font-family: var(--font-display);
+    font-size: 40px;
+    line-height: 44px;
+    font-weight: 700;
+    letter-spacing: -1px;
+}
+.text-h1 {
+    font-family: var(--font-display);
+    font-size: 28px;
+    line-height: 34px;
+    font-weight: 700;
+    letter-spacing: -0.56px;
+}
+.text-h2 {
+    font-family: var(--font-display);
+    font-size: 22px;
+    line-height: 28px;
+    font-weight: 650;
+    letter-spacing: -0.33px;
+}
+.text-h3 {
+    font-family: var(--font-display);
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 650;
+    letter-spacing: -0.18px;
+}
+.text-body {
+    font-family: var(--font-ui);
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 400;
+}
+.text-body-strong {
+    font-family: var(--font-ui);
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+}
+.text-small {
+    font-family: var(--font-ui);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+}
+.text-caption {
+    font-family: var(--font-ui);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+}

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue';
-import { Progress } from '@/components/ui/progress';
+import ProgressMeter from '@/components/ProgressMeter.vue';
 import { progress as progressRoute } from '@/routes/campaigns';
 import type { CampaignProgress } from '@/types';
 
@@ -68,24 +68,19 @@ onUnmounted(() => {
 
 <template>
     <div class="flex flex-col gap-2">
-        <div
-            class="flex items-center justify-between text-sm text-muted-foreground"
-        >
-            <span
+        <div class="flex items-center justify-between gap-4 text-sm">
+            <span class="font-semibold"
                 >{{ progress.sent + progress.failed }} de
                 {{ progress.total }} enviadas<template v-if="progress.skipped"
                     >, {{ progress.skipped }} ignoradas por opt-out</template
                 ></span
             >
-            <span>{{ percentage() }}%</span>
+            <span class="text-muted-foreground">{{ percentage() }}%</span>
         </div>
-        <Progress
-            :model-value="percentage()"
-            :indicator-class="
-                progress.status === 'running'
-                    ? 'bg-green-500 animate-pulse'
-                    : undefined
-            "
+        <ProgressMeter
+            :value="percentage()"
+            label="Progresso da campanha"
+            :class="{ 'animate-pulse': progress.status === 'running' }"
         />
     </div>
 </template>

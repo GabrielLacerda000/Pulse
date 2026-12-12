@@ -13,7 +13,7 @@ defineProps<{
 
 <template>
     <div
-        class="flex cursor-grab flex-col gap-2 rounded-xl border border-border bg-card p-3 text-sm shadow-sm active:cursor-grabbing"
+        class="flex cursor-grab flex-col gap-2 rounded-lg border bg-card p-2.5 text-sm active:cursor-grabbing"
     >
         <p class="font-medium text-foreground">{{ lead.company_name }}</p>
 
@@ -26,9 +26,7 @@ defineProps<{
         </p>
 
         <div class="flex items-center justify-between pt-1">
-            <span
-                class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
-            >
+            <span class="text-[13px] font-medium text-muted-foreground">
                 Score: {{ lead.score ?? '—' }}
             </span>
 

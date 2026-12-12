@@ -13,13 +13,29 @@ const { formatBubbleTime } = useConversationDisplay();
 
 const isOutbound = computed(() => props.message.direction === 'outbound');
 
-const footer = computed(() => {
-    const time = formatBubbleTime(props.message.sent_at);
+/** Messages the person typed get the dark bubble; automated ones, the Agent's. */
+const isFromUser = computed(
+    () => isOutbound.value && props.message.author === 'user',
+);
 
-    return props.message.author
-        ? `${MESSAGE_AUTHOR_LABELS[props.message.author]} · ${time}`
-        : time;
+const bubbleClass = computed(() => {
+    if (!isOutbound.value) {
+        return 'rounded-bl-[4px] bg-surface-sunken text-text';
+    }
+
+    return isFromUser.value
+        ? 'rounded-br-[4px] bg-bubble-user text-on-bubble-user'
+        : 'rounded-br-[4px] bg-bubble-agent text-text';
 });
+
+const metaClass = computed(() =>
+    isFromUser.value ? 'text-on-bubble-user/80' : 'text-text-muted',
+);
+
+/** Inbound messages have no author: they are the contact's. */
+const authorLabel = computed(() =>
+    props.message.author ? MESSAGE_AUTHOR_LABELS[props.message.author] : null,
+);
 
 const failureNotice = computed(() => {
     if (props.message.status !== 'failed') {
@@ -35,34 +51,36 @@ const failureNotice = computed(() => {
 <template>
     <div class="flex" :class="isOutbound ? 'justify-end' : 'justify-start'">
         <div
-            class="max-w-[80%] rounded-2xl px-3.5 py-2 text-sm shadow-xs"
+            class="max-w-[74%] rounded-lg px-3 py-2 text-[15px] leading-[22px]"
             :class="[
-                isOutbound
-                    ? 'rounded-br-sm bg-primary/15'
-                    : 'rounded-bl-sm bg-muted',
+                bubbleClass,
                 failureNotice ? 'ring-1 ring-destructive' : '',
             ]"
         >
+            <p v-if="authorLabel" class="text-[13px] leading-[18px] font-bold">
+                {{ authorLabel }}
+            </p>
             <p
                 v-if="props.message.media_label"
-                class="text-muted-foreground italic"
+                class="italic"
+                :class="metaClass"
             >
                 {{ props.message.media_label }}
             </p>
             <p
                 v-if="props.message.content"
-                class="break-words whitespace-pre-wrap text-foreground"
+                class="break-words whitespace-pre-wrap"
             >
                 {{ props.message.content }}
             </p>
             <p
                 v-if="failureNotice"
-                class="mt-1 text-right text-xs font-medium text-destructive"
+                class="mt-1 rounded-sm bg-danger-soft px-1.5 text-right text-xs font-medium text-danger"
             >
                 {{ failureNotice }}
             </p>
-            <p class="mt-1 text-right text-[11px] text-muted-foreground">
-                {{ footer }}
+            <p class="mt-1 text-right text-xs" :class="metaClass">
+                {{ formatBubbleTime(props.message.sent_at) }}
             </p>
             <slot />
         </div>

@@ -45,12 +45,12 @@ const errorLabel = computed(
             </DialogHeader>
 
             <p
-                class="rounded-lg border border-border bg-muted/50 p-3 text-sm whitespace-pre-wrap"
+                class="rounded-lg border bg-secondary p-3 text-sm whitespace-pre-wrap"
             >
                 {{ recipient.rendered_content }}
             </p>
 
-            <p v-if="errorLabel" class="text-sm text-destructive">
+            <p v-if="errorLabel" class="text-sm text-danger">
                 Motivo da falha: {{ errorLabel }}
             </p>
         </DialogContent>

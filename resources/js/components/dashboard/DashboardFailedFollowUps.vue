@@ -32,7 +32,7 @@ defineProps<{
                     Etapa {{ followUp.step_number }}
                 </p>
             </div>
-            <span class="text-destructive">
+            <span class="font-medium text-danger">
                 {{
                     followUp.error_code
                         ? PULSE_WPP_ERROR_CODE_LABELS[followUp.error_code]

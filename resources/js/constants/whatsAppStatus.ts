@@ -13,9 +13,9 @@ export const WHATSAPP_STATUS_DOT_CLASSES: Record<
     WhatsAppConnectionStatus,
     string
 > = {
-    connected: 'bg-green-500',
-    connecting: 'bg-yellow-500',
-    qr_required: 'bg-blue-500',
+    connected: 'bg-success',
+    connecting: 'bg-attention',
+    qr_required: 'bg-primary',
     disconnected: 'bg-muted-foreground',
-    logged_out: 'bg-red-500',
+    logged_out: 'bg-destructive',
 };

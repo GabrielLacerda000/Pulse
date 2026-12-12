@@ -1,24 +1,16 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import {
-    AtSign,
-    Globe,
-    Link as LinkIcon,
-    Mail,
-    MapPin,
-    Pencil,
-    Phone,
-    Star,
-} from '@lucide/vue';
+import { Pencil } from '@lucide/vue';
 import { computed } from 'vue';
-import Heading from '@/components/Heading.vue';
+import IconButton from '@/components/IconButton.vue';
+import KeyValueRow from '@/components/KeyValueRow.vue';
 import LeadCadencePanel from '@/components/leads/LeadCadencePanel.vue';
 import LeadDeleteDialog from '@/components/leads/LeadDeleteDialog.vue';
 import LeadMessageTemplateSelector from '@/components/leads/LeadMessageTemplateSelector.vue';
 import LeadNotesForm from '@/components/leads/LeadNotesForm.vue';
 import LeadOptOutPanel from '@/components/leads/LeadOptOutPanel.vue';
 import LeadStatusBadge from '@/components/leads/LeadStatusBadge.vue';
-import { Button } from '@/components/ui/button';
+import PageFrame from '@/components/PageFrame.vue';
 import { usePhoneMask } from '@/composables/usePhoneMask';
 import { LOST_REASON_LABELS } from '@/constants/lostReason';
 import { dashboard } from '@/routes';
@@ -33,13 +25,14 @@ const props = defineProps<{
 }>();
 
 defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Dashboard', href: dashboard() },
-            { title: 'Leads', href: index() },
-        ],
-    },
+    layout: { panels: true },
 });
+
+const breadcrumbs = computed(() => [
+    { title: 'Dashboard', href: dashboard() },
+    { title: 'Leads', href: index() },
+    { title: props.lead.company_name, href: '' },
+]);
 
 const location = computed(() => {
     if (props.lead.city && props.lead.state) {
@@ -49,161 +42,140 @@ const location = computed(() => {
     return props.lead.city ?? props.lead.state ?? null;
 });
 
+const subtitle = computed(() =>
+    [props.lead.category, location.value].filter(Boolean).join(' em '),
+);
+
+const links = computed(() =>
+    [
+        { label: 'Site', href: props.lead.website },
+        { label: 'Instagram', href: props.lead.instagram },
+        { label: 'Facebook', href: props.lead.facebook },
+    ].filter((link) => link.href),
+);
+
 const { formatPhoneDisplay } = usePhoneMask();
+
+const cardClass = 'flex flex-col gap-3 rounded-lg border bg-card p-5';
+const cardTitleClass = 'text-lg leading-6 font-[650] tracking-tight';
 </script>
 
 <template>
     <Head :title="lead.company_name" />
 
-    <div class="mx-auto flex w-full max-w-2xl flex-col gap-6 p-6">
-        <div class="flex items-start justify-between gap-4">
-            <Heading
-                :title="lead.company_name"
-                :description="lead.category ?? undefined"
-            />
+    <PageFrame :breadcrumbs="breadcrumbs" body-class="max-w-6xl">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="flex min-w-0 flex-col gap-1">
+                <div class="flex flex-wrap items-center gap-3">
+                    <h1
+                        class="text-2xl leading-[30px] font-[650] tracking-tight break-words"
+                    >
+                        {{ lead.company_name }}
+                    </h1>
+                    <LeadStatusBadge :status="lead.status" />
+                </div>
+                <p v-if="subtitle" class="text-sm text-muted-foreground">
+                    {{ subtitle }}
+                </p>
+                <p
+                    v-if="lead.lost_reason"
+                    class="text-sm text-muted-foreground"
+                >
+                    Motivo: {{ LOST_REASON_LABELS[lead.lost_reason] }}
+                </p>
+            </div>
 
-            <div class="flex shrink-0 items-center gap-1">
+            <div class="flex shrink-0 items-center gap-2">
                 <LeadMessageTemplateSelector
                     :whatsapp-phone="lead.whatsapp_phone"
                     :message-templates="messageTemplates"
                 />
-                <Button as-child variant="outline" class="rounded-full">
+                <IconButton as-child label="Editar" variant="outline">
                     <Link :href="editLead(lead.id)">
-                        <Pencil class="size-4" />
-                        Editar
+                        <Pencil />
                     </Link>
-                </Button>
+                </IconButton>
                 <LeadDeleteDialog :lead="lead" />
             </div>
         </div>
 
-        <div class="grid gap-2 rounded-xl border border-border p-4 text-sm">
-            <div
-                v-if="lead.phone"
-                class="flex items-center gap-2 text-foreground"
-            >
-                <Phone class="size-4 text-muted-foreground" />
-                {{ formatPhoneDisplay(lead.phone) }}
+        <div class="grid items-start gap-4 lg:grid-cols-[1.7fr_1fr]">
+            <div class="flex min-w-0 flex-col gap-4">
+                <LeadCadencePanel :lead-id="lead.id" :cadence="cadence" />
+
+                <section v-if="lead.summary" :class="cardClass">
+                    <h2 :class="cardTitleClass">Resumo</h2>
+                    <p class="text-sm whitespace-pre-line">
+                        {{ lead.summary }}
+                    </p>
+                </section>
+
+                <section :class="cardClass">
+                    <h2 :class="cardTitleClass">Notas</h2>
+                    <LeadNotesForm :lead="lead" />
+                </section>
             </div>
-            <div
-                v-if="lead.email"
-                class="flex items-center gap-2 text-foreground"
-            >
-                <Mail class="size-4 text-muted-foreground" />
-                {{ lead.email }}
-            </div>
-            <div
-                v-if="lead.website"
-                class="flex min-w-0 items-center gap-2 text-foreground"
-            >
-                <Globe class="size-4 shrink-0 text-muted-foreground" />
-                <a
-                    :href="lead.website"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="min-w-0 truncate text-primary underline-offset-4 hover:underline"
-                >
-                    {{ lead.website }}
-                </a>
-            </div>
-            <div
-                v-if="lead.instagram"
-                class="flex items-center gap-2 text-foreground"
-            >
-                <AtSign class="size-4 text-muted-foreground" />
-                <a
-                    :href="lead.instagram"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="min-w-0 truncate text-primary underline-offset-4 hover:underline"
-                >
-                    {{ lead.instagram }}
-                </a>
-            </div>
-            <div
-                v-if="lead.facebook"
-                class="flex min-w-0 items-center gap-2 text-foreground"
-            >
-                <LinkIcon class="size-4 shrink-0 text-muted-foreground" />
-                <a
-                    :href="lead.facebook"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="min-w-0 truncate text-primary underline-offset-4 hover:underline"
-                >
-                    {{ lead.facebook }}
-                </a>
-            </div>
-            <div
-                v-if="location"
-                class="flex items-center gap-2 text-foreground"
-            >
-                <MapPin class="size-4 text-muted-foreground" />
-                {{ location }}
-            </div>
-        </div>
 
-        <div class="space-y-2">
-            <h3 class="text-sm font-semibold text-muted-foreground uppercase">
-                Status
-            </h3>
-            <LeadStatusBadge :status="lead.status" />
-            <p v-if="lead.lost_reason" class="text-sm text-muted-foreground">
-                Motivo: {{ LOST_REASON_LABELS[lead.lost_reason] }}
-            </p>
-        </div>
-
-        <LeadCadencePanel :lead-id="lead.id" :cadence="cadence" />
-
-        <LeadOptOutPanel
-            v-if="lead.whatsapp_phone"
-            :lead-id="lead.id"
-            :is-opted-out="isOptedOut"
-        />
-
-        <div class="space-y-3 rounded-xl border border-border p-4">
-            <h3 class="text-sm font-semibold text-muted-foreground uppercase">
-                Presença digital
-            </h3>
-            <dl class="grid grid-cols-2 gap-y-2 text-sm">
-                <dt class="text-muted-foreground">Site</dt>
-                <dd>{{ lead.has_website ? 'Sim' : 'Não' }}</dd>
-
-                <dt class="text-muted-foreground">Instagram</dt>
-                <dd>{{ lead.has_instagram ? 'Sim' : 'Não' }}</dd>
-
-                <dt class="text-muted-foreground">Score</dt>
-                <dd>{{ lead.score ?? '—' }}</dd>
-
-                <template v-if="lead.rating">
-                    <dt class="text-muted-foreground">Google</dt>
-                    <dd class="flex items-center gap-1">
-                        <Star class="size-4 fill-yellow-500 text-yellow-500" />
-                        {{ lead.rating }}
-                        <span
-                            v-if="lead.reviews_count"
-                            class="text-muted-foreground"
-                            >({{ lead.reviews_count }} avaliações)</span
+            <div class="flex min-w-0 flex-col gap-4">
+                <section :class="cardClass">
+                    <h3 :class="cardTitleClass">Contato</h3>
+                    <dl class="flex flex-col">
+                        <KeyValueRow
+                            label="Telefone"
+                            :value="
+                                lead.phone
+                                    ? formatPhoneDisplay(lead.phone)
+                                    : null
+                            "
+                        />
+                        <KeyValueRow label="E-mail" :value="lead.email" />
+                        <KeyValueRow label="Local" :value="location" />
+                        <KeyValueRow
+                            v-for="link in links"
+                            :key="link.label"
+                            :label="link.label"
                         >
-                    </dd>
-                </template>
-            </dl>
-        </div>
+                            <a
+                                :href="link.href!"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="break-all text-action-text underline-offset-4 hover:underline"
+                            >
+                                {{ link.href }}
+                            </a>
+                        </KeyValueRow>
+                    </dl>
+                </section>
 
-        <div v-if="lead.summary" class="space-y-2">
-            <h3 class="text-sm font-semibold text-muted-foreground uppercase">
-                Resumo
-            </h3>
-            <p class="text-sm whitespace-pre-line text-foreground">
-                {{ lead.summary }}
-            </p>
-        </div>
+                <section :class="cardClass">
+                    <h3 :class="cardTitleClass">Presença digital</h3>
+                    <dl class="flex flex-col">
+                        <KeyValueRow
+                            label="Site"
+                            :value="lead.has_website ? 'Sim' : 'Não'"
+                        />
+                        <KeyValueRow
+                            label="Instagram"
+                            :value="lead.has_instagram ? 'Sim' : 'Não'"
+                        />
+                        <KeyValueRow label="Score" :value="lead.score" />
+                        <KeyValueRow v-if="lead.rating" label="Google">
+                            {{ lead.rating }}
+                            <span
+                                v-if="lead.reviews_count"
+                                class="font-normal text-muted-foreground"
+                                >({{ lead.reviews_count }} avaliações)</span
+                            >
+                        </KeyValueRow>
+                    </dl>
+                </section>
 
-        <div class="space-y-2">
-            <h3 class="text-sm font-semibold text-muted-foreground uppercase">
-                Notas
-            </h3>
-            <LeadNotesForm :lead="lead" />
+                <LeadOptOutPanel
+                    v-if="lead.whatsapp_phone"
+                    :lead-id="lead.id"
+                    :is-opted-out="isOptedOut"
+                />
+            </div>
         </div>
-    </div>
+    </PageFrame>
 </template>

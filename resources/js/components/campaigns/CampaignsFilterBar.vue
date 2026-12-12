@@ -43,7 +43,7 @@ function clearFilters() {
                 v-model="search"
                 type="search"
                 placeholder="Buscar por nome..."
-                class="rounded-full pl-9"
+                class="pl-9"
             />
         </div>
 
@@ -57,7 +57,7 @@ function clearFilters() {
                             : (value as CampaignFilters['status']))
             "
         >
-            <SelectTrigger class="rounded-full" size="sm">
+            <SelectTrigger size="sm">
                 <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -76,7 +76,7 @@ function clearFilters() {
             v-if="hasActiveFilters"
             variant="ghost"
             size="sm"
-            class="rounded-full text-muted-foreground"
+            class="text-muted-foreground"
             @click="clearFilters"
         >
             <X class="size-4" />

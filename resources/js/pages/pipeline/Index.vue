@@ -2,8 +2,8 @@
 import { Head, router } from '@inertiajs/vue3';
 import { reactive, ref, watch } from 'vue';
 import type { SortableEvent } from 'vue-draggable-plus';
-import Heading from '@/components/Heading.vue';
 import LeadsFilterBar from '@/components/leads/LeadsFilterBar.vue';
+import PageFrame from '@/components/PageFrame.vue';
 import PipelineColumn from '@/components/pipeline/PipelineColumn.vue';
 import { useLeadFilters } from '@/composables/useLeadFilters';
 import { LEAD_STATUS_ORDER } from '@/constants/leadStatus';
@@ -23,13 +23,13 @@ const { filters } = useLeadFilters(props.filters, {
     only: ['leads', 'filters'],
 });
 
+const breadcrumbs = [
+    { title: 'Dashboard', href: dashboard() },
+    { title: 'Pipeline', href: pipelineIndex() },
+];
+
 defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Dashboard', href: dashboard() },
-            { title: 'Pipeline', href: pipelineIndex() },
-        ],
-    },
+    layout: { panels: true },
 });
 
 function groupLeadsByStatus(leads: Lead[]): Record<LeadStatus, Lead[]> {
@@ -126,12 +126,12 @@ function handleLeadDropped(newStatus: LeadStatus, event: SortableEvent): void {
 <template>
     <Head title="Pipeline" />
 
-    <div class="flex flex-col gap-6 p-6">
-        <Heading
-            title="Pipeline"
-            description="Arraste os leads entre as etapas para atualizar o status comercial"
-        />
-
+    <PageFrame
+        :breadcrumbs="breadcrumbs"
+        title="Pipeline"
+        description="Arraste os leads entre as etapas para atualizar o status comercial"
+        body-class="max-w-none"
+    >
         <LeadsFilterBar
             v-model:search="filters.search"
             v-model:status="filters.status"
@@ -160,5 +160,5 @@ function handleLeadDropped(newStatus: LeadStatus, event: SortableEvent): void {
                 @lead-dropped="(event) => handleLeadDropped(status, event)"
             />
         </div>
-    </div>
+    </PageFrame>
 </template>

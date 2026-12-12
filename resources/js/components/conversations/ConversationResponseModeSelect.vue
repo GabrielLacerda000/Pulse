@@ -42,10 +42,10 @@ function changeMode(value: unknown) {
 </script>
 
 <template>
-    <div class="grid gap-2 rounded-xl border border-border p-4">
-        <Label for="response_mode">Quem responde</Label>
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <Label for="response_mode" class="font-semibold">Quem responde</Label>
         <Select :model-value="selected" @update:model-value="changeMode">
-            <SelectTrigger id="response_mode" class="w-full">
+            <SelectTrigger id="response_mode" size="sm">
                 <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -62,7 +62,7 @@ function changeMode(value: unknown) {
                 </SelectItem>
             </SelectContent>
         </Select>
-        <p class="text-sm text-muted-foreground">
+        <p class="w-full text-[13px] leading-[18px] text-muted-foreground">
             {{
                 props.conversation.lead === null
                     ? 'O agente não responde números que não são contatos.'

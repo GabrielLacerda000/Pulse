@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import InputError from '@/components/InputError.vue';
+import FormField from '@/components/FormField.vue';
+import FormSection from '@/components/FormSection.vue';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { MessageTemplate } from '@/types';
 
 const SAMPLE_VARIABLES: Record<string, string> = {
-    nome: 'Clínica Exemplo',
-    cidade: 'Recife',
+    nome: 'Boutique Maré',
+    cidade: 'Maceió',
 };
 
 type Errors = Partial<Record<'name' | 'content', string>>;
@@ -35,41 +35,61 @@ const preview = computed(() =>
 </script>
 
 <template>
-    <div class="grid gap-2">
-        <Label for="name">Nome do modelo</Label>
-        <Input
-            id="name"
-            name="name"
-            :default-value="messageTemplate.name ?? ''"
-            required
-            placeholder="Primeiro contato"
-        />
-        <InputError :message="errors.name" />
-    </div>
-
-    <div class="grid gap-2">
-        <Label for="content">Mensagem</Label>
-        <Textarea
-            id="content"
-            name="content"
-            v-model="content"
-            required
-            placeholder="Olá {nome}, tudo bem? Vi que sua empresa em {cidade}..."
-            class="min-h-32"
-        />
-        <p class="text-sm text-muted-foreground">
-            Use <code>{nome}</code> e <code>{cidade}</code> para inserir os
-            dados do lead automaticamente.
-        </p>
-        <InputError :message="errors.content" />
-    </div>
-
-    <div class="grid gap-2">
-        <Label>Preview (dados fictícios de exemplo)</Label>
-        <div
-            class="min-h-16 rounded-md border border-border bg-muted px-3 py-2 text-sm whitespace-pre-wrap text-foreground"
+    <div class="[&>section:last-child]:border-b">
+        <FormSection
+            title="Modelo"
+            description="O nome é só para você; o lead não o vê."
         >
-            {{ preview || 'A prévia da mensagem aparece aqui.' }}
-        </div>
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="Nome do modelo"
+                for="name"
+                :error="errors.name"
+            >
+                <Input
+                    :id="id"
+                    name="name"
+                    :default-value="messageTemplate.name ?? ''"
+                    required
+                    placeholder="Primeiro contato"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+            </FormField>
+
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="Mensagem"
+                for="content"
+                :error="errors.content"
+            >
+                <Textarea
+                    :id="id"
+                    name="content"
+                    v-model="content"
+                    required
+                    placeholder="Olá {nome}, tudo bem? Vi que sua empresa em {cidade}..."
+                    class="min-h-32"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
+                />
+                <p class="text-[13px] font-medium text-muted-foreground">
+                    Use <code>{nome}</code> e <code>{cidade}</code> para inserir
+                    os dados do lead automaticamente.
+                </p>
+            </FormField>
+        </FormSection>
+
+        <FormSection
+            title="Prévia"
+            description="Com dados fictícios: Boutique Maré, Maceió."
+        >
+            <div
+                class="min-h-16 max-w-md rounded-lg rounded-tl-none border bg-secondary px-3 py-2 text-sm whitespace-pre-wrap text-foreground"
+                aria-live="polite"
+            >
+                {{ preview || 'A prévia da mensagem aparece aqui.' }}
+            </div>
+        </FormSection>
     </div>
 </template>

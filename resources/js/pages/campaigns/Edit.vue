@@ -3,7 +3,7 @@ import { Form, Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import CampaignFormFields from '@/components/campaigns/CampaignFormFields.vue';
 import CampaignSelectedLeadsPanel from '@/components/campaigns/CampaignSelectedLeadsPanel.vue';
-import Heading from '@/components/Heading.vue';
+import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 import { index, update } from '@/routes/campaigns';
@@ -21,14 +21,14 @@ const props = defineProps<{
     messageTemplates: MessageTemplate[];
 }>();
 
+const breadcrumbs = [
+    { title: 'Dashboard', href: dashboard() },
+    { title: 'Campanhas', href: index() },
+    { title: 'Editar campanha', href: '' },
+];
+
 defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Dashboard', href: dashboard() },
-            { title: 'Campanhas', href: index() },
-            { title: 'Editar campanha', href: '' },
-        ],
-    },
+    layout: { panels: true },
 });
 
 const selectedLeadIds = ref<number[]>([...props.campaign.lead_ids]);
@@ -38,18 +38,17 @@ const messages = ref<string[]>([...props.campaign.messages]);
 <template>
     <Head :title="`Editar ${campaign.name}`" />
 
-    <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-6">
-        <Heading
-            title="Editar campanha"
-            :description="`Atualize os dados de ${campaign.name}`"
-        />
-
+    <PageFrame
+        :breadcrumbs="breadcrumbs"
+        title="Editar campanha"
+        :description="`Atualize os dados de ${campaign.name}`"
+    >
         <Form
             v-bind="update.form(campaign.id)"
-            class="flex flex-col gap-6 lg:grid lg:grid-cols-[1fr_320px] lg:items-start lg:gap-6"
+            class="flex flex-col gap-4 lg:grid lg:grid-cols-[1fr_300px] lg:items-start"
             v-slot="{ errors, processing }"
         >
-            <div class="flex flex-col gap-6">
+            <div class="overflow-hidden rounded-lg border bg-card">
                 <CampaignFormFields
                     v-model:selected-lead-ids="selectedLeadIds"
                     v-model:messages="messages"
@@ -59,26 +58,27 @@ const messages = ref<string[]>([...props.campaign.messages]);
                     :message-templates="messageTemplates"
                     :errors="errors"
                 />
+
+                <div
+                    class="flex justify-end gap-2 bg-secondary px-4 py-3.5 md:px-6"
+                >
+                    <Button as-child variant="outline">
+                        <Link :href="index()">Cancelar</Link>
+                    </Button>
+                    <Button
+                        type="submit"
+                        :disabled="processing || selectedLeadIds.length === 0"
+                    >
+                        Salvar alterações
+                    </Button>
+                </div>
             </div>
 
             <CampaignSelectedLeadsPanel
                 v-model:selected-lead-ids="selectedLeadIds"
                 :leads="leads"
-                class="lg:sticky lg:top-6"
+                class="lg:sticky lg:top-0"
             />
-
-            <div class="flex items-center gap-3 lg:col-span-2">
-                <Button
-                    type="submit"
-                    :disabled="processing || selectedLeadIds.length === 0"
-                    class="rounded-full"
-                >
-                    Salvar alterações
-                </Button>
-                <Button as-child variant="secondary" class="rounded-full">
-                    <Link :href="index()">Cancelar</Link>
-                </Button>
-            </div>
         </Form>
-    </div>
+    </PageFrame>
 </template>

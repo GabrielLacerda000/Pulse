@@ -19,11 +19,9 @@ const { formatPhoneDisplay } = usePhoneMask();
 </script>
 
 <template>
-    <li
-        class="flex items-start gap-3 border-b border-border/60 p-4 last:border-b-0"
-    >
+    <li class="flex items-start gap-3 border-b px-4 py-3 last:border-b-0">
         <Checkbox
-            class="mt-0.5"
+            class="mt-1"
             :aria-label="`Enviar para ${followUp.company_name}`"
             :model-value="selected"
             @update:model-value="(checked) => emit('toggle', checked === true)"
@@ -32,7 +30,7 @@ const { formatPhoneDisplay } = usePhoneMask();
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                 <Link
                     :href="showLead(followUp.lead_id)"
-                    class="font-medium hover:underline"
+                    class="font-semibold hover:underline"
                 >
                     {{ followUp.company_name }}
                 </Link>
@@ -46,7 +44,7 @@ const { formatPhoneDisplay } = usePhoneMask();
                 <FollowUpDueBadge :follow-up="followUp" />
             </div>
             <p
-                class="rounded-lg bg-muted px-3 py-2 text-sm break-words whitespace-pre-wrap"
+                class="rounded-lg bg-secondary px-3 py-2 text-sm break-words whitespace-pre-wrap"
             >
                 {{ followUp.content }}
             </p>

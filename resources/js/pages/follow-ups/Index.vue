@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { Head, Link, usePoll } from '@inertiajs/vue3';
 import { Settings2, TriangleAlert } from '@lucide/vue';
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import FollowUpCadenceCard from '@/components/follow-ups/FollowUpCadenceCard.vue';
 import FollowUpListItem from '@/components/follow-ups/FollowUpListItem.vue';
 import FollowUpSendDialog from '@/components/follow-ups/FollowUpSendDialog.vue';
-import Heading from '@/components/Heading.vue';
+import PageFrame from '@/components/PageFrame.vue';
 import SendProgressSummary from '@/components/SendProgressSummary.vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFollowUpSelection } from '@/composables/useFollowUpSelection';
 import { dashboard } from '@/routes';
 import { edit as editCadence } from '@/routes/cadence';
@@ -22,14 +24,29 @@ const props = defineProps<{
     runningBatch: FollowUpBatchProgress | null;
 }>();
 
+const breadcrumbs = [
+    { title: 'Dashboard', href: dashboard() },
+    { title: 'Follow-ups', href: index() },
+];
+
 defineOptions({
-    layout: {
-        breadcrumbs: [
-            { title: 'Dashboard', href: dashboard() },
-            { title: 'Follow-ups', href: index() },
-        ],
-    },
+    layout: { panels: true },
 });
+
+const view = ref<'list' | 'cadence'>('list');
+
+const overdueFollowUps = computed(() =>
+    props.followUps.filter((followUp) => followUp.is_overdue),
+);
+const todayFollowUps = computed(() =>
+    props.followUps.filter((followUp) => !followUp.is_overdue),
+);
+const groups = computed(() =>
+    [
+        { key: 'overdue', title: 'Atrasados', items: overdueFollowUps.value },
+        { key: 'today', title: 'Hoje', items: todayFollowUps.value },
+    ].filter((group) => group.items.length > 0),
+);
 
 const { selectedIds, allSelected, isSelected, toggle, toggleAll } =
     useFollowUpSelection(() => props.followUps);
@@ -52,28 +69,26 @@ watch(
 </script>
 
 <template>
-    <div class="flex flex-col gap-6 p-6">
-        <Head title="Follow-ups" />
+    <Head title="Follow-ups" />
 
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <Heading
-                title="Follow-ups"
-                description="Mensagens da cadência para hoje e em atraso"
+    <PageFrame
+        :breadcrumbs="breadcrumbs"
+        title="Follow-ups"
+        description="Mensagens da cadência para hoje e em atraso"
+    >
+        <template #actions>
+            <Button variant="outline" as-child>
+                <Link :href="editCadence()">
+                    <Settings2 class="size-4" />
+                    Editar etapas
+                </Link>
+            </Button>
+            <FollowUpSendDialog
+                :lead-ids="selectedIds"
+                :blocked-reason="blockedReason"
+                :delay-seconds="delaySeconds"
             />
-            <div class="flex flex-wrap items-center gap-2">
-                <Button variant="outline" as-child>
-                    <Link :href="editCadence()">
-                        <Settings2 class="size-4" />
-                        Cadência
-                    </Link>
-                </Button>
-                <FollowUpSendDialog
-                    :lead-ids="selectedIds"
-                    :blocked-reason="blockedReason"
-                    :delay-seconds="delaySeconds"
-                />
-            </div>
-        </div>
+        </template>
 
         <Alert v-if="runningBatch">
             <AlertTitle>Envio em andamento</AlertTitle>
@@ -94,35 +109,65 @@ watch(
 
         <p
             v-if="followUps.length === 0"
-            class="rounded-xl border border-border px-4 py-8 text-center text-sm text-muted-foreground"
+            class="rounded-lg border bg-card px-4 py-10 text-center text-sm text-muted-foreground"
         >
             Nenhum follow-up para hoje.
         </p>
 
-        <div v-else class="flex flex-col gap-2">
-            <div class="flex items-center justify-between text-sm">
-                <span class="text-muted-foreground">
-                    {{ selectedIds.length }} de {{ followUps.length }}
-                    selecionados
-                </span>
-                <button
-                    type="button"
-                    class="cursor-pointer text-muted-foreground hover:text-foreground"
-                    @click="toggleAll"
-                >
-                    {{ allSelected ? 'Desmarcar todos' : 'Selecionar todos' }}
-                </button>
-            </div>
+        <Tabs v-else v-model="view" class="gap-4">
+            <TabsList aria-label="Visualização dos follow-ups">
+                <TabsTrigger value="list">Lista</TabsTrigger>
+                <TabsTrigger value="cadence">Cadência</TabsTrigger>
+            </TabsList>
 
-            <ul class="rounded-xl border border-border">
-                <FollowUpListItem
-                    v-for="followUp in followUps"
-                    :key="followUp.lead_id"
-                    :follow-up="followUp"
-                    :selected="isSelected(followUp.lead_id)"
-                    @toggle="(checked) => toggle(followUp.lead_id, checked)"
-                />
-            </ul>
-        </div>
-    </div>
+            <TabsContent value="list" class="flex flex-col gap-5">
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-muted-foreground">
+                        {{ selectedIds.length }} de {{ followUps.length }}
+                        selecionados
+                    </span>
+                    <button
+                        type="button"
+                        class="min-h-8 cursor-pointer font-semibold text-action-text underline-offset-4 hover:underline"
+                        @click="toggleAll"
+                    >
+                        {{
+                            allSelected ? 'Desmarcar todos' : 'Selecionar todos'
+                        }}
+                    </button>
+                </div>
+
+                <section
+                    v-for="group in groups"
+                    :key="group.key"
+                    class="flex flex-col gap-2"
+                >
+                    <h2 class="text-lg leading-6 font-[650] tracking-tight">
+                        {{ group.title }}
+                    </h2>
+                    <ul class="overflow-hidden rounded-lg border bg-card">
+                        <FollowUpListItem
+                            v-for="followUp in group.items"
+                            :key="followUp.lead_id"
+                            :follow-up="followUp"
+                            :selected="isSelected(followUp.lead_id)"
+                            @toggle="
+                                (checked) => toggle(followUp.lead_id, checked)
+                            "
+                        />
+                    </ul>
+                </section>
+            </TabsContent>
+
+            <TabsContent value="cadence">
+                <ul class="flex flex-col gap-3">
+                    <FollowUpCadenceCard
+                        v-for="followUp in followUps"
+                        :key="followUp.lead_id"
+                        :follow-up="followUp"
+                    />
+                </ul>
+            </TabsContent>
+        </Tabs>
+    </PageFrame>
 </template>

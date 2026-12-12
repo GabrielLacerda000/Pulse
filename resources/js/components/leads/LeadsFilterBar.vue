@@ -65,7 +65,7 @@ function clearFilters() {
                 v-model="search"
                 type="search"
                 placeholder="Buscar por empresa..."
-                class="rounded-full pl-9"
+                class="pl-9"
             />
         </div>
 
@@ -74,7 +74,7 @@ function clearFilters() {
             v-maska="phoneMaskOptions"
             type="search"
             placeholder="Buscar por telefone..."
-            class="w-full max-w-xs rounded-full"
+            class="w-full max-w-xs"
         />
 
         <Select
@@ -87,7 +87,7 @@ function clearFilters() {
                             : (value as LeadFilters['status']))
             "
         >
-            <SelectTrigger class="rounded-full" size="sm">
+            <SelectTrigger size="sm">
                 <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -109,7 +109,7 @@ function clearFilters() {
                     (category = value === ALL_VALUE ? '' : (value as string))
             "
         >
-            <SelectTrigger class="rounded-full" size="sm">
+            <SelectTrigger size="sm">
                 <SelectValue placeholder="Categoria" />
             </SelectTrigger>
             <SelectContent>
@@ -130,7 +130,7 @@ function clearFilters() {
                 (value) => (city = value === ALL_VALUE ? '' : (value as string))
             "
         >
-            <SelectTrigger class="rounded-full" size="sm">
+            <SelectTrigger size="sm">
                 <SelectValue placeholder="Cidade" />
             </SelectTrigger>
             <SelectContent>
@@ -149,7 +149,7 @@ function clearFilters() {
             v-if="hasActiveFilters"
             variant="ghost"
             size="sm"
-            class="rounded-full text-muted-foreground"
+            class="text-muted-foreground"
             @click="clearFilters"
         >
             <X class="size-4" />
