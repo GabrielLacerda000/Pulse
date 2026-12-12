@@ -68,7 +68,10 @@ onUnmounted(() => clearTwoFactorAuthData());
                     </Button>
                 </Form>
                 <Button v-else-if="hasSetupData" @click="showSetupModal = true">
-                    <ShieldCheck :stroke-width="1.75" />Continuar configuração
+                    <ShieldCheck
+                        class="size-[18px]"
+                        :stroke-width="1.75"
+                    />Continuar configuração
                 </Button>
                 <Form
                     v-else

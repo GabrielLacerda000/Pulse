@@ -24,6 +24,7 @@ withDefaults(
         cancelLabel?: string;
         processing?: boolean;
         destructive?: boolean;
+        confirmTestId?: string;
     }>(),
     { cancelLabel: 'Cancelar', destructive: true },
 );
@@ -55,6 +56,7 @@ const emit = defineEmits<{ confirm: [] }>();
                 <Button
                     :variant="destructive ? 'destructive' : 'default'"
                     :disabled="processing"
+                    :data-test="confirmTestId"
                     @click="emit('confirm')"
                 >
                     {{ confirmLabel }}

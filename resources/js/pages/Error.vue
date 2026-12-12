@@ -9,6 +9,8 @@ import { dashboard } from '@/routes';
 const props = defineProps<{
     status: number;
     requestId?: string | null;
+    /** False after a submit: reloading would not send it again. */
+    canReload?: boolean;
 }>();
 
 const content = computed(() => {
@@ -51,6 +53,7 @@ const content = computed(() => {
                 canRetry: true,
                 // Only maintenance can promise this: a 500 may have failed
                 // half-way through saving, and a 419 dropped what was sent.
+                // After a submit, what was typed is gone too.
                 reassurance: 'Seus dados não foram perdidos.',
             },
         }[props.status] ?? {
@@ -68,6 +71,10 @@ const toneClass = computed(() =>
     content.value.tone === 'danger'
         ? 'bg-danger-soft text-danger'
         : 'bg-attention-soft text-attention',
+);
+
+const offersRetry = computed(
+    () => content.value.canRetry === true && props.canReload === true,
 );
 
 function retry(): void {
@@ -109,7 +116,10 @@ function retry(): void {
                 <p class="text-balance text-muted-foreground">
                     {{ content.description }}
                 </p>
-                <p v-if="content.reassurance" class="font-semibold">
+                <p
+                    v-if="content.reassurance && canReload"
+                    class="font-semibold"
+                >
                     {{ content.reassurance }}
                 </p>
                 <p
@@ -125,13 +135,13 @@ function retry(): void {
             <div
                 class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:justify-center"
             >
-                <Button v-if="content.canRetry" size="lg" @click="retry">
+                <Button v-if="offersRetry" size="lg" @click="retry">
                     Tentar de novo
                 </Button>
                 <Button
                     as-child
                     size="lg"
-                    :variant="content.canRetry ? 'outline' : 'default'"
+                    :variant="offersRetry ? 'outline' : 'default'"
                 >
                     <Link :href="dashboard()">Voltar para o início</Link>
                 </Button>

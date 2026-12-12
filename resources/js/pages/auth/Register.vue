@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
 import FormField from '@/components/FormField.vue';
+import LinkButton from '@/components/LinkButton.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -115,9 +116,9 @@ defineOptions({
 
             <p class="text-center text-sm text-muted-foreground">
                 Já tem conta?
-                <Button as-child variant="link" class="h-auto p-0">
+                <LinkButton as-child>
                     <Link :href="login()">Entrar</Link>
-                </Button>
+                </LinkButton>
             </p>
         </Form>
     </div>

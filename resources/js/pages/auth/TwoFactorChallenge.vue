@@ -3,6 +3,7 @@ import { Form, Head, setLayoutProps } from '@inertiajs/vue3';
 import { computed, ref, watchEffect } from 'vue';
 import FormField from '@/components/FormField.vue';
 import InputError from '@/components/InputError.vue';
+import LinkButton from '@/components/LinkButton.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -86,14 +87,13 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                     <Spinner v-if="processing" />
                     Continuar
                 </Button>
-                <Button
+                <LinkButton
                     type="button"
-                    variant="link"
-                    class="h-auto self-center p-0"
+                    class="self-center"
                     @click="toggleRecoveryMode(clearErrors)"
                 >
                     {{ authConfigContent.buttonText }}
-                </Button>
+                </LinkButton>
             </Form>
         </template>
 
@@ -125,14 +125,13 @@ const toggleRecoveryMode = (clearErrors: () => void): void => {
                     <Spinner v-if="processing" />
                     Continuar
                 </Button>
-                <Button
+                <LinkButton
                     type="button"
-                    variant="link"
-                    class="h-auto self-center p-0"
+                    class="self-center"
                     @click="toggleRecoveryMode(clearErrors)"
                 >
                     {{ authConfigContent.buttonText }}
-                </Button>
+                </LinkButton>
             </Form>
         </template>
     </div>

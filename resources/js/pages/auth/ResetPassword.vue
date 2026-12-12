@@ -6,6 +6,7 @@ import PasswordInput from '@/components/PasswordInput.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { usePasswordResetSuccess } from '@/composables/usePasswordResetSuccess';
 import { update } from '@/routes/password';
 
 defineOptions({
@@ -22,6 +23,7 @@ const props = defineProps<{
 }>();
 
 const inputEmail = ref(props.email);
+const { wasPasswordReset } = usePasswordResetSuccess();
 </script>
 
 <template>
@@ -32,6 +34,7 @@ const inputEmail = ref(props.email);
             v-bind="update.form()"
             :transform="(data) => ({ ...data, token, email })"
             :reset-on-success="['password', 'password_confirmation']"
+            @success="wasPasswordReset = true"
             v-slot="{ errors, processing }"
             class="flex flex-col gap-4"
         >

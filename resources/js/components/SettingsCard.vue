@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CardFooterBar from '@/components/CardFooterBar.vue';
 import FormSection from '@/components/FormSection.vue';
 
 /**
@@ -18,11 +19,8 @@ defineProps<{
             <slot />
         </FormSection>
 
-        <div
-            v-if="$slots.footer"
-            class="flex flex-wrap justify-end gap-2 border-t bg-secondary px-4 py-3.5 md:px-6"
-        >
+        <CardFooterBar v-if="$slots.footer">
             <slot name="footer" />
-        </div>
+        </CardFooterBar>
     </div>
 </template>

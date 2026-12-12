@@ -82,7 +82,8 @@ function onDrop(event: DragEvent): void {
         />
         <component
             :is="fileName ? FileSpreadsheet : Upload"
-            class="size-6 text-muted-foreground"
+            class="size-5 text-muted-foreground"
+            :stroke-width="1.75"
             aria-hidden="true"
         />
         <p class="max-w-full font-semibold break-all" aria-live="polite">

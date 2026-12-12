@@ -219,8 +219,13 @@ watch(
                                         <Check
                                             v-if="copied"
                                             class="size-[18px] text-success"
+                                            :stroke-width="1.75"
                                         />
-                                        <Copy v-else class="size-[18px]" />
+                                        <Copy
+                                            v-else
+                                            class="size-[18px]"
+                                            :stroke-width="1.75"
+                                        />
                                     </button>
                                 </template>
                             </div>

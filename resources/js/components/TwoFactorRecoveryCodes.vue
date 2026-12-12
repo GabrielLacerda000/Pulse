@@ -57,6 +57,7 @@ onMounted(async () => {
                 >
                     <component
                         :is="isRecoveryCodesVisible ? EyeOff : Eye"
+                        class="size-[18px]"
                         :stroke-width="1.75"
                     />
                     {{ isRecoveryCodesVisible ? 'Ocultar' : 'Ver' }} códigos de
@@ -76,7 +77,8 @@ onMounted(async () => {
                         type="submit"
                         :disabled="processing"
                     >
-                        <RefreshCw :stroke-width="1.75" /> Gerar novos códigos
+                        <RefreshCw class="size-[18px]" :stroke-width="1.75" />
+                        Gerar novos códigos
                     </Button>
                 </Form>
             </div>

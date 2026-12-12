@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
+import CardFooterBar from '@/components/CardFooterBar.vue';
 import LeadFormFields from '@/components/leads/LeadFormFields.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
@@ -49,16 +50,14 @@ defineOptions({
         >
             <LeadFormFields :lead="{ phone: props.phone }" :errors="errors" />
 
-            <div
-                class="flex justify-end gap-2 bg-secondary px-4 py-3.5 md:px-6"
-            >
+            <CardFooterBar>
                 <Button as-child variant="outline">
                     <Link :href="show(props.conversation.id)">Cancelar</Link>
                 </Button>
                 <Button type="submit" :disabled="processing">
                     Salvar contato
                 </Button>
-            </div>
+            </CardFooterBar>
         </Form>
     </PageFrame>
 </template>

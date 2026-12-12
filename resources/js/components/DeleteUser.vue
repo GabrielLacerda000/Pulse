@@ -51,6 +51,7 @@ watch(open, (isOpen) => {
                 title="Tem certeza de que quer excluir sua conta?"
                 description="Ao excluir a conta, todos os dados dela serão apagados de forma permanente. Digite sua senha para confirmar a exclusão."
                 confirm-label="Excluir conta"
+                confirm-test-id="confirm-delete-user-button"
                 :processing="form.processing"
                 @confirm="destroy"
             >
