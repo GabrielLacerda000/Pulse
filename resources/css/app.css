@@ -112,7 +112,7 @@
     --accent-foreground: var(--text);
     --destructive: var(--danger);
     --destructive-foreground: #ffffff;
-    --input: var(--border-strong);
+    --input: #adb1bc;
     --ring: var(--action-text);
     --chart-1: var(--success);
     --chart-2: var(--danger);
@@ -156,7 +156,7 @@
     --destructive: hsl(352 91% 62%);
     --destructive-foreground: hsl(0 0% 100%);
     --border: hsl(214 14% 20%);
-    --input: hsl(214 12% 52%);
+    --input: hsl(214 12% 40%);
     --ring: hsl(217 91% 60%);
     --action-soft: hsl(217 45% 20%);
     --action-text: hsl(217 92% 74%);
