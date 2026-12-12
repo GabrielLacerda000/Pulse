@@ -12,6 +12,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useContentEnter } from '@/composables/useContentEnter';
 import { usePhoneMask } from '@/composables/usePhoneMask';
 import { LEAD_STATUS_LABELS } from '@/constants/leadStatus';
 import type { Lead, LeadFilterOptions } from '@/types';
@@ -78,6 +79,11 @@ function matchesSearch(lead: Lead): boolean {
         (digits !== '' && stripPhoneDigits(lead.phone).includes(digits))
     );
 }
+
+// The search is left out: replaying on every keystroke would flicker.
+const { contentKey, contentClass } = useContentEnter(() =>
+    Object.values(filters.value).join('|'),
+);
 
 const filteredLeads = computed(() =>
     props.leads.filter(
@@ -184,7 +190,11 @@ const linkClass =
                     {{ allSelected ? 'Desmarcar todos' : 'Selecionar todos' }}
                 </button>
             </div>
-            <div class="max-h-64 overflow-y-auto">
+            <div
+                :key="contentKey"
+                class="max-h-64 overflow-y-auto"
+                :class="contentClass"
+            >
                 <p
                     v-if="filteredLeads.length === 0"
                     class="px-3 py-4 text-sm text-muted-foreground"

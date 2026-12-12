@@ -13,6 +13,7 @@ import LeadsPagination from '@/components/LeadsPagination.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
 import { useCampaignRecipientFilters } from '@/composables/useCampaignRecipientFilters';
+import { useContentEnter } from '@/composables/useContentEnter';
 import { usePhoneMask } from '@/composables/usePhoneMask';
 import { PULSE_WPP_ERROR_CODE_LABELS } from '@/constants/pulseWppErrorCode';
 import { dashboard } from '@/routes';
@@ -92,6 +93,11 @@ const { filters, goToPage } = useCampaignRecipientFilters(
 );
 
 const { formatPhoneDisplay } = usePhoneMask();
+
+const { contentKey, contentClass } = useContentEnter(
+    () =>
+        `${props.filters.status}|${props.filters.search}|${props.recipients.current_page}`,
+);
 
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', {
     dateStyle: 'short',
@@ -232,6 +238,8 @@ function handleProgressUpdate(data: CampaignProgress) {
             />
 
             <DataTable
+                :key="contentKey"
+                :class="contentClass"
                 caption="Destinatários"
                 :columns="recipientColumns"
                 :rows="recipients.data"

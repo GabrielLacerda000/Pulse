@@ -13,6 +13,7 @@ import PageFrame from '@/components/PageFrame.vue';
 import ProgressMeter from '@/components/ProgressMeter.vue';
 import { Button } from '@/components/ui/button';
 import { useCampaignFilters } from '@/composables/useCampaignFilters';
+import { useContentEnter } from '@/composables/useContentEnter';
 import { dashboard } from '@/routes';
 import { create, edit, index, show } from '@/routes/campaigns';
 import type {
@@ -81,6 +82,11 @@ function percentOf(count: number, total: number): number {
 }
 
 const { filters, goToPage } = useCampaignFilters(props.filters);
+
+const { contentKey, contentClass } = useContentEnter(
+    () =>
+        `${props.filters.status}|${props.filters.search}|${props.campaigns.current_page}`,
+);
 </script>
 
 <template>
@@ -107,6 +113,8 @@ const { filters, goToPage } = useCampaignFilters(props.filters);
         />
 
         <DataTable
+            :key="contentKey"
+            :class="contentClass"
             caption="Campanhas"
             :columns="columns"
             :rows="props.campaigns.data"

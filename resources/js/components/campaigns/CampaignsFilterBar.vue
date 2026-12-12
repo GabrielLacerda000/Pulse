@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { Search } from '@lucide/vue';
-import { computed } from 'vue';
+import { LayoutList, Search } from '@lucide/vue';
+import { useResizeObserver } from '@vueuse/core';
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
+import type { Component } from 'vue';
 import { Input } from '@/components/ui/input';
+import { CAMPAIGN_STATUS_ICONS } from '@/constants/campaignStatus';
 import type { CampaignFilters, CampaignStatus } from '@/types';
 
 const props = defineProps<{
@@ -15,7 +18,11 @@ const status = defineModel<CampaignFilters['status']>('status', {
     default: '',
 });
 
-const TABS: { value: CampaignStatus; label: string; optional?: boolean }[] = [
+const STATUS_TABS: {
+    value: CampaignStatus;
+    label: string;
+    optional?: boolean;
+}[] = [
     { value: 'running', label: 'Em andamento' },
     { value: 'draft', label: 'Rascunhos' },
     { value: 'completed', label: 'Concluídas' },
@@ -24,48 +31,83 @@ const TABS: { value: CampaignStatus; label: string; optional?: boolean }[] = [
 ];
 
 // Rare outcomes only get a segment once a campaign has ended that way.
-const tabs = computed(() =>
-    TABS.filter(
+const tabs = computed<
+    { value: CampaignStatus | ''; label: string; icon: Component }[]
+>(() => [
+    { value: '', label: 'Todas', icon: LayoutList },
+    ...STATUS_TABS.filter(
         (tab) =>
             !tab.optional ||
             props.statusCounts[tab.value] ||
             status.value === tab.value,
-    ),
-);
+    ).map((tab) => ({
+        value: tab.value,
+        label: `${tab.label} ${props.statusCounts[tab.value] ?? 0}`,
+        icon: CAMPAIGN_STATUS_ICONS[tab.value],
+    })),
+]);
 
-function segmentClass(active: boolean): string {
-    return active
-        ? 'bg-card text-foreground ring-1 ring-input'
-        : 'text-muted-foreground hover:text-foreground';
+const group = useTemplateRef('group');
+/** Where the highlight sits; it slides from one segment to the next. */
+const highlight = ref<{ left: number; width: number } | null>(null);
+/** Off for the first placement, so the highlight does not slide in. */
+const slides = ref(false);
+
+function measure() {
+    const active = group.value?.querySelector<HTMLElement>(
+        '[aria-pressed="true"]',
+    );
+
+    highlight.value = active
+        ? { left: active.offsetLeft, width: active.offsetWidth }
+        : null;
 }
+
+watch([status, tabs], measure, { flush: 'post' });
+useResizeObserver(group, measure);
+
+onMounted(() => {
+    measure();
+    requestAnimationFrame(() => (slides.value = true));
+});
 </script>
 
 <template>
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div
+            ref="group"
             role="group"
             aria-label="Filtrar por situação"
-            class="flex max-w-full gap-0.5 overflow-x-auto rounded-md bg-secondary p-[3px]"
+            class="relative flex max-w-full gap-0.5 overflow-x-auto overflow-y-hidden"
         >
-            <button
-                type="button"
-                class="min-h-10 rounded-sm px-3 text-sm font-semibold whitespace-nowrap"
-                :class="segmentClass(!status)"
-                :aria-pressed="!status"
-                @click="status = ''"
-            >
-                Todas
-            </button>
+            <span
+                v-if="highlight"
+                aria-hidden="true"
+                class="absolute inset-y-0 left-0 rounded-md bg-foreground/10"
+                :class="
+                    slides &&
+                    'transition-[translate,width] duration-300 ease-out motion-reduce:transition-none'
+                "
+                :style="{
+                    translate: `${highlight.left}px`,
+                    width: `${highlight.width}px`,
+                }"
+            />
             <button
                 v-for="tab in tabs"
                 :key="tab.value"
                 type="button"
-                class="min-h-10 rounded-sm px-3 text-sm font-semibold whitespace-nowrap"
-                :class="segmentClass(status === tab.value)"
-                :aria-pressed="status === tab.value"
+                class="relative inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                :class="
+                    (status || '') === tab.value
+                        ? ['text-foreground', !highlight && 'bg-foreground/10']
+                        : 'text-muted-foreground hover:text-foreground'
+                "
+                :aria-pressed="(status || '') === tab.value"
                 @click="status = tab.value"
             >
-                {{ tab.label }} {{ statusCounts[tab.value] ?? 0 }}
+                <component :is="tab.icon" class="size-4" aria-hidden="true" />
+                {{ tab.label }}
             </button>
         </div>
 
