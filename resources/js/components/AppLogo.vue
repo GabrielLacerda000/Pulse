@@ -2,7 +2,8 @@
 import { usePage } from '@inertiajs/vue3';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 
-const name = usePage().props.name;
+// Error responses that never reach the web middleware carry no shared props.
+const name = usePage().props.name ?? 'Pulse';
 </script>
 
 <template>
