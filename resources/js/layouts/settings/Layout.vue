@@ -38,7 +38,7 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
         body-class="max-w-4xl"
     >
         <nav
-            class="flex shrink-0 gap-1 overflow-x-auto border-b border-input"
+            class="flex shrink-0 gap-1 overflow-x-auto overflow-y-hidden border-b border-input"
             aria-label="Configurações"
         >
             <Link
