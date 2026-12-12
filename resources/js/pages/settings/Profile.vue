@@ -1,24 +1,22 @@
 <script setup lang="ts">
-import { Form, Head, usePage } from '@inertiajs/vue3';
-import { Link } from '@inertiajs/vue3';
+import { Form, Head, Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/DeleteUser.vue';
-import Heading from '@/components/Heading.vue';
-import InputError from '@/components/InputError.vue';
+import FormField from '@/components/FormField.vue';
+import SettingsCard from '@/components/SettingsCard.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { dashboard } from '@/routes';
 import { edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
 
 defineOptions({
     layout: {
+        panels: true,
         breadcrumbs: [
-            {
-                title: 'Perfil',
-                href: edit(),
-            },
+            { title: 'Dashboard', href: dashboard() },
+            { title: 'Perfil', href: edit() },
         ],
     },
 });
@@ -30,76 +28,86 @@ const user = computed(() => page.props.auth.user);
 <template>
     <Head title="Perfil" />
 
-    <h1 class="sr-only">Perfil</h1>
-
-    <div class="flex flex-col space-y-6">
-        <Heading
-            variant="small"
+    <Form
+        v-bind="ProfileController.update.form()"
+        v-slot="{ errors, processing }"
+    >
+        <SettingsCard
             title="Perfil"
             description="Atualize seu nome e seu e-mail"
-        />
-
-        <Form
-            v-bind="ProfileController.update.form()"
-            class="space-y-6"
-            v-slot="{ errors, processing }"
         >
-            <div class="grid gap-2">
-                <Label for="name">Nome</Label>
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="Nome"
+                for="name"
+                :error="errors.name"
+            >
                 <Input
-                    id="name"
-                    class="mt-1 block w-full"
+                    :id="id"
                     name="name"
                     :default-value="user.name"
                     required
                     autocomplete="name"
                     placeholder="Nome completo"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
                 />
-                <InputError class="mt-2" :message="errors.name" />
-            </div>
+            </FormField>
 
-            <div class="grid gap-2">
-                <Label for="email">E-mail</Label>
+            <FormField
+                v-slot="{ id, invalid, describedBy }"
+                label="E-mail"
+                for="email"
+                :error="errors.email"
+            >
                 <Input
-                    id="email"
+                    :id="id"
                     type="email"
-                    class="mt-1 block w-full"
                     name="email"
                     :default-value="user.email"
                     required
                     autocomplete="username"
                     placeholder="E-mail"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
                 />
-                <InputError class="mt-2" :message="errors.email" />
-            </div>
+            </FormField>
 
-            <div v-if="page.props.mustVerifyEmail && !user.email_verified_at">
-                <p class="-mt-4 text-sm text-muted-foreground">
+            <div
+                v-if="page.props.mustVerifyEmail && !user.email_verified_at"
+                class="flex flex-col gap-2 text-sm"
+            >
+                <p class="text-muted-foreground">
                     Seu e-mail ainda não foi verificado.
                     <Link
                         :href="send()"
                         as="button"
-                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                        class="rounded-sm text-left text-action-text underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         Clique aqui para reenviar o e-mail de verificação.
                     </Link>
                 </p>
 
-                <div
+                <p
                     v-if="page.props.status === 'verification-link-sent'"
-                    class="mt-2 text-sm font-medium text-success"
+                    class="font-semibold text-success"
+                    role="status"
                 >
                     Enviamos um novo link de verificação para o seu e-mail.
-                </div>
+                </p>
             </div>
 
-            <div class="flex items-center gap-4">
-                <Button :disabled="processing" data-test="update-profile-button"
-                    >Salvar</Button
+            <template #footer>
+                <Button
+                    type="submit"
+                    :disabled="processing"
+                    data-test="update-profile-button"
                 >
-            </div>
-        </Form>
-    </div>
+                    Salvar
+                </Button>
+            </template>
+        </SettingsCard>
+    </Form>
 
     <DeleteUser />
 </template>

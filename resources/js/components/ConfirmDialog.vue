@@ -45,6 +45,9 @@ const emit = defineEmits<{ confirm: [] }>();
                 </DialogDescription>
             </DialogHeader>
 
+            <!-- Extra fields the action needs, e.g. a password. -->
+            <slot name="body" />
+
             <DialogFooter class="gap-2">
                 <DialogClose as-child>
                     <Button variant="secondary">{{ cancelLabel }}</Button>

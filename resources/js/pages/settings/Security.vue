@@ -21,6 +21,7 @@ const props = defineProps<Props>();
 
 defineOptions({
     layout: {
+        panels: true,
         breadcrumbs: [
             {
                 title: 'Segurança',
@@ -33,8 +34,6 @@ defineOptions({
 
 <template>
     <Head title="Segurança" />
-
-    <h1 class="sr-only">Segurança</h1>
 
     <div class="space-y-6">
         <Heading
