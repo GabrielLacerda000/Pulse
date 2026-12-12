@@ -31,3 +31,20 @@ test('control borders in the dark theme reach 3:1 against the surfaces they sit 
 
     expect((max($border, $behind) + 0.05) / (min($border, $behind) + 0.05))->toBeGreaterThanOrEqual(3.0);
 })->with(['card', 'background', 'secondary']);
+
+test('status text in the dark theme reaches 4.5:1 on its tinted background', function (string $text, string $background) {
+    $css = file_get_contents(__DIR__.'/../../resources/css/app.css');
+    preg_match('/^\.dark \{(.*?)^\}/ms', $css, $dark);
+    preg_match_all('/--([\w-]+): (hsl\([^)]*\));/', $dark[1], $matches);
+    $tokens = array_combine($matches[1], $matches[2]);
+
+    $front = relativeLuminance($tokens[$text]);
+    $behind = relativeLuminance($tokens[$background]);
+
+    expect((max($front, $behind) + 0.05) / (min($front, $behind) + 0.05))->toBeGreaterThanOrEqual(4.5);
+})->with([
+    'success' => ['foreground', 'success-soft'],
+    'danger' => ['danger', 'danger-soft'],
+    'attention' => ['attention', 'attention-soft'],
+    'action' => ['action-text', 'action-soft'],
+]);
