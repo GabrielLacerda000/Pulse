@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
+import AppLogo from '@/components/AppLogo.vue';
 import { home } from '@/routes';
 
 defineProps<{
@@ -11,31 +11,30 @@ defineProps<{
 
 <template>
     <div
-        class="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-6 md:p-10"
+        class="flex min-h-svh flex-col items-center justify-center bg-background px-4 py-8"
     >
-        <div class="w-full max-w-sm">
-            <div class="flex flex-col gap-8">
-                <div class="flex flex-col items-center gap-4">
-                    <Link
-                        :href="home()"
-                        class="flex flex-col items-center gap-2 font-medium"
+        <div class="flex w-full max-w-[420px] flex-col gap-5">
+            <Link
+                :href="home()"
+                class="flex items-center self-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+            >
+                <AppLogo />
+            </Link>
+
+            <main
+                class="flex flex-col gap-4 rounded-lg border bg-card p-5 sm:p-7"
+            >
+                <div>
+                    <h1 class="text-h2 break-words">{{ title }}</h1>
+                    <p
+                        v-if="description"
+                        class="text-sm break-words text-muted-foreground"
                     >
-                        <div
-                            class="mb-1 flex h-9 w-9 items-center justify-center rounded-md"
-                        >
-                            <AppLogoIcon class="size-9" />
-                        </div>
-                        <span class="sr-only">{{ title }}</span>
-                    </Link>
-                    <div class="space-y-2 text-center">
-                        <h1 class="text-xl font-medium">{{ title }}</h1>
-                        <p class="text-center text-sm text-muted-foreground">
-                            {{ description }}
-                        </p>
-                    </div>
+                        {{ description }}
+                    </p>
                 </div>
                 <slot />
-            </div>
+            </main>
         </div>
     </div>
 </template>
