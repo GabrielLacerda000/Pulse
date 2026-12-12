@@ -42,7 +42,9 @@ defineOptions({
         >
             <LeadFormFields :errors="errors" />
 
-            <div class="flex justify-end gap-2 bg-secondary px-4 py-3.5 md:px-6">
+            <div
+                class="flex justify-end gap-2 bg-secondary px-4 py-3.5 md:px-6"
+            >
                 <Button as-child variant="outline">
                     <Link :href="index()">Cancelar</Link>
                 </Button>

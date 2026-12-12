@@ -23,10 +23,7 @@ const errorId = computed(() => `${id.value}-error`);
 const invalid = computed(() => Boolean(props.error));
 const describedBy = computed(
     () =>
-        [
-            props.hint ? hintId.value : null,
-            props.error ? errorId.value : null,
-        ]
+        [props.hint ? hintId.value : null, props.error ? errorId.value : null]
             .filter(Boolean)
             .join(' ') || undefined,
 );

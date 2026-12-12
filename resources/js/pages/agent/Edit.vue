@@ -203,9 +203,11 @@ defineOptions({
                             >
                                 Testar chave
                             </Button>
-                            <p class="text-[13px] font-medium text-muted-foreground">
-                                O teste usa as configurações salvas: salve
-                                antes de testar.
+                            <p
+                                class="text-[13px] font-medium text-muted-foreground"
+                            >
+                                O teste usa as configurações salvas: salve antes
+                                de testar.
                             </p>
                         </div>
                     </FormSection>

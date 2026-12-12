@@ -35,7 +35,9 @@ function keyOf(row: Row, index: number): string | number {
     <div class="overflow-x-auto rounded-lg border bg-card">
         <table class="w-full border-collapse text-sm">
             <caption v-if="caption" class="sr-only">
-                {{ caption }}
+                {{
+                    caption
+                }}
             </caption>
             <thead>
                 <tr>

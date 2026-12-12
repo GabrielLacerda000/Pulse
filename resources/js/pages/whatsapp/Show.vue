@@ -115,7 +115,9 @@ onUnmounted(clearPoll);
         <template v-else-if="props.connection">
             <Card>
                 <CardHeader class="flex flex-row items-center justify-between">
-                    <CardTitle class="text-lg font-[650]">{{ cardTitle }}</CardTitle>
+                    <CardTitle class="text-lg font-[650]">{{
+                        cardTitle
+                    }}</CardTitle>
                     <StatusPill :tone="STATUS_TONES[props.connection.status]">
                         {{ WHATSAPP_STATUS_LABELS[props.connection.status] }}
                     </StatusPill>
@@ -141,16 +143,15 @@ onUnmounted(clearPoll);
 
                         <dl class="divide-y">
                             <KeyValueRow label="Status">
-                                <StatusPill tone="success">Conectado</StatusPill>
+                                <StatusPill tone="success"
+                                    >Conectado</StatusPill
+                                >
                             </KeyValueRow>
                             <KeyValueRow
                                 label="Número"
                                 :value="formattedPhone"
                             />
-                            <KeyValueRow
-                                label="Atualizado"
-                                value="Agora"
-                            />
+                            <KeyValueRow label="Atualizado" value="Agora" />
                         </dl>
 
                         <p class="text-sm text-muted-foreground">
@@ -219,10 +220,7 @@ onUnmounted(clearPoll);
                                 :options="{ preserveScroll: true }"
                                 v-slot="{ processing }"
                             >
-                                <Button
-                                   
-                                    :disabled="processing"
-                                >
+                                <Button :disabled="processing">
                                     <Spinner v-if="processing" />
                                     <LogIn v-else class="size-4" />
                                     Conectar WhatsApp
@@ -280,7 +278,6 @@ onUnmounted(clearPoll);
                             >
                                 <Button
                                     variant="outline"
-                                   
                                     :disabled="processing"
                                 >
                                     <Spinner v-if="processing" />
