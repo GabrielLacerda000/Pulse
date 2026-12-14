@@ -847,6 +847,44 @@ describe('Attention request raised by Pulse, sending nothing', function () {
         expect(attentionReason())->toBe('Uma mensagem do Lead chegou com mais de 1 hora de atraso.');
     });
 
+    test('for a message that waited too long in the queue', function () {
+        fakeAgentOutcomes();
+        reportToAgent();
+
+        $this->travel(8)->hours();
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toBe([])
+            ->and(attentionReason())->toBe('Uma mensagem do Lead esperou tempo demais para ser respondida.');
+    });
+
+    test('the reply delay is not counted as waiting in the queue', function (int $seconds, int $sent) {
+        $this->freezeSecond();
+        fakeAgentOutcomes();
+        $this->setting->update(['reply_delay_seconds' => 300]);
+        reportToAgent();
+
+        $this->travel($seconds)->seconds();
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toHaveCount($sent)
+            ->and(attentionReason() === null)->toBe($sent === 1);
+    })->with([
+        '10 minutes past the delay' => [900, 1],
+        'longer than that' => [901, 0],
+    ]);
+
+    test('not for an old message the User already answered', function () {
+        reportToAgent();
+        $this->travel(1)->minutes();
+        reportToAgent(['direction' => 'outbound', 'text' => 'Entregamos!']);
+
+        $this->travel(8)->hours();
+        runAgentJob();
+
+        expect(attentionReason())->toBeNull();
+    });
+
     test('a message delivered less than an hour late is answered', function () {
         fakeAgentOutcomes();
         reportToAgent(['timestamp' => now()->subMinutes(59)->toIso8601ZuluString('millisecond')]);
