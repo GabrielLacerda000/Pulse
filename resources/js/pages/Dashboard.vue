@@ -94,11 +94,17 @@ function turnPage(list: PaginatedList, number: number) {
     router.reload({
         data: turningPages,
         only: paginatedLists,
-        onSuccess: () => {
-            turningPages = {};
+        onFinish: (visit) => {
+            // Shown or failed, the turn is over. Only a cancelled one is carried.
+            if (!visit.cancelled && !visit.interrupted) {
+                turningPages = {};
+            }
+
+            // Leaving the dashboard must not start the poll again.
+            if (isOnScreen) {
+                poll.start();
+            }
         },
-        // Leaving the dashboard must not start the poll again.
-        onFinish: () => isOnScreen && poll.start(),
     });
 }
 
