@@ -52,7 +52,7 @@ final class ResolveAgentWaitAction
     {
         return $conversation->lead_id !== null
             && $setting->isConfigured()
-            && $this->client->maySend($conversation->user_id)
+            && $this->client->ownsConnection($conversation->user_id)
             && $conversation->effectiveResponseMode($setting->default_response_mode) !== ResponseMode::MANUAL
             && ! $conversation->attentionRequest()->exists()
             && ! $conversation->suggestion()->exists();

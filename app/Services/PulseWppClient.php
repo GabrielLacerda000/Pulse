@@ -86,13 +86,19 @@ final class PulseWppClient
     }
 
     /**
-     * The single gateway connection belongs to the configured User, if one is.
+     * The single gateway connection belongs to the configured User. With none
+     * configured it is anyone's on a developer's machine and no one's elsewhere,
+     * since registration is open.
      */
-    public function maySend(int $userId): bool
+    public function ownsConnection(int $userId): bool
     {
         $ownerId = config('services.pulse_wpp.owner_id');
 
-        return blank($ownerId) || (int) $ownerId === $userId;
+        if (blank($ownerId)) {
+            return app()->environment(['local', 'testing']);
+        }
+
+        return (int) $ownerId === $userId;
     }
 
     /**
@@ -102,7 +108,7 @@ final class PulseWppClient
      */
     public function sendMessage(string $phone, string $message): SendMessageResultData
     {
-        if (! $this->maySend((int) Auth::id())) {
+        if (! $this->ownsConnection((int) Auth::id())) {
             throw new PulseWppException(PulseWppErrorCode::NOT_GATEWAY_OWNER, self::NOT_OWNER_MESSAGE);
         }
 

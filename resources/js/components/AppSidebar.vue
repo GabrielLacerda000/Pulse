@@ -95,16 +95,20 @@ const navGroups = computed<{ title: string; items: NavItem[] }[]>(() => [
             },
         ],
     },
-    {
-        title: 'Canais',
-        items: [
-            {
-                title: 'WhatsApp',
-                href: whatsappShow(),
-                icon: MessageCircle,
-            },
-        ],
-    },
+    ...(page.props.ownsWhatsAppConnection
+        ? [
+              {
+                  title: 'Canais',
+                  items: [
+                      {
+                          title: 'WhatsApp',
+                          href: whatsappShow(),
+                          icon: MessageCircle,
+                      },
+                  ],
+              },
+          ]
+        : []),
 ]);
 
 const footerNavItems: NavItem[] = [

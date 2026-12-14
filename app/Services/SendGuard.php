@@ -24,7 +24,7 @@ final class SendGuard
      */
     public function blockedReason(int $userId): ?string
     {
-        if (! $this->client->maySend($userId)) {
+        if (! $this->client->ownsConnection($userId)) {
             return __(PulseWppClient::NOT_OWNER_MESSAGE);
         }
 

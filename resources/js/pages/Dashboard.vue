@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, usePoll } from '@inertiajs/vue3';
+import { Head, usePage, usePoll } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import DashboardAttentionRequests from '@/components/dashboard/DashboardAttentionRequests.vue';
 import DashboardFailedFollowUps from '@/components/dashboard/DashboardFailedFollowUps.vue';
@@ -29,6 +29,8 @@ const props = defineProps<{
     runningSend: RunningSend | null;
     whatsapp?: WhatsAppStatus | null;
 }>();
+
+const page = usePage();
 
 const breadcrumbs = [{ title: 'Dashboard', href: dashboard() }];
 
@@ -95,7 +97,10 @@ usePoll(10000, {
         </dl>
 
         <div class="grid gap-4 md:grid-cols-2">
-            <DashboardWhatsAppStatus :whatsapp="whatsapp" />
+            <DashboardWhatsAppStatus
+                v-if="page.props.ownsWhatsAppConnection"
+                :whatsapp="whatsapp"
+            />
             <DashboardRunningSend :running-send="runningSend" />
         </div>
 

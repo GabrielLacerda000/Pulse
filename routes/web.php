@@ -22,6 +22,7 @@ use App\Http\Controllers\PulseWppWebhookController;
 use App\Http\Controllers\SuggestionApprovalController;
 use App\Http\Controllers\SuggestionController;
 use App\Http\Controllers\WhatsAppConnectionController;
+use App\Http\Middleware\EnsureWhatsAppConnectionOwner;
 use App\Http\Middleware\VerifyPulseWppSignature;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -90,9 +91,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('suggestions/{suggestion}/approval', [SuggestionApprovalController::class, 'store'])->name('suggestions.approval.store')->missing($suggestionGone);
     Route::delete('suggestions/{suggestion}', [SuggestionController::class, 'destroy'])->name('suggestions.destroy')->missing($suggestionGone);
 
-    Route::get('whatsapp', [WhatsAppConnectionController::class, 'show'])->name('whatsapp.show');
-    Route::post('whatsapp/connect', [WhatsAppConnectionController::class, 'connect'])->name('whatsapp.connect');
-    Route::post('whatsapp/disconnect', [WhatsAppConnectionController::class, 'disconnect'])->name('whatsapp.disconnect');
+    Route::middleware(EnsureWhatsAppConnectionOwner::class)->group(function () {
+        Route::get('whatsapp', [WhatsAppConnectionController::class, 'show'])->name('whatsapp.show');
+        Route::post('whatsapp/connect', [WhatsAppConnectionController::class, 'connect'])->name('whatsapp.connect');
+        Route::post('whatsapp/disconnect', [WhatsAppConnectionController::class, 'disconnect'])->name('whatsapp.disconnect');
+    });
 });
 
 require __DIR__.'/settings.php';
