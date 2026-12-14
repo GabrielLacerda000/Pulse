@@ -2,7 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import AppLogo from '@/components/AppLogo.vue';
 import { Button } from '@/components/ui/button';
-import { dashboard, login, register } from '@/routes';
+import { dashboard, login } from '@/routes';
 </script>
 
 <template>
@@ -52,14 +52,9 @@ import { dashboard, login, register } from '@/routes';
                 <Button v-if="$page.props.auth.user" as-child size="lg">
                     <Link :href="dashboard()">Ir para o painel</Link>
                 </Button>
-                <template v-else>
-                    <Button as-child size="lg">
-                        <Link :href="login()">Entrar</Link>
-                    </Button>
-                    <Button as-child variant="outline" size="lg">
-                        <Link :href="register()">Criar conta</Link>
-                    </Button>
-                </template>
+                <Button v-else as-child size="lg">
+                    <Link :href="login()">Entrar</Link>
+                </Button>
             </div>
         </main>
     </div>

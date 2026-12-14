@@ -13,7 +13,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { usePasswordResetSuccess } from '@/composables/usePasswordResetSuccess';
-import { register } from '@/routes';
 import { store } from '@/routes/login';
 import { request } from '@/routes/password';
 
@@ -138,13 +137,6 @@ onUnmounted(() => (wasPasswordReset.value = false));
                         <Spinner v-if="processing" />
                         Entrar
                     </Button>
-
-                    <p class="text-center text-sm text-muted-foreground">
-                        Ainda não tem conta?
-                        <LinkButton as-child>
-                            <Link :href="register()">Criar conta</Link>
-                        </LinkButton>
-                    </p>
                 </Form>
             </div>
         </template>

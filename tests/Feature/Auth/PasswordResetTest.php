@@ -76,3 +76,16 @@ test('password cannot be reset with invalid token', function () {
 
     $response->assertSessionHasErrors('email');
 });
+
+test('the reset link points at APP_URL, whatever host the request claims', function () {
+    Notification::fake();
+    $user = User::factory()->create();
+
+    $this->post('http://attacker.example/forgot-password', ['email' => $user->email]);
+
+    Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
+        expect($notification->toMail($user)->actionUrl)->toStartWith(config('app.url').'/reset-password/');
+
+        return true;
+    });
+});

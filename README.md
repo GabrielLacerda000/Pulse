@@ -26,7 +26,7 @@ O Pulse centraliza esse fluxo: **captar → importar → organizar → contatar 
 - **Templates de mensagem**: textos reutilizáveis com variáveis (`{nome}`, `{cidade}`, ...) substituídas pelos dados de cada lead.
 - **Campanhas de WhatsApp**: envio em massa, um destinatário por vez, com intervalo aleatório entre envios, várias mensagens candidatas sorteadas por destinatário e progresso ao vivo.
 - **Conexão com WhatsApp**: pareamento por QR Code e status da sessão pela interface.
-- **Autenticação**: login, registro, verificação de e-mail, 2FA (TOTP) e passkeys, via Laravel Fortify.
+- **Autenticação**: login, redefinição de senha, 2FA (TOTP) e passkeys, via Laravel Fortify. Não há cadastro público: as contas são criadas com `php artisan user:create`.
 - **Multiusuário**: leads, templates e campanhas pertencem a um único usuário.
 
 ## Arquitetura
@@ -162,19 +162,51 @@ composer dev
 
 Sobe em paralelo o servidor (`http://localhost:8000`), o worker da fila (necessário para as campanhas), o Vite e o agendador (`php artisan schedule:work`, necessário para o envio automático de follow-ups). Em produção, agende `php artisan schedule:run` a cada minuto.
 
-Depois, crie uma conta em `/register`, importe leads em **Leads → Importar** e conecte o WhatsApp em **WhatsApp**.
+Depois, crie sua conta com `php artisan user:create`, entre em `/login`, importe leads em **Leads → Importar** e conecte o WhatsApp em **WhatsApp**.
 
 ### Em um servidor
 
-O cadastro é aberto, então crie a conta do dono **antes** de divulgar o endereço e ajuste o `.env`:
+Ajuste o `.env`:
 
 ```dotenv
 APP_ENV=production
 APP_DEBUG=false
+
+# O endereço exato que as pessoas digitam, com HTTPS
+APP_URL=https://crm.exemplo.com.br
+SESSION_SECURE_COOKIE=true
+
+# Sem isso, "esqueci minha senha" não envia nada
+MAIL_MAILER=smtp
+MAIL_SCHEME=null
+MAIL_HOST=smtp.exemplo.com.br
+MAIL_PORT=587
+MAIL_USERNAME=usuario
+MAIL_PASSWORD=senha
+MAIL_FROM_ADDRESS=nao-responda@exemplo.com.br
+MAIL_FROM_NAME=Pulse
+
 PULSE_WPP_OWNER_ID=1
 ```
 
-`PULSE_WPP_OWNER_ID` é o ID dessa conta (`1` numa instalação nova). Só ela vê o QR Code, conecta, desconecta e envia mensagens. Sem ele, fora do ambiente local ninguém usa a conexão.
+`MAIL_SCHEME=null` serve para a porta 587 (STARTTLS); na porta 465, use `smtps`.
+
+O HTTPS é configurado no servidor web. Se ele terminar num proxy na frente do app (Nginx, Traefik, Cloudflare), o app também precisa confiar nesse proxy (`trustProxies` em `bootstrap/app.php`), que hoje não está configurado.
+
+Depois crie a conta do cliente. O comando pergunta nome, e-mail e senha; em produção a senha precisa ter 12 caracteres ou mais, com maiúsculas, minúsculas, números e símbolos, e não pode constar em vazamentos conhecidos.
+
+```bash
+php artisan user:create
+```
+
+`PULSE_WPP_OWNER_ID` é o ID que o comando mostra ao criar a conta (`1` numa instalação nova). Só ela vê o QR Code, conecta, desconecta e envia mensagens. Sem ele, fora do ambiente local ninguém usa a conexão.
+
+Não rode `php artisan db:seed` no servidor: o seeder cria uma conta de teste com senha conhecida.
+
+Para conferir a instalação:
+
+1. Em `/login`, use **Esqueci minha senha** e veja se o e-mail chega, com o link apontando para o endereço certo.
+2. Recomendado: na conta do cliente, ative a verificação em duas etapas em **Configurações → Segurança**.
 
 ## Testes
 
