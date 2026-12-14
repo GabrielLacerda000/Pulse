@@ -858,6 +858,38 @@ describe('Attention request raised by Pulse, sending nothing', function () {
             ->and(attentionReason())->toBe('Uma mensagem do Lead esperou tempo demais para ser respondida.');
     });
 
+    test('for a message that waited too long, though the Lead wrote again since', function () {
+        fakeAgentOutcomes([], []);
+        reportToAgent();
+
+        $this->travel(8)->hours();
+        reportToAgent(['text' => '??']);
+        [$overdue, $latest] = waitingAgentJobs();
+        runAgentJob($overdue);
+        runAgentJob($latest);
+
+        expect(messagesSentToGateway())->toBe([])
+            ->and(attentionReason())->toBe('Uma mensagem do Lead esperou tempo demais para ser respondida.');
+    });
+
+    test('not for a late job whose message the User already answered', function () {
+        fakeAgentOutcomes();
+        reportToAgent();
+        $this->travel(1)->minutes();
+        $this->actingAs($this->owner)
+            ->post(route('conversations.messages.store', theConversation()), ['content' => 'Entregamos!']);
+        $this->put(route('conversations.response-mode.update', theConversation()), ['response_mode' => null]);
+
+        $this->travel(8)->hours();
+        reportToAgent(['text' => 'E amanhã?']);
+        [$overdue, $latest] = waitingAgentJobs();
+        runAgentJob($overdue);
+        runAgentJob($latest);
+
+        expect(messagesSentToGateway())->toBe(['Entregamos!', 'Entregamos, sim!'])
+            ->and(attentionReason())->toBeNull();
+    });
+
     test('the reply delay is not counted as waiting in the queue', function (int $seconds, int $sent) {
         $this->freezeSecond();
         fakeAgentOutcomes();
@@ -878,6 +910,8 @@ describe('Attention request raised by Pulse, sending nothing', function () {
         reportToAgent();
         $this->travel(1)->minutes();
         reportToAgent(['direction' => 'outbound', 'text' => 'Entregamos!']);
+        $this->actingAs($this->owner)
+            ->put(route('conversations.response-mode.update', theConversation()), ['response_mode' => null]);
 
         $this->travel(8)->hours();
         runAgentJob();

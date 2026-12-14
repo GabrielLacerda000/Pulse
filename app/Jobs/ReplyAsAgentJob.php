@@ -28,7 +28,9 @@ use Throwable;
 
 /**
  * Queued with a delay for every inbound message. Only the one for the latest
- * message of a Conversation acts, so a burst is answered at once.
+ * message of a Conversation acts, so a burst is answered at once. The one
+ * exception: a job that ran too late asks for the User if its message is still
+ * unanswered.
  *
  * It claims the messages before answering and is never retried, so one that
  * dies asks for the User instead (see failed()).
@@ -149,6 +151,12 @@ class ReplyAsAgentJob implements ShouldQueue
         $setting = $conversation->user()->firstOrFail()->agentSetting()->firstOrNew();
 
         if (! $this->isLatestFromALead($conversation)) {
+            if ($this->leftItsMessageTooLong($conversation, $setting)) {
+                $trigger = AttentionTrigger::STALE_MESSAGE;
+
+                $requestAttention->execute($conversation, $trigger->reason(), $trigger);
+            }
+
             return;
         }
 
@@ -392,6 +400,20 @@ class ReplyAsAgentJob implements ShouldQueue
         return $pending
             ->concat($conversation->messages()->whereKey($this->messageId)->get())
             ->contains(fn (Message $message): bool => $message->created_at->greaterThan($message->sent_at->addHour()));
+    }
+
+    /**
+     * Whether a superseded job ran too late with its message still unanswered.
+     * The latest job would answer that message along with its own, so the User
+     * is asked for first. Nothing is claimed: the latest job still reads it for
+     * detections.
+     */
+    private function leftItsMessageTooLong(Conversation $conversation, AgentSetting $setting): bool
+    {
+        return $conversation->lead()->exists()
+            && $this->mayAnswer($conversation, $setting)
+            && $this->waitedTooLong($conversation, $setting)
+            && $this->pendingMessages($conversation)->contains('id', $this->messageId);
     }
 
     /**
