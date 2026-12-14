@@ -1,20 +1,27 @@
 <script setup lang="ts">
 import ConversationListRow from '@/components/conversations/ConversationListRow.vue';
 import DashboardSection from '@/components/dashboard/DashboardSection.vue';
-import type { PendingSuggestion } from '@/types';
+import type { Paginated, PendingSuggestion } from '@/types';
 
 defineProps<{
-    suggestions: PendingSuggestion[];
+    suggestions: Paginated<PendingSuggestion>;
+}>();
+
+defineEmits<{
+    change: [page: number];
 }>();
 </script>
 
 <template>
     <DashboardSection
         title="Sugestões para aprovar"
-        :count="suggestions.length"
+        :count="suggestions.total"
+        :current-page="suggestions.current_page"
+        :last-page="suggestions.last_page"
+        @change="$emit('change', $event)"
         empty-message="Nenhuma sugestão aguardando."
     >
-        <li v-for="suggestion in suggestions" :key="suggestion.id">
+        <li v-for="suggestion in suggestions.data" :key="suggestion.id">
             <ConversationListRow
                 :conversation="suggestion.conversation"
                 :time="suggestion.created_at"

@@ -59,10 +59,10 @@ test('the dashboard shows the Conversations that need the User, the longest wait
     conversationNeedingAttention('De outro usuário', User::factory()->create());
 
     $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
-        ->has('attentionRequests', 2)
-        ->where('attentionRequests.0.id', $older->id)
-        ->where('attentionRequests.0.attention_request.reason', 'Reclamação')
-        ->where('attentionRequests.1.attention_request.reason', 'Pediu uma pessoa'));
+        ->has('attentionRequests.data', 2)
+        ->where('attentionRequests.data.0.id', $older->id)
+        ->where('attentionRequests.data.0.attention_request.reason', 'Reclamação')
+        ->where('attentionRequests.data.1.attention_request.reason', 'Pediu uma pessoa'));
 });
 
 test('resolving is for the Conversation\'s owner only', function () {

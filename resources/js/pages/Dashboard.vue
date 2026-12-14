@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, usePage, usePoll } from '@inertiajs/vue3';
+import { Head, router, usePage, usePoll } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import DashboardAttentionRequests from '@/components/dashboard/DashboardAttentionRequests.vue';
 import DashboardFailedFollowUps from '@/components/dashboard/DashboardFailedFollowUps.vue';
@@ -14,17 +14,18 @@ import type {
     ConversationListItem,
     DueFollowUp,
     FailedFollowUp,
+    Paginated,
     PendingSuggestion,
     RunningSend,
     WhatsAppStatus,
 } from '@/types';
 
 const props = defineProps<{
-    attentionRequests: ConversationListItem[];
-    suggestions: PendingSuggestion[];
+    attentionRequests: Paginated<ConversationListItem>;
+    suggestions: Paginated<PendingSuggestion>;
     followUps: DueFollowUp[];
     failedFollowUps: FailedFollowUp[];
-    stalledConversations: ConversationListItem[];
+    stalledConversations: Paginated<ConversationListItem>;
     stalledAfterDays: number;
     runningSend: RunningSend | null;
     whatsapp?: WhatsAppStatus | null;
@@ -37,10 +38,10 @@ const breadcrumbs = [{ title: 'Dashboard', href: dashboard() }];
 const summary = computed(() => [
     {
         label: 'Precisam de você',
-        value: props.attentionRequests.length,
-        attention: props.attentionRequests.length > 0,
+        value: props.attentionRequests.total,
+        attention: props.attentionRequests.total > 0,
     },
-    { label: 'Sugestões para aprovar', value: props.suggestions.length },
+    { label: 'Sugestões para aprovar', value: props.suggestions.total },
     { label: 'Follow-ups de hoje', value: props.followUps.length },
     {
         label: 'Follow-ups com falha',
@@ -53,7 +54,7 @@ defineOptions({
     layout: { panels: true },
 });
 
-usePoll(10000, {
+const poll = usePoll(10000, {
     only: [
         'attentionRequests',
         'suggestions',
@@ -64,6 +65,30 @@ usePoll(10000, {
         'whatsapp',
     ],
 });
+
+// Pages asked for and not yet shown, by query parameter.
+let turningPages: Record<string, number> = {};
+
+/**
+ * A refresh that is in flight, or starts before the URL has changed, asks for
+ * the old page and would bring it back, so none runs while a page turns. That
+ * cancels an unanswered turn too, which the next one therefore carries along.
+ */
+function turnPage(pageName: string, number: number) {
+    turningPages[pageName] = number;
+
+    router.cancelAll({ sync: false, prefetch: false });
+    poll.stop();
+
+    router.reload({
+        data: turningPages,
+        only: ['attentionRequests', 'suggestions', 'stalledConversations'],
+        onSuccess: () => {
+            turningPages = {};
+        },
+        onFinish: () => poll.start(),
+    });
+}
 </script>
 
 <template>
@@ -105,13 +130,20 @@ usePoll(10000, {
         </div>
 
         <div class="grid items-start gap-4 lg:grid-cols-2">
-            <DashboardAttentionRequests :conversations="attentionRequests" />
-            <DashboardPendingSuggestions :suggestions="suggestions" />
+            <DashboardAttentionRequests
+                :conversations="attentionRequests"
+                @change="turnPage('attention_page', $event)"
+            />
+            <DashboardPendingSuggestions
+                :suggestions="suggestions"
+                @change="turnPage('suggestions_page', $event)"
+            />
             <DashboardFollowUps :follow-ups="followUps" />
             <DashboardFailedFollowUps :follow-ups="failedFollowUps" />
             <DashboardStalledConversations
                 :conversations="stalledConversations"
                 :after-days="stalledAfterDays"
+                @change="turnPage('stalled_page', $event)"
             />
         </div>
     </PageFrame>
