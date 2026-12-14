@@ -1,6 +1,11 @@
 <script setup lang="ts">
+import type {
+    ActiveVisit,
+    ReloadOptions,
+    RequestPayload,
+} from '@inertiajs/core';
 import { Head, router, usePage, usePoll } from '@inertiajs/vue3';
-import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { computed } from 'vue';
 import DashboardAttentionRequests from '@/components/dashboard/DashboardAttentionRequests.vue';
 import DashboardFailedFollowUps from '@/components/dashboard/DashboardFailedFollowUps.vue';
 import DashboardFollowUps from '@/components/dashboard/DashboardFollowUps.vue';
@@ -54,18 +59,6 @@ defineOptions({
     layout: { panels: true },
 });
 
-const poll = usePoll(10000, {
-    only: [
-        'attentionRequests',
-        'suggestions',
-        'followUps',
-        'failedFollowUps',
-        'stalledConversations',
-        'runningSend',
-        'whatsapp',
-    ],
-});
-
 // The query parameter that holds the page of each paginated list.
 const pageNames = {
     attentionRequests: 'attention_page',
@@ -80,72 +73,76 @@ const paginatedLists = Object.keys(pageNames) as PaginatedList[];
 // Pages asked for and not yet shown, by query parameter.
 let turningPages: Record<string, number> = {};
 
+// Cancels each refresh and page turn still unanswered.
+const unanswered = new Set<() => void>();
+
 /**
- * A refresh that is in flight, or starts before the URL has changed, asks for
- * the old page and would bring it back, so none runs while a page turns. That
- * cancels an unanswered turn too, which the next one therefore carries along.
+ * The pages on screen, and over them those being turned to. Every request names
+ * them, so none depends on the URL, which a late WhatsApp status can set back.
+ */
+function pagesAsked(): RequestPayload {
+    return {
+        ...Object.fromEntries(
+            paginatedLists.map((list) => [
+                pageNames[list],
+                props[list].current_page,
+            ]),
+        ),
+        ...turningPages,
+    };
+}
+
+/** Lets the next page turn cancel this request, and only the ones made so. */
+function cancellable(onFinish?: (visit: ActiveVisit) => void) {
+    let cancel: () => void;
+
+    return {
+        onCancelToken: (token: { cancel: () => void }) => {
+            cancel = token.cancel;
+            unanswered.add(cancel);
+        },
+        onFinish: (visit: ActiveVisit) => {
+            unanswered.delete(cancel);
+            onFinish?.(visit);
+        },
+    };
+}
+
+usePoll(10000, (): ReloadOptions => ({
+    only: [
+        'attentionRequests',
+        'suggestions',
+        'followUps',
+        'failedFollowUps',
+        'stalledConversations',
+        'runningSend',
+        'whatsapp',
+    ],
+    data: pagesAsked(),
+    ...cancellable(),
+}));
+
+/**
+ * A request still unanswered asks for the old page and would bring it back, so
+ * refreshes and turns are cancelled. A cancelled turn is carried by this one.
+ * The deferred WhatsApp status is left to arrive.
  */
 function turnPage(list: PaginatedList, number: number) {
     turningPages[pageNames[list]] = number;
 
-    router.cancelAll({ sync: false, prefetch: false });
-    poll.stop();
+    unanswered.forEach((cancel) => cancel());
 
-    router.reload({
-        data: turningPages,
+    router.reload<RequestPayload>({
+        data: pagesAsked(),
         only: paginatedLists,
-        onFinish: (visit) => {
+        ...cancellable((visit) => {
             // Shown or failed, the turn is over. Only a cancelled one is carried.
             if (!visit.cancelled && !visit.interrupted) {
                 turningPages = {};
             }
-
-            // Leaving the dashboard must not start the poll again.
-            if (isOnScreen) {
-                poll.start();
-            }
-        },
+        }),
     });
 }
-
-let isOnScreen = true;
-
-onUnmounted(() => {
-    isOnScreen = false;
-});
-
-/**
- * The server answers with the last page when the one in the URL has emptied.
- * The URL follows, or a refresh would move the User once items arrive again.
- */
-function keepUrlOnShownPages() {
-    const url = new URL(page.url, window.location.origin);
-    const staleLists = paginatedLists.filter((list) => {
-        const asked = url.searchParams.get(pageNames[list]);
-
-        return asked !== null && Number(asked) !== props[list].current_page;
-    });
-
-    if (staleLists.length === 0) {
-        return;
-    }
-
-    for (const list of staleLists) {
-        url.searchParams.set(pageNames[list], String(props[list].current_page));
-    }
-
-    router.replace({
-        url: url.pathname + url.search,
-        preserveScroll: true,
-        preserveState: true,
-    });
-}
-
-onMounted(keepUrlOnShownPages);
-watch(
-    () => paginatedLists.map((list) => props[list].current_page),
-    keepUrlOnShownPages,
-);
 </script>
 
 <template>
