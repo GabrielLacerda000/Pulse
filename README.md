@@ -166,6 +166,8 @@ Depois, crie sua conta com `php artisan user:create`, entre em `/login`, importe
 
 ### Em um servidor
 
+O passo a passo completo, com o Pulse WPP, a fila e o agendador, está em [`docs/instalacao.md`](docs/instalacao.md).
+
 Ajuste o `.env`:
 
 ```dotenv
