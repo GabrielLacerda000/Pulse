@@ -177,6 +177,8 @@ APP_DEBUG=false
 # O endereço exato que as pessoas digitam, com HTTPS
 APP_URL=https://crm.exemplo.com.br
 SESSION_SECURE_COOKIE=true
+# Só com proxy na frente (Coolify, Traefik, balanceador); vazio sem proxy
+TRUSTED_PROXIES=
 
 # Sem isso, "esqueci minha senha" não envia nada
 MAIL_MAILER=smtp
@@ -193,7 +195,7 @@ PULSE_WPP_OWNER_ID=1
 
 `MAIL_SCHEME=null` serve para a porta 587 (STARTTLS); na porta 465, use `smtps`.
 
-O HTTPS é configurado no servidor web. Se ele terminar num proxy na frente do app (Nginx, Traefik, Cloudflare), o app também precisa confiar nesse proxy (`trustProxies` em `bootstrap/app.php`), que hoje não está configurado.
+O HTTPS é configurado no servidor web. Se ele terminar num proxy na frente do app (Coolify, Traefik, Cloudflare), preencha `TRUSTED_PROXIES` com o endereço dele, como explica o [guia de instalação](docs/instalacao.md).
 
 Depois crie a conta do cliente. O comando pergunta nome, e-mail e senha; em produção a senha precisa ter 12 caracteres ou mais, com maiúsculas, minúsculas, números e símbolos, e não pode constar em vazamentos conhecidos.
 
