@@ -20,6 +20,7 @@ declare module '@inertiajs/core' {
             auth: Auth;
             sidebarOpen: boolean;
             attentionCount: number;
+            ownsWhatsAppConnection: boolean;
             [key: string]: unknown;
         };
     }

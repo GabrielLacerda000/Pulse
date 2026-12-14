@@ -113,6 +113,26 @@ describe('a User who does not own the gateway connection', function () {
         expect(Suggestion::query()->count())->toBe(0);
     });
 
+    test('cannot see the connection page, so never gets the QR code', function () {
+        $this->get(route('whatsapp.show'))->assertForbidden();
+
+        Http::assertNothingSent();
+    });
+
+    test('cannot connect or disconnect the gateway', function (string $route) {
+        $this->post(route($route))->assertForbidden();
+
+        Http::assertNothingSent();
+    })->with(['whatsapp.connect', 'whatsapp.disconnect']);
+
+    test('is not shown the connection status or number', function () {
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('ownsWhatsAppConnection', false)
+            ->loadDeferredProps(fn (Assert $reload) => $reload->where('whatsapp', null)));
+
+        Http::assertNothingSent();
+    });
+
     test('is refused by the gateway client whatever the path', function () {
         expect(fn () => app(PulseWppClient::class)->sendMessage('5582999998888', 'Oi'))
             ->toThrow(fn (PulseWppException $exception) => expect($exception->errorCode)->toBe(PulseWppErrorCode::NOT_GATEWAY_OWNER));
@@ -128,4 +148,24 @@ test('with no owner configured any User sends, as before', function () {
         ->assertSessionHasNoErrors();
 
     Http::assertSentCount(1);
+});
+
+test('the owner reaches the connection screen and sees its status', function () {
+    $this->actingAs(User::query()->findOrFail(config('services.pulse_wpp.owner_id')));
+
+    $this->get(route('whatsapp.show'))->assertSuccessful();
+    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->where('ownsWhatsAppConnection', true)
+        ->loadDeferredProps(fn (Assert $reload) => $reload->where('whatsapp.status', 'connected')));
+});
+
+test('with no owner configured on a server nobody reaches the gateway', function () {
+    config()->set('services.pulse_wpp.owner_id', null);
+    $this->app['env'] = 'production';
+
+    $this->get(route('whatsapp.show'))->assertForbidden();
+    expect(fn () => app(PulseWppClient::class)->sendMessage('5582999998888', 'Oi'))
+        ->toThrow(PulseWppException::class);
+
+    Http::assertNothingSent();
 });

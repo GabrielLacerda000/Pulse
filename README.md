@@ -164,6 +164,18 @@ Sobe em paralelo o servidor (`http://localhost:8000`), o worker da fila (necess�
 
 Depois, crie uma conta em `/register`, importe leads em **Leads → Importar** e conecte o WhatsApp em **WhatsApp**.
 
+### Em um servidor
+
+O cadastro é aberto, então crie a conta do dono **antes** de divulgar o endereço e ajuste o `.env`:
+
+```dotenv
+APP_ENV=production
+APP_DEBUG=false
+PULSE_WPP_OWNER_ID=1
+```
+
+`PULSE_WPP_OWNER_ID` é o ID dessa conta (`1` numa instalação nova). Só ela vê o QR Code, conecta, desconecta e envia mensagens. Sem ele, fora do ambiente local ninguém usa a conexão.
+
 ## Testes
 
 Os testes usam Pest, com banco em memória e o gateway simulado via `Http::fake`, então nenhum teste exige o Pulse WPP no ar.

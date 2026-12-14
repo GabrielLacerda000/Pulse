@@ -19,7 +19,7 @@ trait RequiresGatewayOwnership
     {
         return [
             function (Validator $validator) use ($client): void {
-                if (! $client->maySend((int) $this->user()?->id)) {
+                if (! $client->ownsConnection((int) $this->user()?->id)) {
                     $validator->errors()->add('content', __(PulseWppClient::NOT_OWNER_MESSAGE));
                 }
             },

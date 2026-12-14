@@ -40,7 +40,8 @@ class DashboardController extends Controller
             'stalledAfterDays' => ListStalledConversationsAction::STALLED_AFTER_DAYS,
             'runningSend' => fn () => $describeRunningSend->execute($userId),
             // Deferred: a slow gateway must not hold back the rest of the page.
-            'whatsapp' => Inertia::defer(fn () => $this->whatsappStatus($client)),
+            // The status carries the connected number, which is the owner's.
+            'whatsapp' => Inertia::defer(fn () => $client->ownsConnection($userId) ? $this->whatsappStatus($client) : null),
         ]);
     }
 

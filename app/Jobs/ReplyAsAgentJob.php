@@ -317,7 +317,7 @@ class ReplyAsAgentJob implements ShouldQueue
      */
     private function mayAnswer(Conversation $conversation, AgentSetting $setting): bool
     {
-        return app(PulseWppClient::class)->maySend($conversation->user_id)
+        return app(PulseWppClient::class)->ownsConnection($conversation->user_id)
             && $this->modeOf($conversation, $setting) !== ResponseMode::MANUAL
             && ! $conversation->attentionRequest()->exists();
     }

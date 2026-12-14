@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Conversation;
+use App\Services\PulseWppClient;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -43,6 +44,9 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            // Hides the WhatsApp menu and card from who cannot use them.
+            'ownsWhatsAppConnection' => fn (): bool => $request->user() !== null
+                && app(PulseWppClient::class)->ownsConnection($request->user()->id),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // The menu counter. Sent on partial reloads too, so polling pages keep it fresh.
             'attentionCount' => Inertia::always(fn (): int => $request->user() === null
