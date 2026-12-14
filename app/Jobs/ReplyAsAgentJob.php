@@ -28,7 +28,9 @@ use Throwable;
 
 /**
  * Queued with a delay for every inbound message. Only the one for the latest
- * message of a Conversation acts, so a burst is answered at once.
+ * message of a Conversation acts, so a burst is answered at once. The one
+ * exception: a job that ran too late asks for the User if its message is still
+ * unanswered.
  *
  * It claims the messages before answering and is never retried, so one that
  * dies asks for the User instead (see failed()).
@@ -42,6 +44,9 @@ class ReplyAsAgentJob implements ShouldQueue
 
     /** Below the queue's retry_after. */
     public int $timeout = 120;
+
+    /** How long past the reply delay a job may run and still answer. */
+    private const MAX_QUEUE_WAIT_MINUTES = 10;
 
     public function __construct(
         public readonly int $conversationId,
@@ -146,6 +151,12 @@ class ReplyAsAgentJob implements ShouldQueue
         $setting = $conversation->user()->firstOrFail()->agentSetting()->firstOrNew();
 
         if (! $this->isLatestFromALead($conversation)) {
+            if ($this->leftItsMessageTooLong($conversation, $setting)) {
+                $trigger = AttentionTrigger::STALE_MESSAGE;
+
+                $requestAttention->execute($conversation, $trigger->reason(), $trigger);
+            }
+
             return;
         }
 
@@ -158,7 +169,7 @@ class ReplyAsAgentJob implements ShouldQueue
 
         $pending = $this->pendingMessages($conversation);
 
-        $trigger = $mayAnswer ? $this->systemTrigger($conversation, $pending) : null;
+        $trigger = $mayAnswer ? $this->systemTrigger($conversation, $setting, $pending) : null;
 
         if ($trigger !== null) {
             $this->raiseAndDetect($trigger, $conversation, $setting, $pending, $promptAgent, $handleOutcome, $requestAttention);
@@ -354,7 +365,7 @@ class ReplyAsAgentJob implements ShouldQueue
      *
      * @param  Collection<int, Message>  $pending
      */
-    private function systemTrigger(Conversation $conversation, Collection $pending): ?AttentionTrigger
+    private function systemTrigger(Conversation $conversation, AgentSetting $setting, Collection $pending): ?AttentionTrigger
     {
         if ($this->hasLateDelivery($conversation, $pending)) {
             return AttentionTrigger::LATE_DELIVERY;
@@ -362,6 +373,10 @@ class ReplyAsAgentJob implements ShouldQueue
 
         if ($pending->isEmpty()) {
             return null;
+        }
+
+        if ($this->waitedTooLong($conversation, $setting)) {
+            return AttentionTrigger::STALE_MESSAGE;
         }
 
         return match (true) {
@@ -385,6 +400,34 @@ class ReplyAsAgentJob implements ShouldQueue
         return $pending
             ->concat($conversation->messages()->whereKey($this->messageId)->get())
             ->contains(fn (Message $message): bool => $message->created_at->greaterThan($message->sent_at->addHour()));
+    }
+
+    /**
+     * Whether a superseded job ran too late with its message still unanswered.
+     * The latest job would answer that message along with its own, so the User
+     * is asked for first. Nothing is claimed: the latest job still reads it for
+     * detections.
+     */
+    private function leftItsMessageTooLong(Conversation $conversation, AgentSetting $setting): bool
+    {
+        return $conversation->lead()->exists()
+            && $this->mayAnswer($conversation, $setting)
+            && $this->waitedTooLong($conversation, $setting)
+            && $this->pendingMessages($conversation)->contains('id', $this->messageId);
+    }
+
+    /**
+     * Whether this job runs so long after its message arrived, as after a
+     * stopped worker or a backlog, that an answer would no longer be current.
+     */
+    private function waitedTooLong(Conversation $conversation, AgentSetting $setting): bool
+    {
+        return $conversation->messages()
+            ->findOrFail($this->messageId)
+            ->created_at
+            ->addSeconds($setting->reply_delay_seconds)
+            ->addMinutes(self::MAX_QUEUE_WAIT_MINUTES)
+            ->isPast();
     }
 
     private function reachedReplyLimit(Conversation $conversation): bool
