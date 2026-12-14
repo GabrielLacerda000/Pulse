@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, usePage, usePoll } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, watch } from 'vue';
 import DashboardAttentionRequests from '@/components/dashboard/DashboardAttentionRequests.vue';
 import DashboardFailedFollowUps from '@/components/dashboard/DashboardFailedFollowUps.vue';
 import DashboardFollowUps from '@/components/dashboard/DashboardFollowUps.vue';
@@ -66,6 +66,17 @@ const poll = usePoll(10000, {
     ],
 });
 
+// The query parameter that holds the page of each paginated list.
+const pageNames = {
+    attentionRequests: 'attention_page',
+    suggestions: 'suggestions_page',
+    stalledConversations: 'stalled_page',
+} as const;
+
+type PaginatedList = keyof typeof pageNames;
+
+const paginatedLists = Object.keys(pageNames) as PaginatedList[];
+
 // Pages asked for and not yet shown, by query parameter.
 let turningPages: Record<string, number> = {};
 
@@ -74,21 +85,61 @@ let turningPages: Record<string, number> = {};
  * the old page and would bring it back, so none runs while a page turns. That
  * cancels an unanswered turn too, which the next one therefore carries along.
  */
-function turnPage(pageName: string, number: number) {
-    turningPages[pageName] = number;
+function turnPage(list: PaginatedList, number: number) {
+    turningPages[pageNames[list]] = number;
 
     router.cancelAll({ sync: false, prefetch: false });
     poll.stop();
 
     router.reload({
         data: turningPages,
-        only: ['attentionRequests', 'suggestions', 'stalledConversations'],
+        only: paginatedLists,
         onSuccess: () => {
             turningPages = {};
         },
-        onFinish: () => poll.start(),
+        // Leaving the dashboard must not start the poll again.
+        onFinish: () => isOnScreen && poll.start(),
     });
 }
+
+let isOnScreen = true;
+
+onUnmounted(() => {
+    isOnScreen = false;
+});
+
+/**
+ * The server answers with the last page when the one in the URL has emptied.
+ * The URL follows, or a refresh would move the User once items arrive again.
+ */
+function keepUrlOnShownPages() {
+    const url = new URL(page.url, window.location.origin);
+    const staleLists = paginatedLists.filter((list) => {
+        const asked = url.searchParams.get(pageNames[list]);
+
+        return asked !== null && Number(asked) !== props[list].current_page;
+    });
+
+    if (staleLists.length === 0) {
+        return;
+    }
+
+    for (const list of staleLists) {
+        url.searchParams.set(pageNames[list], String(props[list].current_page));
+    }
+
+    router.replace({
+        url: url.pathname + url.search,
+        preserveScroll: true,
+        preserveState: true,
+    });
+}
+
+onMounted(keepUrlOnShownPages);
+watch(
+    () => paginatedLists.map((list) => props[list].current_page),
+    keepUrlOnShownPages,
+);
 </script>
 
 <template>
@@ -132,18 +183,18 @@ function turnPage(pageName: string, number: number) {
         <div class="grid items-start gap-4 lg:grid-cols-2">
             <DashboardAttentionRequests
                 :conversations="attentionRequests"
-                @change="turnPage('attention_page', $event)"
+                @change="turnPage('attentionRequests', $event)"
             />
             <DashboardPendingSuggestions
                 :suggestions="suggestions"
-                @change="turnPage('suggestions_page', $event)"
+                @change="turnPage('suggestions', $event)"
             />
             <DashboardFollowUps :follow-ups="followUps" />
             <DashboardFailedFollowUps :follow-ups="failedFollowUps" />
             <DashboardStalledConversations
                 :conversations="stalledConversations"
                 :after-days="stalledAfterDays"
-                @change="turnPage('stalled_page', $event)"
+                @change="turnPage('stalledConversations', $event)"
             />
         </div>
     </PageFrame>

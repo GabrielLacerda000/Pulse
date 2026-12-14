@@ -17,7 +17,7 @@ final class ListStalledConversationsAction
 {
     public const int STALLED_AFTER_DAYS = 3;
 
-    public function __construct(private PaginateDashboardListAction $paginate) {}
+    public function __construct(private readonly PaginateDashboardListAction $paginate) {}
 
     /**
      * @return LengthAwarePaginator<int, Conversation>

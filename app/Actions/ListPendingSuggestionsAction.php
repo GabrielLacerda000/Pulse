@@ -11,7 +11,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
  */
 final class ListPendingSuggestionsAction
 {
-    public function __construct(private PaginateDashboardListAction $paginate) {}
+    public function __construct(private readonly PaginateDashboardListAction $paginate) {}
 
     /**
      * @return LengthAwarePaginator<int, Suggestion>
