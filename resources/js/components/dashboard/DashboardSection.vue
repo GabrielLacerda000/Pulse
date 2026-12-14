@@ -1,10 +1,17 @@
 <script setup lang="ts">
+import LeadsPagination from '@/components/LeadsPagination.vue';
 import { Badge } from '@/components/ui/badge';
 
 defineProps<{
     title: string;
     count: number;
     emptyMessage: string;
+    currentPage?: number;
+    lastPage?: number;
+}>();
+
+defineEmits<{
+    change: [page: number];
 }>();
 </script>
 
@@ -26,8 +33,17 @@ defineProps<{
         >
             {{ emptyMessage }}
         </p>
-        <ul v-else class="max-h-96 divide-y overflow-y-auto">
+        <!-- Keyed by page, so a new one starts scrolled to the top. -->
+        <ul v-else :key="currentPage" class="max-h-96 divide-y overflow-y-auto">
             <slot />
         </ul>
+
+        <LeadsPagination
+            v-if="currentPage && lastPage && lastPage > 1"
+            class="border-t px-4 py-3"
+            :current-page="currentPage"
+            :last-page="lastPage"
+            @change="$emit('change', $event)"
+        />
     </section>
 </template>

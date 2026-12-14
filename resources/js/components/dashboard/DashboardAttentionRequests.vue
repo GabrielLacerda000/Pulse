@@ -1,20 +1,27 @@
 <script setup lang="ts">
 import ConversationListRow from '@/components/conversations/ConversationListRow.vue';
 import DashboardSection from '@/components/dashboard/DashboardSection.vue';
-import type { ConversationListItem } from '@/types';
+import type { Paginated, ConversationListItem } from '@/types';
 
 defineProps<{
-    conversations: ConversationListItem[];
+    conversations: Paginated<ConversationListItem>;
+}>();
+
+defineEmits<{
+    change: [page: number];
 }>();
 </script>
 
 <template>
     <DashboardSection
         title="Precisam de você"
-        :count="conversations.length"
+        :count="conversations.total"
+        :current-page="conversations.current_page"
+        :last-page="conversations.last_page"
+        @change="$emit('change', $event)"
         empty-message="Nenhuma conversa precisa de você."
     >
-        <li v-for="conversation in conversations" :key="conversation.id">
+        <li v-for="conversation in conversations.data" :key="conversation.id">
             <ConversationListRow
                 :conversation="conversation"
                 :time="conversation.last_message_at"

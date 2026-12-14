@@ -18,6 +18,7 @@ use App\Models\FollowUpBatch;
 use App\Models\Lead;
 use App\Models\LeadCadence;
 use App\Models\Message;
+use App\Models\Suggestion;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -163,10 +164,10 @@ describe('things that need action', function () {
 
         $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
             ->where('stalledAfterDays', 3)
-            ->has('stalledConversations', 2)
-            ->where('stalledConversations.0.lead.company_name', 'Parada há mais tempo')
-            ->where('stalledConversations.0.latest_message.direction', 'outbound')
-            ->where('stalledConversations.1.lead.company_name', 'Parada há 3 dias'));
+            ->has('stalledConversations.data', 2)
+            ->where('stalledConversations.data.0.lead.company_name', 'Parada há mais tempo')
+            ->where('stalledConversations.data.0.latest_message.direction', 'outbound')
+            ->where('stalledConversations.data.1.lead.company_name', 'Parada há 3 dias'));
     });
 
     test('a send that failed does not count as activity', function () {
@@ -175,13 +176,13 @@ describe('things that need action', function () {
             [MessageDirection::OUTBOUND, '2026-12-07 10:00:00', MessageStatus::FAILED],
         ]);
 
-        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->has('stalledConversations', 1));
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->has('stalledConversations.data', 1));
     });
 
     test('does not call a Conversation stalled', function (array $messages, LeadStatus $status) {
         conversationWith('Padaria Sol', $messages, $status);
 
-        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->has('stalledConversations', 0));
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->has('stalledConversations.data', 0));
     })->with([
         'when the Lead never replied' => [[[MessageDirection::OUTBOUND, '2026-12-01 10:00:00']], LeadStatus::CONTACTED],
         'when the Lead was won' => [[[MessageDirection::INBOUND, '2026-12-01 10:00:00']], LeadStatus::WON],
@@ -192,7 +193,7 @@ describe('things that need action', function () {
         $conversation = Conversation::factory()->create(['last_message_at' => '2026-12-01 10:00:00']);
         Message::factory()->create(['conversation_id' => $conversation->id, 'sent_at' => '2026-12-01 10:00:00']);
 
-        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->has('stalledConversations', 0));
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page->has('stalledConversations.data', 0));
     });
 
     test('shows no send in progress when nothing is running', function () {
@@ -264,7 +265,93 @@ describe('things that need action', function () {
             ->assertInertia(fn (Assert $page) => $page
                 ->has('followUps', 0)
                 ->has('failedFollowUps', 0)
-                ->has('stalledConversations', 0)
+                ->has('stalledConversations.data', 0)
                 ->where('runningSend', null));
+    });
+});
+
+describe('long pending lists', function () {
+    beforeEach(function () {
+        $this->owner = User::factory()->create();
+        $this->actingAs($this->owner);
+        $this->travelTo('2026-12-07 15:00:00');
+    });
+
+    /**
+     * Twelve pending items, the one at position 1 having waited the longest.
+     *
+     * @return array<int, int> their ids by position
+     */
+    function twelveWaiting(string $list): array
+    {
+        return collect(range(1, 12))->mapWithKeys(function (int $position) use ($list): array {
+            $since = now()->subDays(30)->addHours($position);
+
+            $item = match ($list) {
+                'attentionRequests' => Conversation::factory()->create([
+                    'attention_requested_at' => $since,
+                    'attention_reason' => 'Pediu uma pessoa',
+                ]),
+                'suggestions' => Suggestion::factory()->create(['created_at' => $since]),
+                'stalledConversations' => conversationWith("Parada {$position}", [[MessageDirection::INBOUND, $since->toDateTimeString()]]),
+            };
+
+            return [$position => $item->id];
+        })->all();
+    }
+
+    dataset('pending lists', [
+        'Attention requests' => ['attentionRequests', 'attention_page'],
+        'suggestions' => ['suggestions', 'suggestions_page'],
+        'stalled Conversations' => ['stalledConversations', 'stalled_page'],
+    ]);
+
+    test('shows the first 10 and counts them all', function (string $list) {
+        $ids = twelveWaiting($list);
+
+        $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->has("{$list}.data", 10)
+            ->where("{$list}.data.0.id", $ids[1])
+            ->where("{$list}.data.9.id", $ids[10])
+            ->where("{$list}.total", 12)
+            ->where("{$list}.current_page", 1)
+            ->where("{$list}.last_page", 2));
+    })->with('pending lists');
+
+    test('shows the rest on the page asked for', function (string $list, string $pageName) {
+        $ids = twelveWaiting($list);
+
+        $this->get(route('dashboard', [$pageName => 2]))->assertInertia(fn (Assert $page) => $page
+            ->has("{$list}.data", 2)
+            ->where("{$list}.data.0.id", $ids[11])
+            ->where("{$list}.current_page", 2)
+            ->where("{$list}.total", 12));
+    })->with('pending lists');
+
+    test('falls back to the last page when the one asked for has emptied', function (string $list, string $pageName) {
+        $ids = twelveWaiting($list);
+
+        $this->get(route('dashboard', [$pageName => 5]))->assertInertia(fn (Assert $page) => $page
+            ->has("{$list}.data", 2)
+            ->where("{$list}.data.0.id", $ids[11])
+            ->where("{$list}.current_page", 2));
+    })->with('pending lists');
+
+    test('turning one list leaves the others on their page', function () {
+        twelveWaiting('attentionRequests');
+        twelveWaiting('suggestions');
+
+        $this->get(route('dashboard', ['attention_page' => 2]))->assertInertia(fn (Assert $page) => $page
+            ->where('attentionRequests.current_page', 2)
+            ->where('suggestions.current_page', 1));
+    });
+
+    test('a refresh keeps the page the User is on', function () {
+        $ids = twelveWaiting('suggestions');
+
+        $this->get(route('dashboard', ['suggestions_page' => 2]))->assertInertia(fn (Assert $page) => $page
+            ->reloadOnly('suggestions', fn (Assert $reload) => $reload
+                ->where('suggestions.current_page', 2)
+                ->where('suggestions.data.0.id', $ids[11])));
     });
 });

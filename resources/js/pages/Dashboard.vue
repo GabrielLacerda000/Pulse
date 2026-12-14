@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { Head, usePage, usePoll } from '@inertiajs/vue3';
+import type {
+    ActiveVisit,
+    ReloadOptions,
+    RequestPayload,
+} from '@inertiajs/core';
+import { Head, router, usePage, usePoll } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import DashboardAttentionRequests from '@/components/dashboard/DashboardAttentionRequests.vue';
 import DashboardFailedFollowUps from '@/components/dashboard/DashboardFailedFollowUps.vue';
@@ -14,17 +19,18 @@ import type {
     ConversationListItem,
     DueFollowUp,
     FailedFollowUp,
+    Paginated,
     PendingSuggestion,
     RunningSend,
     WhatsAppStatus,
 } from '@/types';
 
 const props = defineProps<{
-    attentionRequests: ConversationListItem[];
-    suggestions: PendingSuggestion[];
+    attentionRequests: Paginated<ConversationListItem>;
+    suggestions: Paginated<PendingSuggestion>;
     followUps: DueFollowUp[];
     failedFollowUps: FailedFollowUp[];
-    stalledConversations: ConversationListItem[];
+    stalledConversations: Paginated<ConversationListItem>;
     stalledAfterDays: number;
     runningSend: RunningSend | null;
     whatsapp?: WhatsAppStatus | null;
@@ -37,10 +43,10 @@ const breadcrumbs = [{ title: 'Dashboard', href: dashboard() }];
 const summary = computed(() => [
     {
         label: 'Precisam de você',
-        value: props.attentionRequests.length,
-        attention: props.attentionRequests.length > 0,
+        value: props.attentionRequests.total,
+        attention: props.attentionRequests.total > 0,
     },
-    { label: 'Sugestões para aprovar', value: props.suggestions.length },
+    { label: 'Sugestões para aprovar', value: props.suggestions.total },
     { label: 'Follow-ups de hoje', value: props.followUps.length },
     {
         label: 'Follow-ups com falha',
@@ -53,7 +59,56 @@ defineOptions({
     layout: { panels: true },
 });
 
-usePoll(10000, {
+// The query parameter that holds the page of each paginated list.
+const pageNames = {
+    attentionRequests: 'attention_page',
+    suggestions: 'suggestions_page',
+    stalledConversations: 'stalled_page',
+} as const;
+
+type PaginatedList = keyof typeof pageNames;
+
+const paginatedLists = Object.keys(pageNames) as PaginatedList[];
+
+// Pages asked for and not yet shown, by query parameter.
+let turningPages: Record<string, number> = {};
+
+// Cancels each refresh and page turn still unanswered.
+const unanswered = new Set<() => void>();
+
+/**
+ * The pages on screen, and over them those being turned to. Every request names
+ * them, so none depends on the URL, which a late WhatsApp status can set back.
+ */
+function pagesAsked(): RequestPayload {
+    return {
+        ...Object.fromEntries(
+            paginatedLists.map((list) => [
+                pageNames[list],
+                props[list].current_page,
+            ]),
+        ),
+        ...turningPages,
+    };
+}
+
+/** Lets the next page turn cancel this request, and only the ones made so. */
+function cancellable(onFinish?: (visit: ActiveVisit) => void) {
+    let cancel: () => void;
+
+    return {
+        onCancelToken: (token: { cancel: () => void }) => {
+            cancel = token.cancel;
+            unanswered.add(cancel);
+        },
+        onFinish: (visit: ActiveVisit) => {
+            unanswered.delete(cancel);
+            onFinish?.(visit);
+        },
+    };
+}
+
+usePoll(10000, (): ReloadOptions => ({
     only: [
         'attentionRequests',
         'suggestions',
@@ -63,7 +118,31 @@ usePoll(10000, {
         'runningSend',
         'whatsapp',
     ],
-});
+    data: pagesAsked(),
+    ...cancellable(),
+}));
+
+/**
+ * A request still unanswered asks for the old page and would bring it back, so
+ * refreshes and turns are cancelled. A cancelled turn is carried by this one.
+ * The deferred WhatsApp status is left to arrive.
+ */
+function turnPage(list: PaginatedList, number: number) {
+    turningPages[pageNames[list]] = number;
+
+    unanswered.forEach((cancel) => cancel());
+
+    router.reload<RequestPayload>({
+        data: pagesAsked(),
+        only: paginatedLists,
+        ...cancellable((visit) => {
+            // Shown or failed, the turn is over. Only a cancelled one is carried.
+            if (!visit.cancelled && !visit.interrupted) {
+                turningPages = {};
+            }
+        }),
+    });
+}
 </script>
 
 <template>
@@ -105,13 +184,20 @@ usePoll(10000, {
         </div>
 
         <div class="grid items-start gap-4 lg:grid-cols-2">
-            <DashboardAttentionRequests :conversations="attentionRequests" />
-            <DashboardPendingSuggestions :suggestions="suggestions" />
+            <DashboardAttentionRequests
+                :conversations="attentionRequests"
+                @change="turnPage('attentionRequests', $event)"
+            />
+            <DashboardPendingSuggestions
+                :suggestions="suggestions"
+                @change="turnPage('suggestions', $event)"
+            />
             <DashboardFollowUps :follow-ups="followUps" />
             <DashboardFailedFollowUps :follow-ups="failedFollowUps" />
             <DashboardStalledConversations
                 :conversations="stalledConversations"
                 :after-days="stalledAfterDays"
+                @change="turnPage('stalledConversations', $event)"
             />
         </div>
     </PageFrame>

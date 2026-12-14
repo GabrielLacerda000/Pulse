@@ -7,7 +7,7 @@ use App\Enums\MessageStatus;
 use App\Models\Conversation;
 use App\Models\Message;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * A User's Conversations in which an open Lead has replied and nothing has been
@@ -17,14 +17,16 @@ final class ListStalledConversationsAction
 {
     public const int STALLED_AFTER_DAYS = 3;
 
+    public function __construct(private readonly PaginateDashboardListAction $paginate) {}
+
     /**
-     * @return Collection<int, Conversation>
+     * @return LengthAwarePaginator<int, Conversation>
      */
-    public function execute(int $userId): Collection
+    public function execute(int $userId): LengthAwarePaginator
     {
         $cutoff = now()->subDays(self::STALLED_AFTER_DAYS);
 
-        return Conversation::query()
+        $query = Conversation::query()
             ->where('user_id', $userId)
             ->whereHas('lead', fn (Builder $query) => $query->whereNotIn('status', [LeadStatus::WON, LeadStatus::LOST]))
             ->whereIn('id', Message::query()->replies()->select('conversation_id'))
@@ -34,7 +36,8 @@ final class ListStalledConversationsAction
                 ->where('sent_at', '>', $cutoff))
             ->with(['lead:id,company_name', 'latestMessage'])
             ->oldest('last_message_at')
-            ->oldest('id')
-            ->get();
+            ->oldest('id');
+
+        return $this->paginate->execute($query, 'stalled_page');
     }
 }

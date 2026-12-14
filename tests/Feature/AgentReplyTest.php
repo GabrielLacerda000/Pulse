@@ -665,11 +665,11 @@ describe('suggestion mode', function () {
         ]);
 
         $this->get(route('dashboard'))->assertInertia(fn ($page) => $page
-            ->has('suggestions', 1)
-            ->where('suggestions.0.id', $suggestion->id)
-            ->where('suggestions.0.content', 'Entregamos, sim!')
-            ->where('suggestions.0.conversation.id', $suggestion->conversation_id)
-            ->where('suggestions.0.conversation.lead.company_name', $this->lead->company_name));
+            ->has('suggestions.data', 1)
+            ->where('suggestions.data.0.id', $suggestion->id)
+            ->where('suggestions.data.0.content', 'Entregamos, sim!')
+            ->where('suggestions.data.0.conversation.id', $suggestion->conversation_id)
+            ->where('suggestions.data.0.conversation.lead.company_name', $this->lead->company_name));
     });
 });
 
@@ -1241,7 +1241,7 @@ describe('automated greeting', function () {
 
         $this->actingAs($this->owner)
             ->get(route('dashboard'))
-            ->assertInertia(fn ($page) => $page->has('stalledConversations', 0));
+            ->assertInertia(fn ($page) => $page->has('stalledConversations.data', 0));
     });
 
     test('a greeting classified before the first message is recorded does not keep the Lead out', function () {
