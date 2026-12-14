@@ -15,7 +15,7 @@ enum AttentionTrigger: string
     case NOT_CONFIGURED = 'not_configured';
     case LOOP_LIMIT = 'loop_limit';
     case LATE_DELIVERY = 'late_delivery';
-    case STALE_REPLY = 'stale_reply';
+    case STALE_MESSAGE = 'stale_message';
     case INTERRUPTED = 'interrupted';
     case UNRECORDED_REPLY = 'unrecorded_reply';
     case OPTED_OUT = 'opted_out';
@@ -36,7 +36,7 @@ enum AttentionTrigger: string
             self::NOT_CONFIGURED => 'O Agente não está configurado: salve o provedor, o modelo e a chave.',
             self::LOOP_LIMIT => 'O Agente respondeu '.self::HOURLY_REPLY_LIMIT.' vezes nesta conversa em menos de 1 hora.',
             self::LATE_DELIVERY => 'Uma mensagem do Lead chegou com mais de 1 hora de atraso.',
-            self::STALE_REPLY => 'Uma mensagem do Lead esperou tempo demais para ser respondida.',
+            self::STALE_MESSAGE => 'Uma mensagem do Lead esperou tempo demais para ser respondida.',
             self::INTERRUPTED => 'O Agente não conseguiu concluir a resposta.',
             self::UNRECORDED_REPLY => 'O Agente enviou uma resposta que não ficou registrada na conversa.',
             self::OPTED_OUT => 'Este número pediu para não receber mensagens (opt-out). O Agente não responde.',

@@ -368,7 +368,7 @@ class ReplyAsAgentJob implements ShouldQueue
         }
 
         if ($this->waitedTooLong($conversation, $setting)) {
-            return AttentionTrigger::STALE_REPLY;
+            return AttentionTrigger::STALE_MESSAGE;
         }
 
         return match (true) {
