@@ -657,6 +657,32 @@ describe('suggestion mode', function () {
         expect(Message::query()->where('direction', 'outbound')->sole()->status)->toBe(MessageStatus::FAILED);
     });
 
+    test('a rejected approval brings the draft back as the User edited it', function () {
+        fakeAgentOutcomes();
+        $suggestion = suggestAReply();
+        rejectSends();
+
+        $this->post(route('suggestions.approval.store', $suggestion), ['content' => 'Entregamos amanhã.']);
+
+        expect(theSuggestion()->content)->toBe('Entregamos amanhã.')
+            ->and(theSuggestion()->previous_handled_message_id)->toBe($suggestion->previous_handled_message_id);
+    });
+
+    test('a draft the Lead has since outdated is not brought back', function () {
+        fakeAgentOutcomes();
+        $suggestion = suggestAReply();
+        Http::swap(new Factory);
+        Http::fake(['pulse-wpp.test/messages' => function () {
+            reportToAgent(['text' => 'Esquece, outra pergunta']);
+
+            return Http::response(['success' => false, 'error' => ['code' => 'MESSAGE_SEND_FAILED', 'message' => 'x']], 502);
+        }]);
+
+        $this->post(route('suggestions.approval.store', $suggestion), ['content' => $suggestion->content]);
+
+        expect(Suggestion::query()->count())->toBe(0);
+    });
+
     test('pending drafts appear on the dashboard, only the User\'s own', function () {
         fakeAgentOutcomes();
         $suggestion = suggestAReply();
