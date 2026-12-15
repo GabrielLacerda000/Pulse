@@ -7,3 +7,6 @@ paths:
 
 ## Run Jobs and Commands as the record's owner
 The owner global scopes only filter when a user is authenticated, so queue and console queries are unscoped. Any Job or Command touching Leads, Campaigns or MessageTemplates uses `App\Concerns\RunsAsOwner` and wraps `handle()` (and `failed()`) in `runAsOwner($userId, ...)`.
+
+## Cross-owner maintenance Commands use the query builder
+A Command that must reach every User's records (e.g. `leads:renormalize-phones`) is the exception to RunsAsOwner: running as one owner would skip the others. Use `DB::table()`, never the model, so no owner scope applies whether or not a user is authenticated, and say so in the docblock. Anything that works on one owner's records still wraps `handle()` in `runAsOwner()`.

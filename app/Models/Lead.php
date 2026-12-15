@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Auth;
  * @property LeadStatus $status
  * @property LostReason|null $lost_reason
  * @property-read string|null $whatsapp_phone
+ * @property string|null $normalized_phone Kept in step with `phone` on every save.
  */
 #[ScopedBy([LeadOwnerScope::class])]
 class Lead extends Model
@@ -36,6 +37,12 @@ class Lead extends Model
     {
         static::creating(function (Lead $lead): void {
             $lead->user_id ??= (int) Auth::id();
+        });
+
+        static::saving(function (Lead $lead): void {
+            if (! $lead->exists || $lead->isDirty('phone')) {
+                $lead->normalized_phone = (new NormalizePhoneAction)->execute($lead->phone);
+            }
         });
 
         // Here so that every way of moving a Lead through the pipeline counts.

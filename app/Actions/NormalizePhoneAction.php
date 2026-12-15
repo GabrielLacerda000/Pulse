@@ -5,6 +5,10 @@ namespace App\Actions;
 /**
  * The one reading of a free-text phone number, used for every send and Opt-out
  * check.
+ *
+ * Lead::$normalized_phone stores its result. When these rules change, run
+ * `php artisan leads:renormalize-phones` on every environment, or Leads already
+ * saved keep the old value and inbound messages stop matching them.
  */
 final class NormalizePhoneAction
 {
