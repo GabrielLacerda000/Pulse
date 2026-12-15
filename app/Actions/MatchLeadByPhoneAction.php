@@ -10,8 +10,8 @@ use App\Models\Message;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * Finds the authenticated user's Lead behind a number. Stored Lead phones are
- * free text, so they are normalized here rather than compared in SQL.
+ * Finds the authenticated user's Lead behind a number, by the normalized phone
+ * a Lead keeps next to its free text one.
  */
 final class MatchLeadByPhoneAction
 {
@@ -28,7 +28,7 @@ final class MatchLeadByPhoneAction
      */
     public function execute(string $phone, ?int $currentLeadId = null): ?Lead
     {
-        $candidates = $this->all($phone, ['id', 'phone']);
+        $candidates = $this->all($phone, ['id']);
 
         if ($candidates->count() < 2) {
             return $candidates->first();
@@ -51,10 +51,9 @@ final class MatchLeadByPhoneAction
         $variants = $this->phoneVariants->execute($phone);
 
         return Lead::query()
-            ->whereNotNull('phone')
+            ->whereIn('normalized_phone', $variants)
             ->orderByDesc('id')
-            ->get($columns)
-            ->filter(fn (Lead $lead): bool => in_array($lead->whatsapp_phone, $variants, true));
+            ->get($columns);
     }
 
     /**

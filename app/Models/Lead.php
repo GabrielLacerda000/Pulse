@@ -38,6 +38,12 @@ class Lead extends Model
             $lead->user_id ??= (int) Auth::id();
         });
 
+        static::saving(function (Lead $lead): void {
+            if (! $lead->exists || $lead->isDirty('phone')) {
+                $lead->normalized_phone = (new NormalizePhoneAction)->execute($lead->phone);
+            }
+        });
+
         // Here so that every way of moving a Lead through the pipeline counts.
         static::updating(function (Lead $lead): void {
             if ($lead->isDirty('status') && $lead->status !== LeadStatus::LOST) {
