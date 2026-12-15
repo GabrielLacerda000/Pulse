@@ -885,7 +885,7 @@ describe('transient provider failures', function () {
 
         expect(waitingAgentJobs())->toHaveCount(2)
             ->and($retry->attempt)->toBe(2)
-            ->and($retry->delay)->toBe(15)
+            ->and($retry->delay)->toBeBetween(12, 18)
             ->and(attentionReason())->toBeNull()
             ->and(messagesSentToGateway())->toBe([]);
     });
@@ -905,10 +905,10 @@ describe('transient provider failures', function () {
         failTransientlyThen(4);
         reportToAgent();
 
-        foreach ([15, 60, 180] as $delay) {
+        foreach ([[12, 18], [48, 72], [144, 216]] as [$shortest, $longest]) {
             runAgentJob();
 
-            expect(collect(waitingAgentJobs())->last()->delay)->toBe($delay)
+            expect(collect(waitingAgentJobs())->last()->delay)->toBeBetween($shortest, $longest)
                 ->and(attentionReason())->toBeNull();
         }
 
@@ -917,6 +917,21 @@ describe('transient provider failures', function () {
         expect(waitingAgentJobs())->toHaveCount(4)
             ->and(messagesSentToGateway())->toBe([])
             ->and(attentionReason())->toBe('A IA não conseguiu responder. O provedor limitou as requisições. Tente novamente em instantes.');
+    });
+
+    test('retries of failures that happened together do not all come back together', function () {
+        failTransientlyThen(40);
+        reportToAgent();
+        $job = waitingAgentJobs()[0];
+
+        foreach (range(1, 40) as $ignored) {
+            runAgentJob($job);
+        }
+
+        $delays = collect(waitingAgentJobs())->skip(1)->map(fn (ReplyAsAgentJob $retry): int => $retry->delay);
+
+        expect($delays->unique()->count())->toBeGreaterThan(1)
+            ->and($delays->every(fn (int $delay): bool => $delay >= 12 && $delay <= 18))->toBeTrue();
     });
 
     test('a permanent failure asks for the User right away', function () {

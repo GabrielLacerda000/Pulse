@@ -52,17 +52,40 @@ class ReplyAsAgentJob implements ShouldQueue
 
     /**
      * Seconds to wait before each new attempt after a temporary provider
-     * failure. Its sum stays well below MAX_QUEUE_WAIT_MINUTES.
+     * failure. Its sum, with the variation, stays well below
+     * MAX_QUEUE_WAIT_MINUTES.
      */
     private const array RETRY_DELAYS_SECONDS = [15, 60, 180];
 
     /**
+     * How far each delay varies, either way, so the retries of Conversations
+     * that failed together do not come back together and hit the limit again.
+     */
+    private const float RETRY_JITTER = 0.2;
+
+    /**
      * The longest a reply may be held back by retries after a temporary
-     * provider failure, as the sum of their delays.
+     * provider failure, as the sum of their longest delays.
      */
     public static function retryBudgetSeconds(): int
     {
-        return array_sum(self::RETRY_DELAYS_SECONDS);
+        return self::longestRetryDelays(count(self::RETRY_DELAYS_SECONDS));
+    }
+
+    /**
+     * The sum of the longest the first delays may be, with their variation.
+     */
+    private static function longestRetryDelays(int $count): int
+    {
+        return array_sum(array_map(
+            fn (int $delay): int => $delay + self::retryJitterOf($delay),
+            array_slice(self::RETRY_DELAYS_SECONDS, 0, $count),
+        ));
+    }
+
+    private static function retryJitterOf(int $delay): int
+    {
+        return (int) round($delay * self::RETRY_JITTER);
     }
 
     public function __construct(
@@ -249,11 +272,14 @@ class ReplyAsAgentJob implements ShouldQueue
      */
     private function retryLater(Conversation $conversation, AgentSetting $setting, AgentProviderException $exception): bool
     {
-        $delay = self::RETRY_DELAYS_SECONDS[$this->attempt - 1] ?? null;
+        $baseDelay = self::RETRY_DELAYS_SECONDS[$this->attempt - 1] ?? null;
 
-        if (! $exception->isTransient || $delay === null) {
+        if (! $exception->isTransient || $baseDelay === null) {
             return false;
         }
+
+        $jitter = self::retryJitterOf($baseDelay);
+        $delay = $baseDelay + random_int(-$jitter, $jitter);
 
         $conversation->refresh();
 
@@ -500,7 +526,7 @@ class ReplyAsAgentJob implements ShouldQueue
             ->created_at
             ->addSeconds($setting->reply_delay_seconds)
             // Waiting out a retry's backoff is not a stalled queue.
-            ->addSeconds(array_sum(array_slice(self::RETRY_DELAYS_SECONDS, 0, $this->attempt - 1)))
+            ->addSeconds(self::longestRetryDelays($this->attempt - 1))
             ->addMinutes(self::MAX_QUEUE_WAIT_MINUTES)
             ->isPast();
     }
