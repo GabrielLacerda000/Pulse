@@ -7,6 +7,7 @@ use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\Message;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -30,8 +31,25 @@ function stalledConversationFor(User $user, array $message): Conversation
     return $conversation;
 }
 
+/**
+ * The count and the page of the Conversations list, out of everything the action ran
+ * (the eager loads also mention conversations through the owner scopes).
+ *
+ * @param  list<array{sql: string, bindings: array<int, mixed>}>  $queries
+ * @return Collection<int, array{sql: string, bindings: array<int, mixed>}>
+ */
+function conversationListQueries(array $queries): Collection
+{
+    $grammar = DB::connection()->getQueryGrammar();
+    $conversations = $grammar->wrap('conversations');
+
+    return collect($queries)->filter(fn (array $query): bool => str_starts_with($query['sql'], "select * from {$conversations}")
+        || str_starts_with($query['sql'], 'select count(*) as '.$grammar->wrap('aggregate')." from {$conversations}"));
+}
+
 test('lists only Conversations the Lead replied to, checking replies per Conversation', function () {
     $user = User::factory()->create();
+    $this->actingAs($user);
     $replied = stalledConversationFor($user, []);
     stalledConversationFor($user, ['is_automated_greeting' => true]);
     stalledConversationFor(User::factory()->create(), []);
@@ -47,7 +65,7 @@ test('lists only Conversations the Lead replied to, checking replies per Convers
         ->and($stalled->pluck('id')->all())->toBe([$replied->id]);
 
     $grammar = DB::connection()->getQueryGrammar();
-    $conversationQueries = collect($queries)->filter(fn (array $query): bool => str_starts_with($query['sql'], 'select') && str_contains($query['sql'], 'from '.$grammar->wrap('conversations')));
+    $conversationQueries = conversationListQueries($queries);
     expect($conversationQueries->contains(fn (array $query): bool => str_contains($query['sql'], 'count(*)')))->toBeTrue()
         ->and($conversationQueries->contains(fn (array $query): bool => str_contains($query['sql'], 'limit')))->toBeTrue();
 
@@ -65,6 +83,7 @@ test('the replies lookup does not scan messages in the query plan', function () 
     }
 
     $user = User::factory()->create();
+    $this->actingAs($user);
     stalledConversationFor($user, []);
 
     $queries = [];
@@ -74,7 +93,7 @@ test('the replies lookup does not scan messages in the query plan', function () 
 
     app(ListStalledConversationsAction::class)->execute($user->id);
 
-    $conversationQueries = collect($queries)->filter(fn (array $query): bool => str_starts_with($query['sql'], 'select') && str_contains($query['sql'], 'from "conversations"'));
+    $conversationQueries = conversationListQueries($queries);
     expect($conversationQueries)->not->toBeEmpty();
 
     foreach ($conversationQueries as $query) {
