@@ -77,7 +77,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `agent.provider.request_failed` | warning | `AgentProvider::run()`, the AI provider could not be used. Neither the exception nor its message is logged: provider errors may quote the API key | `user_id`, `provider`, `status`, `exception_class` |
 | `agent.reply.decided` | info | `ReplyAsAgentJob`, the Agent's outcome is about to be acted on | `user_id`, `conversation_id`, `outcome` |
 | `agent.reply.failed` | warning | `ReplyAsAgentJob`, no usable answer: no provider configured, the request failed or the output was off-format. `error` is Pulse's own text, never the provider's | `user_id`, `conversation_id`, `error` |
-| `agent.attention.requested` | info | `RequestAttentionAction`; `trigger` is `agent`, `audio`, `image`, `unreadable`, `ai_failure`, `not_configured`, `loop_limit`, `late_delivery`, `stale_message`, `interrupted`, `unrecorded_reply` or `opted_out`. The reason is not logged: the Agent's may quote the Lead | `user_id`, `conversation_id`, `trigger` |
+| `agent.attention.requested` | info | `RequestAttentionAction`; `trigger` is `agent`, `audio`, `image`, `unreadable`, `ai_failure`, `not_configured`, `loop_limit`, `late_delivery`, `stale_message`, `interrupted`, `unrecorded_reply`, `send_failed` or `opted_out`. The reason is not logged: the Agent's may quote the Lead | `user_id`, `conversation_id`, `trigger` |
 | `agent.reply.write_failed` | error | `ReplyAsAgentJob::handle()`, a database error after the SQLite-lock retry; an Attention request is raised if the Lead was left unanswered. The exception itself is not logged: it carries message content | `conversation_id`, `sql_state` |
 | `agent.reply.job_failed` | error | `ReplyAsAgentJob::failed()` | `conversation_id`, `exception_class` |
 | `agent.reply.attention_write_failed` | error | `ReplyAsAgentJob`, the Attention request of a failed job could not be raised | `conversation_id`, `exception_class` |
@@ -99,7 +99,7 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `queue` | the oldest available job has waited longer than the limit | `HEALTH_QUEUE_MAX_WAIT_MINUTES` (5) |
 | `failed_jobs` | any job failed within the window | `HEALTH_FAILED_JOBS_WINDOW_MINUTES` (60) |
 | `database` | `select 1` fails | none |
-| `gateway` | WhatsApp is disconnected while a campaign or follow-up batch is running | none |
+| `gateway` | WhatsApp is disconnected while a campaign or follow-up batch is running, the Agent is answering in automatic mode or an Agent send failed within the window; or WhatsApp is connected and rejected the Agent in more than one Conversation within the window, with no send going through since | `HEALTH_AGENT_SEND_WINDOW_MINUTES` (60) |
 
 - `ops:health` exits non-zero when degraded and logs only changes of state (`ops.health.degraded`, `ops.health.recovered`). If the cache is down it cannot remember the state, so each run logs `ops.health.degraded` again.
 - `GET /health` requires `Authorization: Bearer <PULSE_HEALTH_TOKEN>` and answers 200 when healthy, 503 when degraded, 401 on a wrong token, and 404 when `PULSE_HEALTH_TOKEN` is empty.

@@ -657,6 +657,32 @@ describe('suggestion mode', function () {
         expect(Message::query()->where('direction', 'outbound')->sole()->status)->toBe(MessageStatus::FAILED);
     });
 
+    test('a rejected approval brings the draft back as the User edited it', function () {
+        fakeAgentOutcomes();
+        $suggestion = suggestAReply();
+        rejectSends();
+
+        $this->post(route('suggestions.approval.store', $suggestion), ['content' => 'Entregamos amanhã.']);
+
+        expect(theSuggestion()->content)->toBe('Entregamos amanhã.')
+            ->and(theSuggestion()->previous_handled_message_id)->toBe($suggestion->previous_handled_message_id);
+    });
+
+    test('a draft the Lead has since outdated is not brought back', function () {
+        fakeAgentOutcomes();
+        $suggestion = suggestAReply();
+        Http::swap(new Factory);
+        Http::fake(['pulse-wpp.test/messages' => function () {
+            reportToAgent(['text' => 'Esquece, outra pergunta']);
+
+            return Http::response(['success' => false, 'error' => ['code' => 'MESSAGE_SEND_FAILED', 'message' => 'x']], 502);
+        }]);
+
+        $this->post(route('suggestions.approval.store', $suggestion), ['content' => $suggestion->content]);
+
+        expect(Suggestion::query()->count())->toBe(0);
+    });
+
     test('pending drafts appear on the dashboard, only the User\'s own', function () {
         fakeAgentOutcomes();
         $suggestion = suggestAReply();
@@ -687,6 +713,12 @@ function attentionReason(): ?string
         });
 
     return $reason;
+}
+
+function rejectSends(): void
+{
+    Http::swap(new Factory);
+    Http::fake(['pulse-wpp.test/messages' => Http::response(['success' => false, 'error' => ['code' => 'MESSAGE_SEND_FAILED', 'message' => 'x']], 502)]);
 }
 
 describe('Attention request raised by the Agent', function () {
@@ -720,6 +752,29 @@ describe('Attention request raised by the Agent', function () {
         runAgentJob();
 
         expect(messagesSentToGateway())->toBe(['Já chamo alguém.']);
+    });
+
+    test('a handover message the gateway rejects keeps the request as it was raised', function () {
+        fakeAgentOutcomes(['outcome' => 'needs_attention', 'reason' => 'Quer negociar o preço']);
+        rejectSends();
+        Log::shouldReceive('channel')->with('events')->andReturn($events = Mockery::spy());
+        reportToAgent();
+
+        runAgentJob();
+
+        expect(attentionReason())->toBe('Quer negociar o preço');
+        $events->shouldHaveReceived('info')->withArgs(fn (string $event): bool => $event === 'agent.attention.requested')->once();
+    });
+
+    test('a reply the gateway rejects asks for the User', function () {
+        fakeAgentOutcomes();
+        rejectSends();
+        reportToAgent();
+
+        runAgentJob();
+
+        expect(Message::query()->where('direction', 'outbound')->sole()->status)->toBe(MessageStatus::FAILED)
+            ->and(attentionReason())->toBe('A resposta do Agente não foi enviada pelo WhatsApp.');
     });
 
     test('a reply by the User answers the request', function (string $from) {
@@ -1454,6 +1509,9 @@ describe('Opt-out request', function () {
         fakeOptOutOutcomes(CONFIRMATION, CONFIRMATION);
 
         askToStop();
+        expect(attentionReason())->toBe('A resposta do Agente não foi enviada pelo WhatsApp.');
+        $this->put(route('conversations.response-mode.update', theConversation()), ['response_mode' => 'automatic']);
+        $this->travel(1)->minutes();
         askToStop();
 
         expect(messagesSentToGateway())->toHaveCount(2);

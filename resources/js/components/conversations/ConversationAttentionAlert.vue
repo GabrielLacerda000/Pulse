@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Form } from '@inertiajs/vue3';
+import { router } from '@inertiajs/vue3';
 import { Info, TriangleAlert } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -9,12 +10,39 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { destroy } from '@/routes/conversations/attention';
-import type { AttentionRequest } from '@/types';
+import { update } from '@/routes/conversations/response-mode';
+import type { AttentionRequest, ResponseMode } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     conversationId: number;
     attentionRequest: AttentionRequest;
+    hasLead: boolean;
+    isOptedOut: boolean;
 }>();
+
+/** The Agent answers only a Lead that has not opted out. */
+const canHandBack = computed(() => props.hasLead && !props.isOptedOut);
+
+const isSending = ref(false);
+
+const visitOptions = {
+    preserveScroll: true,
+    onStart: () => (isSending.value = true),
+    onFinish: () => (isSending.value = false),
+};
+
+function markAsResolved() {
+    router.delete(destroy(props.conversationId).url, visitOptions);
+}
+
+/** Changing the mode also resolves the request. */
+function resolveAndHandBack(mode: Exclude<ResponseMode, 'manual'>) {
+    router.put(
+        update(props.conversationId).url,
+        { response_mode: mode },
+        visitOptions,
+    );
+}
 </script>
 
 <template>
@@ -29,32 +57,63 @@ defineProps<{
                     <button
                         type="button"
                         class="inline-flex text-attention hover:text-text"
-                        aria-label="O que significa marcar como resolvida"
+                        :aria-label="
+                            canHandBack
+                                ? 'Diferença entre as três formas de resolver'
+                                : 'O que significa marcar como resolvida'
+                        "
                     >
                         <Info class="size-4" />
                     </button>
                 </TooltipTrigger>
                 <TooltipContent class="max-w-xs">
-                    Marcar como resolvida avisa o Pulse que você já cuidou desta
-                    conversa: o alerta some e ela sai da lista “Precisam de
-                    você”. Nada é enviado ao contato. O agente continua pausado,
-                    e a conversa fica em modo manual até você escolher outra
-                    opção em “Quem responde”.
+                    <p>
+                        Marcar como resolvida: o alerta some, a conversa sai da
+                        lista “Precisam de você” e fica em modo manual. Nada é
+                        enviado ao contato.
+                    </p>
+                    <template v-if="canHandBack">
+                        <p class="mt-2">
+                            Voltar ao automático: resolve e o agente passa a
+                            responder sozinho.
+                        </p>
+                        <p class="mt-2">
+                            Usar sugestão: resolve e o agente escreve a resposta
+                            para você aprovar.
+                        </p>
+                        <p class="mt-2">
+                            O agente não responde a mensagem que já estava
+                            pendente, só a próxima do contato.
+                        </p>
+                    </template>
                 </TooltipContent>
             </Tooltip>
         </AlertTitle>
         <AlertDescription class="text-text">
             <p class="text-sm leading-relaxed">{{ attentionRequest.reason }}</p>
-            <Form
-                v-bind="destroy.form(conversationId)"
-                :options="{ preserveScroll: true }"
-                v-slot="{ processing }"
-                class="mt-4"
-            >
-                <Button type="submit" size="sm" :disabled="processing">
+            <div class="mt-4 flex flex-wrap gap-2">
+                <Button size="sm" :disabled="isSending" @click="markAsResolved">
                     Marcar como resolvida
                 </Button>
-            </Form>
+                <template v-if="canHandBack">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        :disabled="isSending"
+                        @click="resolveAndHandBack('automatic')"
+                    >
+                        Resolver e voltar ao automático
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        :disabled="isSending"
+                        @click="resolveAndHandBack('suggestion')"
+                    >
+                        Resolver e usar sugestão
+                    </Button>
+                </template>
+            </div>
         </AlertDescription>
     </Alert>
 </template>

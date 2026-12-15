@@ -2,8 +2,17 @@
 
 use App\Enums\CampaignStatus;
 use App\Enums\FollowUpBatchStatus;
+use App\Enums\MessageAuthor;
+use App\Enums\MessageDirection;
+use App\Enums\MessageStatus;
+use App\Enums\PulseWppErrorCode;
+use App\Enums\ResponseMode;
+use App\Models\AgentSetting;
 use App\Models\Campaign;
+use App\Models\Conversation;
 use App\Models\FollowUpBatch;
+use App\Models\Lead;
+use App\Models\Message;
 use App\Services\HealthCheck;
 use App\Services\PulseWppClient;
 use Illuminate\Support\Facades\Cache;
@@ -111,6 +120,111 @@ test('a disconnected gateway degrades while a follow-up batch is running', funct
     FollowUpBatch::factory()->create(['status' => FollowUpBatchStatus::RUNNING]);
 
     expect(healthCheckService()->run()->checks['gateway']->healthy)->toBeFalse();
+});
+
+test('a failed Agent send degrades the gateway check', function () {
+    fakeHealthGateway(false);
+    Message::factory()->create(['author' => MessageAuthor::AGENT, 'direction' => MessageDirection::OUTBOUND, 'status' => MessageStatus::FAILED]);
+
+    expect(healthCheckService()->run()->checks['gateway']->healthy)->toBeFalse();
+});
+
+test('an Agent send that goes through afterwards clears the failure', function () {
+    $send = ['author' => MessageAuthor::AGENT, 'direction' => MessageDirection::OUTBOUND];
+    Message::factory()->create([...$send, 'status' => MessageStatus::FAILED, 'sent_at' => now()->subMinutes(5)]);
+    Message::factory()->create([...$send, 'status' => MessageStatus::SENT]);
+
+    expect(healthCheckService()->run()->checks['gateway']->healthy)->toBeTrue();
+});
+
+test('failed sends outside the window, or by the User, do not degrade', function () {
+    $send = ['direction' => MessageDirection::OUTBOUND, 'status' => MessageStatus::FAILED];
+    Message::factory()->create([...$send, 'author' => MessageAuthor::AGENT, 'sent_at' => now()->subHours(2)]);
+    Message::factory()->create([...$send, 'author' => MessageAuthor::USER]);
+
+    expect(healthCheckService()->run()->checks['gateway']->healthy)->toBeTrue();
+});
+
+test('a disconnected gateway stays degraded after the failed Agent send ages out', function () {
+    fakeHealthGateway(false);
+    AgentSetting::factory()->create();
+    Message::factory()->create(['author' => MessageAuthor::AGENT, 'direction' => MessageDirection::OUTBOUND, 'status' => MessageStatus::FAILED]);
+
+    $this->travel(61)->minutes();
+
+    expect(healthCheckService()->run()->checks['gateway']->healthy)->toBeFalse();
+});
+
+test('a disconnected gateway degrades while a Conversation is set to automatic', function () {
+    fakeHealthGateway(false);
+    $setting = AgentSetting::factory()->create(['default_response_mode' => ResponseMode::MANUAL]);
+    Conversation::factory()->create([
+        'user_id' => $setting->user_id,
+        'lead_id' => Lead::factory()->create(['user_id' => $setting->user_id])->id,
+        'response_mode' => ResponseMode::AUTOMATIC,
+    ]);
+
+    expect(healthCheckService()->run()->checks['gateway']->healthy)->toBeFalse();
+});
+
+test('a disconnected gateway does not degrade when the Agent sends nothing on its own', function (Closure $arrange) {
+    fakeHealthGateway(false);
+    $arrange();
+
+    expect(healthCheckService()->run()->checks['gateway']->healthy)->toBeTrue();
+})->with([
+    'suggestion mode' => [fn () => AgentSetting::factory()->create(['default_response_mode' => ResponseMode::SUGGESTION])],
+    'no provider configured' => [fn () => AgentSetting::factory()->create(['api_key' => null])],
+    'not the gateway owner' => [function () {
+        $setting = AgentSetting::factory()->create();
+        config()->set('services.pulse_wpp.owner_id', $setting->user_id + 1);
+    }],
+]);
+
+function failedAgentSend(PulseWppErrorCode $errorCode, array $attributes = []): Message
+{
+    return Message::factory()->create([
+        'author' => MessageAuthor::AGENT,
+        'direction' => MessageDirection::OUTBOUND,
+        'status' => MessageStatus::FAILED,
+        'error_code' => $errorCode,
+        ...$attributes,
+    ]);
+}
+
+test('one Conversation rejected by a connected gateway does not degrade', function () {
+    fakeHealthGateway(true);
+    $first = failedAgentSend(PulseWppErrorCode::MESSAGE_SEND_FAILED);
+    failedAgentSend(PulseWppErrorCode::MESSAGE_SEND_FAILED, ['conversation_id' => $first->conversation_id]);
+
+    expect(healthCheckService()->run()->checks['gateway']->healthy)->toBeTrue();
+});
+
+test('a connected gateway rejecting several Conversations degrades', function () {
+    fakeHealthGateway(true);
+    failedAgentSend(PulseWppErrorCode::MESSAGE_SEND_FAILED);
+    failedAgentSend(PulseWppErrorCode::MESSAGE_SEND_FAILED);
+
+    expect(healthCheckService()->run()->checks['gateway']->healthy)->toBeFalse();
+});
+
+test('connection failures are forgotten once the gateway is back', function () {
+    fakeHealthGateway(true);
+    failedAgentSend(PulseWppErrorCode::WHATSAPP_NOT_CONNECTED);
+    failedAgentSend(PulseWppErrorCode::PROVIDER_UNREACHABLE);
+
+    expect(healthCheckService()->run()->checks['gateway']->healthy)->toBeTrue();
+});
+
+test('the failed Agent sends are found through an index', function () {
+    DB::enableQueryLog();
+    healthCheckService()->run();
+    $query = collect(DB::getQueryLog())->sole(fn (array $query): bool => str_contains($query['query'], 'from "messages"'));
+
+    $plan = collect(DB::select('explain query plan '.$query['query'], $query['bindings']))->pluck('detail')->implode('; ');
+
+    expect($plan)->toContain('messages_author_sent_at_index')
+        ->not->toContain('TEMP B-TREE');
 });
 
 test('the gateway check leaves no whatsapp.api event in the call log', function () {
