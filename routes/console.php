@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('follow-ups:run')->everyMinute()->withoutOverlapping();
 Schedule::command('ops:health')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('telescope:prune --hours=48')->daily();
