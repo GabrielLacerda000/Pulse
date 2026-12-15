@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\MessageAuthor;
+use App\Enums\ResponseMode;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
@@ -64,6 +65,19 @@ test('the dashboard shows the Conversations that need the User, the longest wait
         ->where('attentionRequests.data.0.attention_request.reason', 'Reclamação')
         ->where('attentionRequests.data.1.attention_request.reason', 'Pediu uma pessoa'));
 });
+
+test('choosing a mode where the Agent answers resolves the request', function (ResponseMode $mode) {
+    $conversation = conversationNeedingAttention('Pediu uma pessoa');
+
+    $this->put(route('conversations.response-mode.update', $conversation), ['response_mode' => $mode->value])
+        ->assertRedirect();
+
+    expect($conversation->attentionRequest()->exists())->toBeFalse()
+        ->and($conversation->fresh()->response_mode)->toBe($mode);
+})->with([
+    'automatic' => ResponseMode::AUTOMATIC,
+    'suggestion' => ResponseMode::SUGGESTION,
+]);
 
 test('resolving is for the Conversation\'s owner only', function () {
     $conversation = conversationNeedingAttention('De outro usuário', User::factory()->create());

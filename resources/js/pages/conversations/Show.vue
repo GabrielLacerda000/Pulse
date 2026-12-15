@@ -180,6 +180,8 @@ watch(() => messages.value.at(-1)?.id, scrollToLatest, { flush: 'post' });
                 class="m-3 w-auto"
                 :conversation-id="props.conversation.id"
                 :attention-request="props.conversation.attention_request"
+                :has-lead="props.conversation.lead !== null"
+                :is-opted-out="props.isOptedOut"
             />
 
             <div
