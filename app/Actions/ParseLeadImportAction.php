@@ -68,7 +68,9 @@ final class ParseLeadImportAction
 
         $columns = $this->assertValidStructure(array_values($header));
 
-        $existingLeadsByPhone = $this->existingLeadsByNormalizedPhone();
+        $existingLeadsByPhone = $this->existingLeadsByNormalizedPhone(
+            $this->normalizedPhonesIn($sheet, $columns),
+        );
 
         // Maps a normalized phone to the index of the earlier "new" row that
         // introduced it, so two rows sharing a phone within the same
@@ -210,17 +212,48 @@ final class ParseLeadImportAction
     }
 
     /**
+     * The distinct normalized phones of the spreadsheet's rows.
+     *
+     * @param  list<array<int, mixed>>  $sheet
+     * @param  list<string>  $columns
+     * @return list<string>
+     */
+    private function normalizedPhonesIn(array $sheet, array $columns): array
+    {
+        $phones = [];
+
+        foreach ($sheet as $rawRow) {
+            if ($this->isBlankRow(array_values($rawRow))) {
+                continue;
+            }
+
+            $phone = $this->nullableString(array_combine($columns, $rawRow)['telefone'] ?? null);
+            $normalizedPhone = $phone ? $this->normalizePhone->execute($phone) : null;
+
+            if ($normalizedPhone !== null) {
+                $phones[$normalizedPhone] = $normalizedPhone;
+            }
+        }
+
+        return array_values($phones);
+    }
+
+    /**
+     * The User's Leads stored under one of the given normalized phones.
+     *
+     * @param  list<string>  $normalizedPhones
      * @return Collection<string, Lead>
      */
-    private function existingLeadsByNormalizedPhone(): Collection
+    private function existingLeadsByNormalizedPhone(array $normalizedPhones): Collection
     {
+        if ($normalizedPhones === []) {
+            return collect();
+        }
+
         return Lead::query()
-            ->whereNotNull('phone')
-            ->get(['id', 'phone'])
-            ->mapWithKeys(fn (Lead $lead): array => [
-                (string) $this->normalizePhone->execute($lead->phone) => $lead,
-            ])
-            ->filter(fn (Lead $lead, string $phone): bool => $phone !== '');
+            ->whereIn('normalized_phone', $normalizedPhones)
+            ->get(['id', 'normalized_phone'])
+            ->keyBy('normalized_phone');
     }
 
     /**

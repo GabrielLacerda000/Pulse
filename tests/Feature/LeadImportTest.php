@@ -82,6 +82,48 @@ describe('as an authenticated user', function () {
         );
     });
 
+    test('previewing loads only the leads whose phone is in the spreadsheet', function () {
+        $matching = Lead::factory()->create(['phone' => '(81) 98888-7777']);
+        Lead::factory()->count(3)->create(['phone' => '5511977776666']);
+        Lead::factory()->create(['phone' => null]);
+
+        $retrieved = [];
+        Lead::retrieved(function (Lead $lead) use (&$retrieved): void {
+            $retrieved[] = $lead->id;
+        });
+
+        $file = fakeLeadsSpreadsheet([
+            ['Empresa Existente', 'Restaurante', '81988887777', '', '', 'Sim', '', 'Sim', 'Recife', 'PE', 'Novo', 'Com site', '90', '4.9', '50', 'google_maps', 'https://maps.example/existente', '2026-02-01'],
+        ]);
+
+        $this->post(route('leads.import.preview'), ['file' => $file])
+            ->assertInertia(fn ($page) => $page->where('preview.duplicated', 1));
+
+        expect($retrieved)->toBe([$matching->id]);
+    });
+
+    test('previewing matches a lead whose phone is formatted differently', function () {
+        Lead::factory()->create(['phone' => '+55 (81) 98888-7777']);
+
+        $file = fakeLeadsSpreadsheet([
+            ['Empresa Existente', 'Restaurante', '81988887777', '', '', 'Sim', '', 'Sim', 'Recife', 'PE', 'Novo', 'Com site', '90', '4.9', '50', 'google_maps', 'https://maps.example/existente', '2026-02-01'],
+        ]);
+
+        $this->post(route('leads.import.preview'), ['file' => $file])
+            ->assertInertia(fn ($page) => $page->where('preview.duplicated', 1)->where('preview.new', 0));
+    });
+
+    test('previewing never matches a lead of another user', function () {
+        Lead::factory()->create(['user_id' => User::factory()->create()->id, 'phone' => '5581988887777']);
+
+        $file = fakeLeadsSpreadsheet([
+            ['Empresa Existente', 'Restaurante', '81988887777', '', '', 'Sim', '', 'Sim', 'Recife', 'PE', 'Novo', 'Com site', '90', '4.9', '50', 'google_maps', 'https://maps.example/existente', '2026-02-01'],
+        ]);
+
+        $this->post(route('leads.import.preview'), ['file' => $file])
+            ->assertInertia(fn ($page) => $page->where('preview.duplicated', 0)->where('preview.new', 1));
+    });
+
     test('previewing a spreadsheet with the wrong columns reports a clear error', function () {
         $path = tempnam(sys_get_temp_dir(), 'bad_import_').'.csv';
         file_put_contents($path, "Nome,Telefone\nEmpresa,81999990000");
