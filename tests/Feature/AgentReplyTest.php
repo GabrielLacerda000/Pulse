@@ -25,6 +25,8 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -853,6 +855,24 @@ describe('transient provider failures', function () {
         'connection' => [fn () => new ProviderConnectionException('x'), true],
         'no credits' => [fn () => new InsufficientCreditsException('x'), false],
         'other' => [fn () => new RuntimeException('x'), false],
+    ]);
+
+    test('a 429 for lack of quota is permanent, and a plain 429 is transient', function (string $body, bool $isTransient) {
+        $response = Http::fake(['*' => Http::response($body, 429)])->get('https://provider.test')->toPsrResponse();
+        $request = new RequestException(new Response($response));
+        $exception = RateLimitedException::forProvider('openai', 429, $request);
+
+        $failure = AgentProviderException::fromThrowable($exception);
+
+        expect($failure->isTransient)->toBe($isTransient)
+            ->and($failure->getMessage())->toBe($isTransient
+                ? 'O provedor limitou as requisições. Tente novamente em instantes.'
+                : 'A conta no provedor está sem créditos.');
+    })->with([
+        'openai quota' => ['{"error":{"code":"insufficient_quota","message":"You exceeded your current quota, please check your plan and billing details."}}', false],
+        'credit balance' => ['{"error":{"message":"Your credit balance is too low to access the API."}}', false],
+        'plain rate limit' => ['{"error":{"code":"rate_limit_exceeded","message":"Rate limit reached for requests per min."}}', true],
+        'empty body' => ['', true],
     ]);
 
     test('a rate limit reschedules the reply with no Attention request', function () {

@@ -20,6 +20,9 @@ use Throwable;
  */
 class AgentProviderException extends RuntimeException
 {
+    /** What a provider's 429 says when the account, not the request rate, is the problem. */
+    private const array OUT_OF_QUOTA_MARKERS = ['insufficient_quota', 'exceeded your current quota', 'credit balance is too low'];
+
     private function __construct(
         string $message,
         public readonly ?int $status = null,
@@ -46,10 +49,11 @@ class AgentProviderException extends RuntimeException
     public static function fromThrowable(Throwable $exception): self
     {
         $status = self::statusOf($exception);
+        $isOutOfQuota = $exception instanceof InsufficientCreditsException || self::isOutOfQuota($exception);
 
         $message = match (true) {
+            $isOutOfQuota => 'A conta no provedor está sem créditos.',
             $exception instanceof RateLimitedException => 'O provedor limitou as requisições. Tente novamente em instantes.',
-            $exception instanceof InsufficientCreditsException => 'A conta no provedor está sem créditos.',
             $exception instanceof ProviderOverloadedException => 'O provedor está indisponível. Tente novamente em instantes.',
             $exception instanceof ProviderConnectionException, $exception instanceof ConnectionException => 'Não foi possível conectar ao provedor.',
             $status === 401, $status === 403 => 'O provedor recusou a chave de API.',
@@ -58,7 +62,7 @@ class AgentProviderException extends RuntimeException
             default => 'O provedor não respondeu como esperado. Confira os dados salvos.',
         };
 
-        return new self($message, $status, self::isTransientFailure($exception, $status));
+        return new self($message, $status, ! $isOutOfQuota && self::isTransientFailure($exception, $status));
     }
 
     /**
@@ -73,6 +77,24 @@ class AgentProviderException extends RuntimeException
             || $exception instanceof ProviderConnectionException
             || $exception instanceof ConnectionException
             || in_array($status, [408, 429, 500, 502, 503, 504, 529], true);
+    }
+
+    /**
+     * Whether a 429 is the account running out of quota or credit, which the SDK
+     * reports as a plain rate limit. Only matched against, never carried over:
+     * the body may quote the API key.
+     */
+    private static function isOutOfQuota(Throwable $exception): bool
+    {
+        for (; $exception !== null; $exception = $exception->getPrevious()) {
+            if ($exception instanceof RequestException) {
+                $body = strtolower($exception->response->body());
+
+                return array_any(self::OUT_OF_QUOTA_MARKERS, fn (string $marker): bool => str_contains($body, $marker));
+            }
+        }
+
+        return false;
     }
 
     private static function statusOf(?Throwable $exception): ?int
