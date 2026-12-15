@@ -4,8 +4,16 @@ namespace App\Services;
 
 use App\Enums\CampaignStatus;
 use App\Enums\FollowUpBatchStatus;
+use App\Enums\MessageAuthor;
+use App\Enums\MessageStatus;
+use App\Enums\PulseWppErrorCode;
+use App\Enums\ResponseMode;
+use App\Models\AgentSetting;
 use App\Models\Campaign;
+use App\Models\Conversation;
 use App\Models\FollowUpBatch;
+use App\Models\Message;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -93,24 +101,81 @@ class HealthCheck
     }
 
     /**
-     * A disconnected gateway only matters while something is sending. Looks across
-     * all owners (withoutGlobalScopes) by design: the check is system-wide, not per User.
-     * Uses the quiet probe so the check stays out of the WhatsApp call log.
+     * A disconnected gateway only matters while something is sending, which
+     * includes an Agent left to answer on its own. A connected one is degraded
+     * only when it rejects the Agent in more than one Conversation: a single
+     * rejection is that number's, and already asks for the User. Looks across
+     * all owners (withoutGlobalScopes) by design: the check is system-wide, not
+     * per User. Uses the quiet probe so the check stays out of the WhatsApp
+     * call log.
      */
     private function gateway(): HealthCheckResult
     {
         return $this->guarded(function (): HealthCheckResult {
-            $isSending = Campaign::withoutGlobalScopes()->where('status', CampaignStatus::RUNNING)->exists()
-                || FollowUpBatch::withoutGlobalScopes()->where('status', FollowUpBatchStatus::RUNNING)->exists();
+            $failedSends = $this->failedAgentSends();
+
+            $isSending = $failedSends->isNotEmpty()
+                || Campaign::withoutGlobalScopes()->where('status', CampaignStatus::RUNNING)->exists()
+                || FollowUpBatch::withoutGlobalScopes()->where('status', FollowUpBatchStatus::RUNNING)->exists()
+                || $this->isAgentAnsweringOnItsOwn();
 
             if (! $isSending) {
                 return new HealthCheckResult(true, 'nothing sending');
             }
 
-            $connected = $this->gateway->probeConnected();
+            if (! $this->gateway->probeConnected()) {
+                return new HealthCheckResult(false, 'disconnected while sending');
+            }
 
-            return new HealthCheckResult($connected, $connected ? 'connected' : 'disconnected while sending');
+            // Connection errors are over once the gateway is back.
+            $rejectedConversations = $failedSends
+                ->whereNotIn('error_code', [
+                    PulseWppErrorCode::WHATSAPP_NOT_CONNECTED,
+                    PulseWppErrorCode::WHATSAPP_AUTH_REQUIRED,
+                    PulseWppErrorCode::PROVIDER_UNAVAILABLE,
+                    PulseWppErrorCode::PROVIDER_UNREACHABLE,
+                ])
+                ->unique('conversation_id')
+                ->count();
+
+            return $rejectedConversations > 1
+                ? new HealthCheckResult(false, 'Agent sends failing')
+                : new HealthCheckResult(true, 'connected');
         });
+    }
+
+    /**
+     * Whether the gateway's owner has a configured Agent in automatic mode, by
+     * default or in any Lead's Conversation. It may send at any moment.
+     */
+    private function isAgentAnsweringOnItsOwn(): bool
+    {
+        return AgentSetting::withoutGlobalScopes()->get()->contains(
+            fn (AgentSetting $setting): bool => $this->gateway->ownsConnection($setting->user_id)
+                && $setting->isConfigured()
+                && ($setting->default_response_mode === ResponseMode::AUTOMATIC
+                    || Conversation::withoutGlobalScopes()
+                        ->where('user_id', $setting->user_id)
+                        ->whereNotNull('lead_id')
+                        ->where('response_mode', ResponseMode::AUTOMATIC)
+                        ->exists()),
+        );
+    }
+
+    /**
+     * The Agent's recent sends that failed since its last one to go through.
+     *
+     * @return Collection<int, Message>
+     */
+    private function failedAgentSends(): Collection
+    {
+        return Message::withoutGlobalScopes()
+            ->where('author', MessageAuthor::AGENT)
+            ->where('sent_at', '>=', now()->subMinutes((int) config('health.agent_send_window_minutes')))
+            ->latest('sent_at')
+            ->latest('id')
+            ->get(['conversation_id', 'status', 'error_code'])
+            ->takeWhile(fn (Message $message): bool => $message->status === MessageStatus::FAILED);
     }
 
     /**

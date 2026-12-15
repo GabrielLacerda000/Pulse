@@ -18,6 +18,7 @@ enum AttentionTrigger: string
     case STALE_MESSAGE = 'stale_message';
     case INTERRUPTED = 'interrupted';
     case UNRECORDED_REPLY = 'unrecorded_reply';
+    case SEND_FAILED = 'send_failed';
     case OPTED_OUT = 'opted_out';
 
     /** Agent replies a Conversation may get within an hour, against bot loops. */
@@ -39,6 +40,7 @@ enum AttentionTrigger: string
             self::STALE_MESSAGE => 'Uma mensagem do Lead esperou tempo demais para ser respondida.',
             self::INTERRUPTED => 'O Agente não conseguiu concluir a resposta.',
             self::UNRECORDED_REPLY => 'O Agente enviou uma resposta que não ficou registrada na conversa.',
+            self::SEND_FAILED => 'A resposta do Agente não foi enviada pelo WhatsApp.',
             self::OPTED_OUT => 'Este número pediu para não receber mensagens (opt-out). O Agente não responde.',
         };
     }

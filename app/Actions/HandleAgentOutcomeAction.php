@@ -129,15 +129,21 @@ final class HandleAgentOutcomeAction
     }
 
     /**
-     * A message that left no record would go unnoticed, so the User is told.
+     * The User is told of a message the Lead did not get, and of one that went
+     * out leaving no record, since both would otherwise go unnoticed.
      */
     private function send(Conversation $conversation, string $content): Message
     {
         $message = $this->sendMessage->execute($conversation, $content, MessageAuthor::AGENT);
 
-        if (! $message->exists) {
-            $trigger = $message->status === MessageStatus::SENT ? AttentionTrigger::UNRECORDED_REPLY : AttentionTrigger::INTERRUPTED;
+        $trigger = match (true) {
+            // A request already open, as in a hand-over, keeps its own reason.
+            $message->status === MessageStatus::FAILED => $conversation->attentionRequest()->exists() ? null : AttentionTrigger::SEND_FAILED,
+            ! $message->exists => AttentionTrigger::UNRECORDED_REPLY,
+            default => null,
+        };
 
+        if ($trigger !== null) {
             $this->requestAttention->execute($conversation, $trigger->reason(), $trigger);
         }
 
