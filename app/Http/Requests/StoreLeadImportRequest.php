@@ -45,7 +45,7 @@ class StoreLeadImportRequest extends FormRequest
 
         if ($rows > ParseLeadImportAction::MAX_ROWS) {
             $fail(sprintf(
-                'A planilha tem %s linhas; o máximo é %s. Divida o arquivo e envie de novo.',
+                'A planilha tem %s linhas (contando as vazias ou só formatadas); o máximo é %s. Apague as linhas que sobram abaixo dos dados ou copie os dados para um arquivo novo.',
                 number_format($rows, 0, ',', '.'),
                 number_format(ParseLeadImportAction::MAX_ROWS, 0, ',', '.'),
             ));
