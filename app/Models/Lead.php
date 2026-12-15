@@ -240,7 +240,7 @@ class Lead extends Model
     {
         $optedOut = OptOut::numbersOf((int) Auth::id());
 
-        return static::query()
+        return self::query()
             ->whereNotNull('normalized_phone')
             ->get()
             ->filter(fn (Lead $lead): bool => ! $optedOut->has($lead->normalized_phone))

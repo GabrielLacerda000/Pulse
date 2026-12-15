@@ -230,7 +230,7 @@ final class ParseLeadImportAction
     /**
      * The distinct normalized phones of the spreadsheet's rows.
      *
-     * @param  list<array<int, mixed>>  $sheet
+     * @param  array<int, array<mixed>>  $sheet
      * @param  list<string>  $columns
      * @return list<string>
      */
