@@ -47,7 +47,7 @@ function conversationListQueries(array $queries): Collection
         || str_starts_with($query['sql'], 'select count(*) as '.$grammar->wrap('aggregate')." from {$conversations}"));
 }
 
-test('lists only Conversations the Lead replied to, checking replies per Conversation', function () {
+test('lists only Conversations the Lead replied to, without collecting every User\'s replies', function () {
     $user = User::factory()->create();
     $this->actingAs($user);
     $replied = stalledConversationFor($user, []);
@@ -69,11 +69,11 @@ test('lists only Conversations the Lead replied to, checking replies per Convers
     expect($conversationQueries->contains(fn (array $query): bool => str_contains($query['sql'], 'count(*)')))->toBeTrue()
         ->and($conversationQueries->contains(fn (array $query): bool => str_contains($query['sql'], 'limit')))->toBeTrue();
 
-    // Portable guard: replies are looked up per Conversation (correlated), never through
-    // a subquery over the messages of every User. Works on any driver.
-    $correlatedLookup = 'from '.$grammar->wrap('messages').' where '.$grammar->wrap('conversations.id').' = '.$grammar->wrap('messages.conversation_id').' and '.$grammar->wrap('direction');
+    // Portable guard: no subquery collecting the replies of every User. It does not
+    // depend on the order of the wheres, so only a return to that subquery breaks it.
+    $everyUsersReplies = 'in (select '.$grammar->wrap('conversation_id').' from '.$grammar->wrap('messages');
     foreach ($conversationQueries as $query) {
-        expect($query['sql'])->toContain($correlatedLookup);
+        expect($query['sql'])->not->toContain($everyUsersReplies);
     }
 });
 
