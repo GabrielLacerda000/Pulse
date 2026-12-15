@@ -6,6 +6,7 @@ use App\Models\Lead;
 use App\Models\Message;
 use App\Models\User;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 
 beforeEach(function () {
     $this->actingAs(User::factory()->create());
@@ -81,4 +82,9 @@ test('all returns every lead sharing the number, the newest first', function () 
     Lead::factory()->create(['phone' => '(82) 99999-8888']);
 
     expect(array_values($this->match->all('5581988887777')->modelKeys()))->toBe([$second->id, $first->id]);
+});
+
+test('the lookups behind the tie-break are indexed by lead', function () {
+    expect(Schema::hasIndex('messages', ['lead_id', 'status', 'sent_at']))->toBeTrue()
+        ->and(Schema::hasIndex('campaign_recipients', ['lead_id', 'status', 'updated_at']))->toBeTrue();
 });

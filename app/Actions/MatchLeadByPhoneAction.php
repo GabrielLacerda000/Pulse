@@ -24,6 +24,8 @@ final class MatchLeadByPhoneAction
      * wins; if none was ever messaged, the current one is kept, else the
      * newest.
      *
+     * The Lead comes with its id only; refresh() it to read anything else.
+     *
      * @param  string  $phone  Digits only, with country code.
      */
     public function execute(string $phone, ?int $currentLeadId = null): ?Lead
