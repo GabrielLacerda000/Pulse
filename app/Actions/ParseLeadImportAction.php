@@ -69,7 +69,7 @@ final class ParseLeadImportAction
         $columns = $this->assertValidStructure(array_values($header));
 
         $existingLeadsByPhone = $this->existingLeadsByNormalizedPhone(
-            $this->normalizedPhonesIn($sheet, $columns),
+            $this->distinctNormalizedPhonesIn($sheet, $columns),
         );
 
         // Maps a normalized phone to the index of the earlier "new" row that
@@ -154,7 +154,7 @@ final class ParseLeadImportAction
         }
 
         $phone = $this->nullableString($row['telefone'] ?? null);
-        $normalizedPhone = $phone ? $this->normalizePhone->execute($phone) : null;
+        $normalizedPhone = $this->normalizedPhoneOf($row);
         $existingLead = $normalizedPhone ? $existingLeadsByPhone->get($normalizedPhone) : null;
         $pendingRowIndex = (! $existingLead && $normalizedPhone) ? ($pendingRowsByPhone[$normalizedPhone] ?? null) : null;
 
@@ -212,13 +212,23 @@ final class ParseLeadImportAction
     }
 
     /**
+     * @param  array<string, mixed>  $row
+     */
+    private function normalizedPhoneOf(array $row): ?string
+    {
+        $phone = $this->nullableString($row['telefone'] ?? null);
+
+        return $phone ? $this->normalizePhone->execute($phone) : null;
+    }
+
+    /**
      * The distinct normalized phones of the spreadsheet's rows.
      *
      * @param  list<array<int, mixed>>  $sheet
      * @param  list<string>  $columns
      * @return list<string>
      */
-    private function normalizedPhonesIn(array $sheet, array $columns): array
+    private function distinctNormalizedPhonesIn(array $sheet, array $columns): array
     {
         $phones = [];
 
@@ -227,8 +237,7 @@ final class ParseLeadImportAction
                 continue;
             }
 
-            $phone = $this->nullableString(array_combine($columns, $rawRow)['telefone'] ?? null);
-            $normalizedPhone = $phone ? $this->normalizePhone->execute($phone) : null;
+            $normalizedPhone = $this->normalizedPhoneOf(array_combine($columns, $rawRow));
 
             if ($normalizedPhone !== null) {
                 $phones[$normalizedPhone] = $normalizedPhone;

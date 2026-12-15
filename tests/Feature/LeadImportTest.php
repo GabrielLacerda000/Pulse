@@ -124,6 +124,35 @@ describe('as an authenticated user', function () {
             ->assertInertia(fn ($page) => $page->where('preview.duplicated', 0)->where('preview.new', 1));
     });
 
+    test('previewing a spreadsheet without phones loads no leads', function () {
+        Lead::factory()->create(['phone' => '5581988887777']);
+
+        $retrieved = 0;
+        Lead::retrieved(function () use (&$retrieved): void {
+            $retrieved++;
+        });
+
+        $file = fakeLeadsSpreadsheet([
+            ['Empresa Sem Telefone', 'Restaurante', '', '', '', 'Sim', '', 'Sim', 'Recife', 'PE', 'Novo', 'Com site', '90', '4.9', '50', 'google_maps', 'https://maps.example/sem', '2026-02-01'],
+        ]);
+
+        $this->post(route('leads.import.preview'), ['file' => $file])
+            ->assertInertia(fn ($page) => $page->where('preview.new', 1)->where('preview.duplicated', 0));
+
+        expect($retrieved)->toBe(0);
+    });
+
+    test('previewing matches a number shared by two leads to one of them', function () {
+        Lead::factory()->count(2)->create(['phone' => '5581988887777']);
+
+        $file = fakeLeadsSpreadsheet([
+            ['Empresa Existente', 'Restaurante', '81988887777', '', '', 'Sim', '', 'Sim', 'Recife', 'PE', 'Novo', 'Com site', '90', '4.9', '50', 'google_maps', 'https://maps.example/existente', '2026-02-01'],
+        ]);
+
+        $this->post(route('leads.import.preview'), ['file' => $file])
+            ->assertInertia(fn ($page) => $page->where('preview.duplicated', 1)->where('preview.new', 0));
+    });
+
     test('previewing a spreadsheet with the wrong columns reports a clear error', function () {
         $path = tempnam(sys_get_temp_dir(), 'bad_import_').'.csv';
         file_put_contents($path, "Nome,Telefone\nEmpresa,81999990000");
