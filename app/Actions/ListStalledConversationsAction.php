@@ -28,7 +28,7 @@ final class ListStalledConversationsAction
         $query = Conversation::query()
             ->where('user_id', $userId)
             ->whereHas('lead', fn (Builder $query) => $query->whereNotIn('status', [LeadStatus::WON, LeadStatus::LOST]))
-            ->whereHas('messages', fn (Builder $query) => $query->replies())
+            ->whereHas('replies')
             // A rejected send never reached the Lead, so it is not activity.
             ->whereDoesntHave('messages', fn (Builder $query) => $query
                 ->where('status', MessageStatus::SENT)
