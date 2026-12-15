@@ -41,7 +41,18 @@ class StoreLeadImportRequest extends FormRequest
             return;
         }
 
-        $rows = app(CountSpreadsheetRowsAction::class)->execute($file);
+        $counter = app(CountSpreadsheetRowsAction::class);
+
+        if ($counter->isTooLargeToCount($file)) {
+            $fail(sprintf(
+                'A planilha é grande demais para ser lida; o máximo é %s linhas. Divida o arquivo e envie de novo.',
+                number_format(ParseLeadImportAction::MAX_ROWS, 0, ',', '.'),
+            ));
+
+            return;
+        }
+
+        $rows = $counter->execute($file);
 
         if ($rows > ParseLeadImportAction::MAX_ROWS) {
             $fail(sprintf(

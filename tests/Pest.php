@@ -2,6 +2,9 @@
 
 use App\Ai\Agents\ConversationAgent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
 /*
@@ -50,4 +53,35 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * A workbook whose sheet XML is $megabytes long once unzipped, yet takes a few
+ * kilobytes zipped: a row repeated until it is big enough.
+ */
+function workbookUnzippingTo(int $megabytes): UploadedFile
+{
+    $workbook = new Spreadsheet;
+    $workbook->getActiveSheet()->setCellValue('A1', 'Nome');
+    $path = tempnam(sys_get_temp_dir(), 'php');
+    (new Xlsx($workbook))->save($path);
+
+    $sheetPath = tempnam(sys_get_temp_dir(), 'sheet');
+    $sheet = fopen($sheetPath, 'w');
+    $row = '<row><c t="inlineStr"><is><t>x</t></is></c></row>';
+    fwrite($sheet, '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>');
+
+    for ($chunk = 0; $chunk < $megabytes; $chunk++) {
+        fwrite($sheet, str_repeat($row, intdiv(1024 * 1024, strlen($row))));
+    }
+
+    fwrite($sheet, '</sheetData></worksheet>');
+    fclose($sheet);
+
+    $zip = new ZipArchive;
+    $zip->open($path);
+    $zip->addFile($sheetPath, 'xl/worksheets/sheet1.xml');
+    $zip->close();
+
+    return new UploadedFile($path, 'leads.xlsx', null, null, true);
 }

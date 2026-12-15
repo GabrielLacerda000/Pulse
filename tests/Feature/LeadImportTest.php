@@ -487,6 +487,12 @@ describe('as an authenticated user', function () {
                 ->assertSessionHasErrors(['file' => 'A planilha tem 2.999 linhas (contando as vazias ou só formatadas); o máximo é 2.500. Apague as linhas que sobram abaixo dos dados ou copie os dados para um arquivo novo.']);
         });
 
+        test('a workbook that unzips to far more than it weighs is rejected without being read', function () {
+            $this->post(route('leads.import.preview'), ['file' => workbookUnzippingTo(35)])
+                ->assertSessionHasErrors(['file' => 'A planilha é grande demais para ser lida; o máximo é 2.500 linhas. Divida o arquivo e envie de novo.'])
+                ->assertSessionMissing('leads_import_key');
+        });
+
         test('an upload stored without a file extension is counted too', function () {
             $upload = fakeLeadsSpreadsheetOf(2501);
             $path = tempnam(sys_get_temp_dir(), 'php');
