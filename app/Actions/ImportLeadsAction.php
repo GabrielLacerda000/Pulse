@@ -13,8 +13,9 @@ final class ImportLeadsAction
     /**
      * Source-derived fields updated on a lead that already exists (matched
      * by phone). The existing commercial status and notes are never
-     * overwritten by an import (PRD §18). Never add `phone` here: the update
-     * skips model events, so Lead::$normalized_phone would go stale.
+     * overwritten by an import (PRD §18). The update skips model events, which
+     * is safe for Lead::$normalized_phone: a row is only a duplicate when its
+     * phone normalizes to the Lead's own, so the column cannot change here.
      *
      * @var list<string>
      */
