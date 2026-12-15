@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Data\AgentWaitData;
 use App\Enums\MessageDirection;
 use App\Enums\ResponseMode;
+use App\Jobs\ReplyAsAgentJob;
 use App\Models\AgentSetting;
 use App\Models\Conversation;
 use App\Services\PulseWppClient;
@@ -19,7 +20,9 @@ final class ResolveAgentWaitAction
 {
     /**
      * How long past the due time the Agent still counts as writing: the
-     * ReplyAsAgentJob timeout. Beyond it, nothing is coming.
+     * ReplyAsAgentJob timeout. Retries after a temporary provider failure
+     * extend it, see {@see ReplyAsAgentJob::retryBudgetSeconds()}. Beyond it,
+     * nothing is coming.
      */
     public const int WRITING_GRACE_SECONDS = 120;
 
@@ -41,7 +44,7 @@ final class ResolveAgentWaitAction
         $dueAt = $startedAt->addSeconds($setting->reply_delay_seconds);
         $now = CarbonImmutable::now();
 
-        if ($now->greaterThan($dueAt->addSeconds(self::WRITING_GRACE_SECONDS))) {
+        if ($now->greaterThan($dueAt->addSeconds(self::WRITING_GRACE_SECONDS + ReplyAsAgentJob::retryBudgetSeconds()))) {
             return null;
         }
 

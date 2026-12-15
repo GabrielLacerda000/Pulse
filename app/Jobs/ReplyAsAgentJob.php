@@ -56,6 +56,15 @@ class ReplyAsAgentJob implements ShouldQueue
      */
     private const array RETRY_DELAYS_SECONDS = [15, 60, 180];
 
+    /**
+     * The longest a reply may be held back by retries after a temporary
+     * provider failure, as the sum of their delays.
+     */
+    public static function retryBudgetSeconds(): int
+    {
+        return array_sum(self::RETRY_DELAYS_SECONDS);
+    }
+
     public function __construct(
         public readonly int $conversationId,
         public readonly int $messageId,
