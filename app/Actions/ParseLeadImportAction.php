@@ -48,6 +48,12 @@ final class ParseLeadImportAction
         ],
     ];
 
+    /**
+     * How many phones one lookup query binds, kept well under the database's
+     * limit on bound parameters (32,766 on SQLite).
+     */
+    private const int PHONE_LOOKUP_CHUNK_SIZE = 500;
+
     public function __construct(
         private readonly NormalizePhoneAction $normalizePhone,
     ) {}
@@ -259,9 +265,10 @@ final class ParseLeadImportAction
             return collect();
         }
 
-        return Lead::query()
-            ->whereIn('normalized_phone', $normalizedPhones)
-            ->get(['id', 'normalized_phone'])
+        return collect(array_chunk($normalizedPhones, self::PHONE_LOOKUP_CHUNK_SIZE))
+            ->flatMap(fn (array $chunk): Collection => Lead::query()
+                ->whereIn('normalized_phone', $chunk)
+                ->get(['id', 'normalized_phone']))
             ->keyBy('normalized_phone');
     }
 

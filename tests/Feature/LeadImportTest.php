@@ -153,6 +153,20 @@ describe('as an authenticated user', function () {
             ->assertInertia(fn ($page) => $page->where('preview.duplicated', 1)->where('preview.new', 0));
     });
 
+    test('previewing a spreadsheet with more distinct phones than a query can bind still works', function () {
+        ini_set('memory_limit', '2G');
+        Lead::factory()->create(['phone' => '81900000000']);
+
+        $rows = array_map(
+            fn (int $i): array => ['Empresa '.$i, '', sprintf('819%08d', $i), '', '', 'Não', '', 'Não', '', '', '', '', '', '', '', '', '', ''],
+            range(0, 33000),
+        );
+
+        $this->post(route('leads.import.preview'), ['file' => fakeLeadsSpreadsheet($rows)])
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('preview.duplicated', 1)->where('preview.new', 33000));
+    });
+
     test('previewing a spreadsheet with the wrong columns reports a clear error', function () {
         $path = tempnam(sys_get_temp_dir(), 'bad_import_').'.csv';
         file_put_contents($path, "Nome,Telefone\nEmpresa,81999990000");
