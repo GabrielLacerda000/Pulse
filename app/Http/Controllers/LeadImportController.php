@@ -19,7 +19,9 @@ class LeadImportController extends Controller
      */
     public function create(): Response
     {
-        return Inertia::render('leads/Import');
+        return Inertia::render('leads/Import', [
+            'maxRows' => ParseLeadImportAction::MAX_ROWS,
+        ]);
     }
 
     /**
@@ -32,6 +34,7 @@ class LeadImportController extends Controller
         session([self::SESSION_KEY => $result['rows']]);
 
         return Inertia::render('leads/Import', [
+            'maxRows' => ParseLeadImportAction::MAX_ROWS,
             'preview' => Arr::except($result, 'rows'),
         ]);
     }

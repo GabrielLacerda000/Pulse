@@ -6,6 +6,8 @@ use App\Enums\LeadStatus;
 use App\Models\Lead;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
  * Builds a fake CSV UploadedFile matching one of the external capture
@@ -43,6 +45,35 @@ function fakeLeadsSpreadsheet(array $rows, string $format = 'legacy'): UploadedF
     return new UploadedFile($path, 'leads.csv', 'text/csv', null, true);
 }
 
+/**
+ * A CSV of $count valid rows in the legacy layout, each with its own phone.
+ */
+function fakeLeadsSpreadsheetOf(int $count): UploadedFile
+{
+    $rows = [];
+
+    for ($number = 1; $number <= $count; $number++) {
+        $rows[] = ["Empresa {$number}", 'Padaria', '(82) 9'.str_pad((string) (80000000 + $number), 8, '0', STR_PAD_LEFT), '', '', 'Não', '', 'Não', 'Maceió', 'AL', 'Novo', 'Sem presença', '50', '', '', 'google_maps', '', ''];
+    }
+
+    return fakeLeadsSpreadsheet($rows);
+}
+
+/**
+ * A real workbook with a header and $count rows of a single column: enough to
+ * be counted, and far cheaper to build than a full layout.
+ */
+function fakeWorkbookOf(int $count): UploadedFile
+{
+    $workbook = new Spreadsheet;
+    $workbook->getActiveSheet()->fromArray(array_map(fn (int $number): array => [$number === 0 ? 'Nome' : "Empresa {$number}"], range(0, $count)));
+
+    $path = tempnam(sys_get_temp_dir(), 'leads_import_').'.xlsx';
+    (new Xlsx($workbook))->save($path);
+
+    return new UploadedFile($path, 'leads.xlsx', null, null, true);
+}
+
 test('guests are redirected to the login page', function () {
     $response = $this->get(route('leads.import.create'));
 
@@ -58,7 +89,9 @@ describe('as an authenticated user', function () {
         $response = $this->get(route('leads.import.create'));
 
         $response->assertOk();
-        $response->assertInertia(fn ($page) => $page->component('leads/Import'));
+        $response->assertInertia(fn ($page) => $page
+            ->component('leads/Import')
+            ->where('maxRows', 2500));
     });
 
     test('previewing a valid spreadsheet reports counts of new, duplicated and invalid rows', function () {
@@ -414,6 +447,44 @@ describe('as an authenticated user', function () {
             $response = $this->post(route('leads.import.preview'), ['file' => $file]);
 
             $response->assertSessionHasErrors('file');
+        });
+    });
+
+    describe('the size of the spreadsheet', function () {
+        test('a spreadsheet at the row limit is previewed', function () {
+            // Reading 2,500 rows takes about 70 MB, which the suite's own memory
+            // use no longer leaves under the default limit. The limit itself was
+            // measured at 128 MB, in a request of its own.
+            ini_set('memory_limit', '512M');
+
+            $this->post(route('leads.import.preview'), ['file' => fakeLeadsSpreadsheetOf(2500)])
+                ->assertOk()
+                ->assertInertia(fn ($page) => $page->where('preview.total', 2500));
+        });
+
+        test('a CSV above the row limit is rejected with the number of rows found and the limit', function () {
+            $file = fakeLeadsSpreadsheetOf(2501);
+
+            $this->post(route('leads.import.preview'), ['file' => $file])
+                ->assertSessionHasErrors(['file' => 'A planilha tem 2.501 linhas; o máximo é 2.500. Divida o arquivo e envie de novo.']);
+
+            $this->assertNull(session('leads_import_rows'));
+        });
+
+        test('an XLSX above the row limit is rejected', function () {
+            $file = fakeWorkbookOf(2501);
+
+            $this->post(route('leads.import.preview'), ['file' => $file])
+                ->assertSessionHasErrors(['file' => 'A planilha tem 2.501 linhas; o máximo é 2.500. Divida o arquivo e envie de novo.']);
+        });
+
+        test('an upload stored without a file extension is counted too', function () {
+            $upload = fakeLeadsSpreadsheetOf(2501);
+            $path = tempnam(sys_get_temp_dir(), 'php');
+            copy($upload->getPathname(), $path);
+
+            $this->post(route('leads.import.preview'), ['file' => new UploadedFile($path, 'leads.csv', 'text/csv', null, true)])
+                ->assertSessionHasErrors(['file' => 'A planilha tem 2.501 linhas; o máximo é 2.500. Divida o arquivo e envie de novo.']);
         });
     });
 });

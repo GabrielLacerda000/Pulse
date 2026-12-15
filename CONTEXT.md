@@ -8,6 +8,10 @@ A CRM for tracking prospects and moving them through a sales pipeline, with What
 A prospect tracked by the CRM — a company or contact with a status in the sales pipeline (`new`, `contacted`, `conversation`, `meeting`, `proposal`, `won`, `lost`). Belongs to exactly one User (`user_id`), same ownership model as MessageTemplate and Campaign.
 _Avoid_: Contact, prospect, deal
 
+**Lead import**:
+Bringing Leads in from a spreadsheet exported by the external capture system, in two steps: a preview that classifies each row as new, duplicate (of a Lead already stored, or of an earlier row of the same spreadsheet, matched by phone) or invalid, and a confirmation that applies it. A duplicate updates the Lead's source data and never its status or notes. A spreadsheet with more rows than the row limit is rejected whole, never imported in part.
+_Avoid_: Upload, load
+
 **MessageTemplate**:
 A reusable, user-authored piece of outreach text containing variables, used to prefill a message before sending it through a channel (currently only WhatsApp). Belongs to exactly one User; not shared between users.
 _Avoid_: WhatsAppTemplate, message, script
