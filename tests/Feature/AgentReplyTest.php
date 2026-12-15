@@ -1017,16 +1017,21 @@ describe('transient provider failures', function () {
             ->and(attentionReason())->toBeNull();
     });
 
-    test('calls spent on detections where the Agent does not answer are logged', function () {
-        $this->setting->update(['default_response_mode' => ResponseMode::MANUAL]);
+    test('the provider log tells a detection from a reply, to sum what each costs', function (ResponseMode $mode, string $purpose) {
+        $this->setting->update(['default_response_mode' => $mode]);
         Log::shouldReceive('channel')->with('events')->andReturn($log = Mockery::spy());
         fakeAgentOutcomes(['outcome' => 'automated_greeting']);
         reportToAgent();
 
         runAgentJob();
 
-        $log->shouldHaveReceived('info')->withArgs(fn (string $event): bool => $event === 'agent.detection.prompted')->once();
-    });
+        $log->shouldHaveReceived('info')->withArgs(
+            fn (string $event, array $context): bool => $event === 'agent.provider.request_completed' && $context['purpose'] === $purpose,
+        )->once();
+    })->with([
+        'the Agent answers' => [ResponseMode::AUTOMATIC, 'reply'],
+        'the Agent does not answer' => [ResponseMode::MANUAL, 'detection'],
+    ]);
 });
 
 describe('Attention request raised by Pulse, sending nothing', function () {

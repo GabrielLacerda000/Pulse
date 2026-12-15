@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Ai\Agents\ConversationAgent;
 use App\Data\AgentOutcomeData;
+use App\Enums\AgentCallPurpose;
 use App\Enums\AgentOutcome;
 use App\Enums\MessageDirection;
 use App\Enums\MessageStatus;
@@ -34,7 +35,7 @@ final class PromptAgentAction
      *
      * @throws AgentProviderException
      */
-    public function execute(Conversation $conversation, AgentSetting $setting, Collection $pending): AgentOutcomeData
+    public function execute(Conversation $conversation, AgentSetting $setting, Collection $pending, AgentCallPurpose $purpose = AgentCallPurpose::REPLY): AgentOutcomeData
     {
         $agent = new ConversationAgent(
             $setting,
@@ -47,6 +48,7 @@ final class PromptAgentAction
         $response = $this->agentProvider->run(
             $setting,
             fn (string $provider, string $model) => $agent->prompt($prompt, provider: $provider, model: $model),
+            $purpose,
         );
 
         return $this->outcomeFrom($response instanceof StructuredAgentResponse ? $response->structured : []);

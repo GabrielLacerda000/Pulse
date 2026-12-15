@@ -9,6 +9,7 @@ use App\Concerns\LogsStructuredEvents;
 use App\Concerns\RetriesOnDatabaseLock;
 use App\Concerns\RunsAsOwner;
 use App\Data\AgentOutcomeData;
+use App\Enums\AgentCallPurpose;
 use App\Enums\AttentionTrigger;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageDirection;
@@ -227,12 +228,13 @@ class ReplyAsAgentJob implements ShouldQueue
             return;
         }
 
-        if (! $mayAnswer) {
-            $this->logDetectionCall($conversation);
-        }
-
         try {
-            $outcome = $promptAgent->execute($conversation, $setting, $pending);
+            $outcome = $promptAgent->execute(
+                $conversation,
+                $setting,
+                $pending,
+                $mayAnswer ? AgentCallPurpose::REPLY : AgentCallPurpose::DETECTION,
+            );
         } catch (AgentProviderException $exception) {
             $this->logFailure($conversation, $exception);
 
@@ -318,10 +320,8 @@ class ReplyAsAgentJob implements ShouldQueue
         $detection = null;
 
         if ($text->isNotEmpty() && $setting->isConfigured()) {
-            $this->logDetectionCall($conversation);
-
             try {
-                $outcome = $promptAgent->execute($conversation, $setting, $text);
+                $outcome = $promptAgent->execute($conversation, $setting, $text, AgentCallPurpose::DETECTION);
                 $detection = $outcome->outcome->isDetection() ? $outcome : null;
             } catch (AgentProviderException $exception) {
                 $this->logFailure($conversation, $exception);
@@ -357,18 +357,6 @@ class ReplyAsAgentJob implements ShouldQueue
             ->unique('id')
             ->filter(fn (Message $message): bool => filled($message->content))
             ->values();
-    }
-
-    /**
-     * A provider call spent only on detections, in a Conversation the Agent is
-     * not answering. Nothing caps these, so they are logged to measure them.
-     */
-    private function logDetectionCall(Conversation $conversation): void
-    {
-        $this->logEvent('agent.detection.prompted', [
-            'user_id' => $conversation->user_id,
-            'conversation_id' => $conversation->id,
-        ]);
     }
 
     private function logDecision(Conversation $conversation, AgentOutcomeData $outcome): void

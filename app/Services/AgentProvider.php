@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Concerns\LogsStructuredEvents;
+use App\Enums\AgentCallPurpose;
 use App\Enums\AiProvider;
 use App\Exceptions\AgentProviderException;
 use App\Models\AgentSetting;
@@ -36,7 +37,7 @@ class AgentProvider
      *
      * @throws AgentProviderException
      */
-    public function run(AgentSetting $setting, Closure $callback): mixed
+    public function run(AgentSetting $setting, Closure $callback, AgentCallPurpose $purpose = AgentCallPurpose::REPLY): mixed
     {
         if (! $setting->isConfigured()) {
             throw AgentProviderException::notConfigured();
@@ -59,6 +60,7 @@ class AgentProvider
             $this->logEvent('agent.provider.request_failed', [
                 'user_id' => $setting->user_id,
                 'provider' => $setting->provider?->value,
+                'purpose' => $purpose->value,
                 'status' => $failure->status,
                 'exception_class' => $exception::class,
             ], 'warning');
@@ -73,6 +75,7 @@ class AgentProvider
         $this->logEvent('agent.provider.request_completed', [
             'user_id' => $setting->user_id,
             'provider' => $setting->provider?->value,
+            'purpose' => $purpose->value,
             'duration_ms' => $durationMs,
             ...$this->tokenUsage($result),
         ]);

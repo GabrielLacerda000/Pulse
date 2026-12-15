@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Ai\Agents\ConnectionTestAgent;
+use App\Enums\AgentCallPurpose;
 use App\Exceptions\AgentProviderException;
 use App\Http\Controllers\Controller;
 use App\Services\AgentProvider;
@@ -21,6 +22,7 @@ class AgentKeyTestController extends Controller
             $agentProvider->run(
                 $request->user()->agentSetting()->firstOrNew(),
                 fn (string $provider, string $model) => ConnectionTestAgent::make()->prompt('ping', provider: $provider, model: $model),
+                AgentCallPurpose::KEY_TEST,
             );
 
             Inertia::flash('toast', ['type' => 'success', 'message' => __('Chave válida: o provedor respondeu.')]);
