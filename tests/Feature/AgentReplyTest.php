@@ -857,6 +857,26 @@ describe('transient provider failures', function () {
         'other' => [fn () => new RuntimeException('x'), false],
     ]);
 
+    test('a failure is transient by its HTTP status', function (int $status, bool $isTransient) {
+        $response = Http::fake(['*' => Http::response('{}', $status)])->get('https://provider.test');
+        $failure = AgentProviderException::fromThrowable(new RequestException(new Response($response->toPsrResponse())));
+
+        expect($failure->status)->toBe($status)
+            ->and($failure->isTransient)->toBe($isTransient);
+    })->with([
+        'request timeout' => [408, true],
+        'internal error' => [500, true],
+        'bad gateway' => [502, true],
+        'unavailable' => [503, true],
+        'gateway timeout' => [504, true],
+        'overloaded' => [529, true],
+        'bad request' => [400, false],
+        'unauthorized' => [401, false],
+        'forbidden' => [403, false],
+        'not found' => [404, false],
+        'unprocessable' => [422, false],
+    ]);
+
     test('a 429 for lack of quota is permanent, and a plain 429 is transient', function (string $body, bool $isTransient) {
         $response = Http::fake(['*' => Http::response($body, 429)])->get('https://provider.test')->toPsrResponse();
         $request = new RequestException(new Response($response));
@@ -965,18 +985,38 @@ describe('transient provider failures', function () {
             ->and(attentionReason())->toBe('A resposta do Agente não foi enviada pelo WhatsApp.');
     });
 
-    test('the wait of a retry does not count as a stalled queue', function () {
+    test('the wait of a retry does not count as a stalled queue, up to its own backoff', function (int $attempt, int $longestBackoff) {
         fakeAgentOutcomes();
         reportToAgent();
         $message = Message::query()->latest('id')->firstOrFail();
 
-        // 15s of reply delay, 10 minutes of queue budget and inside the first backoff.
-        $this->travel(15 + 600 + 10)->seconds();
-        runAgentJob(new ReplyAsAgentJob(theConversation()->id, $message->id, attempt: 2));
+        // 15s of reply delay and 10 minutes of queue budget, plus the backoff already waited.
+        $this->travel(15 + 600 + $longestBackoff - 5)->seconds();
+        runAgentJob(new ReplyAsAgentJob(theConversation()->id, $message->id, attempt: $attempt));
 
         expect(messagesSentToGateway())->toBe(['Entregamos, sim!'])
             ->and(attentionReason())->toBeNull();
-    });
+    })->with([
+        'second attempt' => [2, 18],
+        'third attempt' => [3, 18 + 72],
+        'fourth attempt' => [4, 18 + 72 + 216],
+    ]);
+
+    test('past that budget the message has waited too long', function (int $attempt, int $longestBackoff) {
+        fakeAgentOutcomes();
+        reportToAgent();
+        $message = Message::query()->latest('id')->firstOrFail();
+
+        $this->travel(15 + 600 + $longestBackoff + 5)->seconds();
+        runAgentJob(new ReplyAsAgentJob(theConversation()->id, $message->id, attempt: $attempt));
+
+        expect(messagesSentToGateway())->toBe([])
+            ->and(attentionReason())->toBe('Uma mensagem do Lead esperou tempo demais para ser respondida.');
+    })->with([
+        'second attempt' => [2, 18],
+        'third attempt' => [3, 18 + 72],
+        'fourth attempt' => [4, 18 + 72 + 216],
+    ]);
 
     test('a newer inbound message supersedes the pending retry', function () {
         failTransientlyThen(1, []);
