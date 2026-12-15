@@ -2,19 +2,29 @@
 
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Support\Env;
 
 it('records nothing unless Telescope is explicitly turned on', function () {
-    $previous = Env::get('TELESCOPE_ENABLED');
+    $previousEnv = $_ENV['TELESCOPE_ENABLED'] ?? null;
+    $previousServer = $_SERVER['TELESCOPE_ENABLED'] ?? null;
+    $previousGetenv = getenv('TELESCOPE_ENABLED');
 
     unset($_ENV['TELESCOPE_ENABLED'], $_SERVER['TELESCOPE_ENABLED']);
     putenv('TELESCOPE_ENABLED');
 
-    $config = require config_path('telescope.php');
+    try {
+        $config = require config_path('telescope.php');
+    } finally {
+        if ($previousEnv !== null) {
+            $_ENV['TELESCOPE_ENABLED'] = $previousEnv;
+        }
 
-    if ($previous !== null) {
-        $_ENV['TELESCOPE_ENABLED'] = $_SERVER['TELESCOPE_ENABLED'] = $previous;
-        putenv('TELESCOPE_ENABLED='.var_export($previous, true));
+        if ($previousServer !== null) {
+            $_SERVER['TELESCOPE_ENABLED'] = $previousServer;
+        }
+
+        if ($previousGetenv !== false) {
+            putenv('TELESCOPE_ENABLED='.$previousGetenv);
+        }
     }
 
     expect($config['enabled'])->toBeFalse();
