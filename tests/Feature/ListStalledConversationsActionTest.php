@@ -46,14 +46,39 @@ test('lists only Conversations the Lead replied to, checking replies per Convers
     expect($stalled->total())->toBe(1)
         ->and($stalled->pluck('id')->all())->toBe([$replied->id]);
 
-    $conversationQueries = collect($queries)->filter(fn (array $query): bool => str_starts_with($query['sql'], 'select') && str_contains($query['sql'], 'from "conversations"'));
+    $grammar = DB::connection()->getQueryGrammar();
+    $conversationQueries = collect($queries)->filter(fn (array $query): bool => str_starts_with($query['sql'], 'select') && str_contains($query['sql'], 'from '.$grammar->wrap('conversations')));
     expect($conversationQueries->contains(fn (array $query): bool => str_contains($query['sql'], 'count(*)')))->toBeTrue()
         ->and($conversationQueries->contains(fn (array $query): bool => str_contains($query['sql'], 'limit')))->toBeTrue();
 
+    // Portable guard: replies are looked up per Conversation (correlated), never through
+    // a subquery over the messages of every User. Works on any driver.
+    $correlatedLookup = 'from '.$grammar->wrap('messages').' where '.$grammar->wrap('conversations.id').' = '.$grammar->wrap('messages.conversation_id').' and '.$grammar->wrap('direction');
     foreach ($conversationQueries as $query) {
-        $plan = collect(DB::select('EXPLAIN QUERY PLAN '.$query['sql'], $query['bindings']))
-            ->pluck('detail')
-            ->implode("\n");
+        expect($query['sql'])->toContain($correlatedLookup);
+    }
+});
+
+test('the replies lookup does not scan messages in the query plan', function () {
+    if (DB::connection()->getDriverName() !== 'sqlite') {
+        $this->markTestSkipped('The plan format is driver specific; the portable test above guards the query shape.');
+    }
+
+    $user = User::factory()->create();
+    stalledConversationFor($user, []);
+
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = ['sql' => $query->sql, 'bindings' => $query->bindings];
+    });
+
+    app(ListStalledConversationsAction::class)->execute($user->id);
+
+    $conversationQueries = collect($queries)->filter(fn (array $query): bool => str_starts_with($query['sql'], 'select') && str_contains($query['sql'], 'from "conversations"'));
+    expect($conversationQueries)->not->toBeEmpty();
+
+    foreach ($conversationQueries as $query) {
+        $plan = collect(DB::select('EXPLAIN QUERY PLAN '.$query['sql'], $query['bindings']))->pluck('detail')->implode("\n");
 
         expect($plan)->not->toContain('SCAN messages');
     }
