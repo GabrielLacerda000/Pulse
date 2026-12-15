@@ -267,6 +267,16 @@ class Conversation extends Model
     }
 
     /**
+     * What the other side said, leaving out its automated greetings.
+     *
+     * @return HasMany<Message, $this>
+     */
+    public function replies(): HasMany
+    {
+        return $this->messages()->replies();
+    }
+
+    /**
      * @return HasOne<Suggestion, $this>
      */
     public function suggestion(): HasOne

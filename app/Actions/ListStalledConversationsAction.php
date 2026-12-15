@@ -5,7 +5,6 @@ namespace App\Actions;
 use App\Enums\LeadStatus;
 use App\Enums\MessageStatus;
 use App\Models\Conversation;
-use App\Models\Message;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -29,7 +28,7 @@ final class ListStalledConversationsAction
         $query = Conversation::query()
             ->where('user_id', $userId)
             ->whereHas('lead', fn (Builder $query) => $query->whereNotIn('status', [LeadStatus::WON, LeadStatus::LOST]))
-            ->whereIn('id', Message::query()->replies()->select('conversation_id'))
+            ->whereHas('replies')
             // A rejected send never reached the Lead, so it is not activity.
             ->whereDoesntHave('messages', fn (Builder $query) => $query
                 ->where('status', MessageStatus::SENT)
