@@ -55,7 +55,7 @@ test('leads of other users are never found', function () {
 test('among leads sharing a number the most recently messaged one wins', function () {
     $older = Lead::factory()->create(['phone' => '(81) 98888-7777']);
     $messaged = Lead::factory()->create(['phone' => '(81) 98888-7777']);
-    $newest = Lead::factory()->create(['phone' => '(81) 98888-7777']);
+    Lead::factory()->create(['phone' => '(81) 98888-7777']);
     Message::factory()->create(['lead_id' => $messaged->id, 'status' => MessageStatus::SENT, 'sent_at' => now()]);
 
     expect($this->match->execute('5581988887777', $older->id)->id)->toBe($messaged->id);

@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Auth;
  * @property LeadStatus $status
  * @property LostReason|null $lost_reason
  * @property-read string|null $whatsapp_phone
+ * @property string|null $normalized_phone Kept in step with `phone` on every save.
  */
 #[ScopedBy([LeadOwnerScope::class])]
 class Lead extends Model
