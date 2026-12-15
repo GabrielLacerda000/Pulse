@@ -44,9 +44,8 @@ final class ImportLeadsAction
             $createdLeadIdsByRow = [];
 
             foreach ($rows as $index => $row) {
-                // $rows normally arrives fresh from LeadImportController's session
-                // (config('session.serialization') is "json" by default), which
-                // collapses the backed enum to its scalar value on round-trip.
+                // The status may be the enum or, for rows that went through JSON,
+                // its scalar value.
                 $status = $row['status'] instanceof LeadImportRowStatus
                     ? $row['status']
                     : LeadImportRowStatus::from($row['status']);

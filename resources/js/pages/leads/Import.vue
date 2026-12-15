@@ -14,6 +14,7 @@ import { create, preview as previewRoute, store } from '@/routes/leads/import';
 import type { LeadImportPreview } from '@/types';
 
 const props = defineProps<{
+    maxRows: number;
     preview?: LeadImportPreview | null;
 }>();
 
@@ -94,7 +95,7 @@ defineOptions({
                         :id="id"
                         name="file"
                         accept=".xlsx,.csv,.txt"
-                        hint="Arquivo .xlsx, .csv ou .txt, até 10 MB."
+                        :hint="`Arquivo .xlsx, .csv ou .txt, até 10 MB e ${props.maxRows.toLocaleString('pt-BR')} linhas.`"
                         :invalid="invalid"
                         :described-by="describedBy"
                         @select="(file) => (hasFile = file !== null)"

@@ -54,6 +54,13 @@ final class ParseLeadImportAction
      */
     private const int PHONE_LOOKUP_CHUNK_SIZE = 500;
 
+    /**
+     * The most rows of data one spreadsheet may have. The whole sheet is read
+     * into memory, about 17 MB per 1,000 rows, and a preview of 3,000 already
+     * comes within about 10 MB of the default 128 MB `memory_limit`.
+     */
+    public const int MAX_ROWS = 2500;
+
     public function __construct(
         private readonly NormalizePhoneAction $normalizePhone,
     ) {}

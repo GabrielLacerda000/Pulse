@@ -7,19 +7,30 @@ use App\Actions\ParseLeadImportAction;
 use App\Http\Requests\StoreLeadImportRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class LeadImportController extends Controller
 {
-    private const SESSION_KEY = 'leads_import_rows';
+    /**
+     * The session holds only the key of the previewed rows. The rows themselves
+     * go to the cache: in the session they weighed about 2 MB at the row limit,
+     * read and written back on every request until the import was confirmed.
+     */
+    private const SESSION_KEY = 'leads_import_key';
+
+    private const PREVIEW_MINUTES = 60;
 
     /**
      * Show the spreadsheet upload form.
      */
     public function create(): Response
     {
-        return Inertia::render('leads/Import');
+        return Inertia::render('leads/Import', [
+            'maxRows' => ParseLeadImportAction::MAX_ROWS,
+        ]);
     }
 
     /**
@@ -29,9 +40,14 @@ class LeadImportController extends Controller
     {
         $result = $action->execute($request->file('file'));
 
-        session([self::SESSION_KEY => $result['rows']]);
+        $this->forgetPreviewedRows();
+
+        $key = (string) Str::uuid();
+        Cache::put($this->cacheKey($key), $result['rows'], now()->addMinutes(self::PREVIEW_MINUTES));
+        session([self::SESSION_KEY => $key]);
 
         return Inertia::render('leads/Import', [
+            'maxRows' => ParseLeadImportAction::MAX_ROWS,
             'preview' => Arr::except($result, 'rows'),
         ]);
     }
@@ -41,7 +57,8 @@ class LeadImportController extends Controller
      */
     public function store(ImportLeadsAction $action): RedirectResponse
     {
-        $rows = session(self::SESSION_KEY);
+        $key = session(self::SESSION_KEY);
+        $rows = $key === null ? null : Cache::get($this->cacheKey($key));
 
         if ($rows === null) {
             Inertia::flash('toast', [
@@ -54,7 +71,7 @@ class LeadImportController extends Controller
 
         $summary = $action->execute($rows);
 
-        session()->forget(self::SESSION_KEY);
+        $this->forgetPreviewedRows();
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -66,5 +83,22 @@ class LeadImportController extends Controller
         ]);
 
         return to_route('leads.index');
+    }
+
+    private function cacheKey(string $key): string
+    {
+        return 'leads-import:'.$key;
+    }
+
+    /**
+     * Drops the rows of the preview this session is waiting to confirm, if any.
+     */
+    private function forgetPreviewedRows(): void
+    {
+        $key = session()->pull(self::SESSION_KEY);
+
+        if ($key !== null) {
+            Cache::forget($this->cacheKey($key));
+        }
     }
 }

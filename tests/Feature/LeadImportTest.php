@@ -6,6 +6,8 @@ use App\Enums\LeadStatus;
 use App\Models\Lead;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
  * Builds a fake CSV UploadedFile matching one of the external capture
@@ -43,6 +45,40 @@ function fakeLeadsSpreadsheet(array $rows, string $format = 'legacy'): UploadedF
     return new UploadedFile($path, 'leads.csv', 'text/csv', null, true);
 }
 
+/**
+ * A CSV of $count valid rows in the legacy layout, each with its own phone.
+ */
+function fakeLeadsSpreadsheetOf(int $count): UploadedFile
+{
+    $rows = [];
+
+    for ($number = 1; $number <= $count; $number++) {
+        $rows[] = ["Empresa {$number}", 'Padaria', '(82) 9'.str_pad((string) (80000000 + $number), 8, '0', STR_PAD_LEFT), '', '', 'Não', '', 'Não', 'Maceió', 'AL', 'Novo', 'Sem presença', '50', '', '', 'google_maps', '', ''];
+    }
+
+    return fakeLeadsSpreadsheet($rows);
+}
+
+/**
+ * A real workbook with a header and $count rows of a single column: enough to
+ * be counted, and far cheaper to build than a full layout.
+ */
+function fakeWorkbookOf(int $count, ?int $formattedRow = null): UploadedFile
+{
+    $workbook = new Spreadsheet;
+    $sheet = $workbook->getActiveSheet();
+    $sheet->fromArray(array_map(fn (int $number): array => [$number === 0 ? 'Nome' : "Empresa {$number}"], range(0, $count)));
+
+    if ($formattedRow !== null) {
+        $sheet->getStyle("A{$formattedRow}")->getFont()->setBold(true);
+    }
+
+    $path = tempnam(sys_get_temp_dir(), 'leads_import_').'.xlsx';
+    (new Xlsx($workbook))->save($path);
+
+    return new UploadedFile($path, 'leads.xlsx', null, null, true);
+}
+
 test('guests are redirected to the login page', function () {
     $response = $this->get(route('leads.import.create'));
 
@@ -58,7 +94,9 @@ describe('as an authenticated user', function () {
         $response = $this->get(route('leads.import.create'));
 
         $response->assertOk();
-        $response->assertInertia(fn ($page) => $page->component('leads/Import'));
+        $response->assertInertia(fn ($page) => $page
+            ->component('leads/Import')
+            ->where('maxRows', 2500));
     });
 
     test('previewing a valid spreadsheet reports counts of new, duplicated and invalid rows', function () {
@@ -414,6 +452,93 @@ describe('as an authenticated user', function () {
             $response = $this->post(route('leads.import.preview'), ['file' => $file]);
 
             $response->assertSessionHasErrors('file');
+        });
+    });
+
+    describe('the size of the spreadsheet', function () {
+        test('a spreadsheet at the row limit is previewed', function () {
+            // Reading 2,500 rows takes about 70 MB, which the suite's own memory
+            // use no longer leaves under the default limit. The limit itself was
+            // measured at 128 MB, in a request of its own.
+            ini_set('memory_limit', '512M');
+
+            $this->post(route('leads.import.preview'), ['file' => fakeLeadsSpreadsheetOf(2500)])
+                ->assertOk()
+                ->assertInertia(fn ($page) => $page->where('preview.total', 2500));
+        });
+
+        test('a CSV above the row limit is rejected with the number of rows found and the limit', function () {
+            $file = fakeLeadsSpreadsheetOf(2501);
+
+            $this->post(route('leads.import.preview'), ['file' => $file])
+                ->assertSessionHasErrors(['file' => 'A planilha tem 2.501 linhas (contando as vazias ou só formatadas); o máximo é 2.500. Apague as linhas que sobram abaixo dos dados ou copie os dados para um arquivo novo.'])
+                ->assertSessionMissing('leads_import_key');
+        });
+
+        test('an XLSX above the row limit is rejected', function () {
+            $file = fakeWorkbookOf(2501);
+
+            $this->post(route('leads.import.preview'), ['file' => $file])
+                ->assertSessionHasErrors(['file' => 'A planilha tem 2.501 linhas (contando as vazias ou só formatadas); o máximo é 2.500. Apague as linhas que sobram abaixo dos dados ou copie os dados para um arquivo novo.']);
+        });
+
+        test('a workbook with little data is rejected when rows far below it are only formatted', function () {
+            $this->post(route('leads.import.preview'), ['file' => fakeWorkbookOf(100, formattedRow: 3000)])
+                ->assertSessionHasErrors(['file' => 'A planilha tem 2.999 linhas (contando as vazias ou só formatadas); o máximo é 2.500. Apague as linhas que sobram abaixo dos dados ou copie os dados para um arquivo novo.']);
+        });
+
+        test('a workbook that unzips to far more than it weighs is rejected without being read', function () {
+            $this->post(route('leads.import.preview'), ['file' => workbookUnzippingTo(35)])
+                ->assertSessionHasErrors(['file' => 'A planilha é grande demais para ser lida; o máximo é 2.500 linhas. Divida o arquivo e envie de novo.'])
+                ->assertSessionMissing('leads_import_key');
+        });
+
+        test('an upload stored without a file extension is counted too', function () {
+            $upload = fakeLeadsSpreadsheetOf(2501);
+            $path = tempnam(sys_get_temp_dir(), 'php');
+            copy($upload->getPathname(), $path);
+
+            $this->post(route('leads.import.preview'), ['file' => new UploadedFile($path, 'leads.csv', 'text/csv', null, true)])
+                ->assertSessionHasErrors(['file' => 'A planilha tem 2.501 linhas (contando as vazias ou só formatadas); o máximo é 2.500. Apague as linhas que sobram abaixo dos dados ou copie os dados para um arquivo novo.']);
+        });
+    });
+
+    describe('the preview waiting to be confirmed', function () {
+        test('does not weigh on the session', function () {
+            $this->post(route('leads.import.preview'), ['file' => fakeLeadsSpreadsheetOf(50)])->assertOk();
+
+            expect(strlen(json_encode(session()->all())))->toBeLessThan(1000);
+        });
+
+        test('is imported once, even if the confirmation is sent twice', function () {
+            $this->post(route('leads.import.preview'), ['file' => fakeLeadsSpreadsheetOf(3)]);
+
+            $this->post(route('leads.import.store'))->assertRedirect(route('leads.index'));
+            $this->post(route('leads.import.store'))->assertRedirect(route('leads.import.create'));
+
+            expect(Lead::count())->toBe(3);
+        });
+
+        test('expires after an hour', function () {
+            $this->post(route('leads.import.preview'), ['file' => fakeLeadsSpreadsheetOf(3)]);
+
+            $this->travel(61)->minutes();
+
+            $this->post(route('leads.import.store'))->assertRedirect(route('leads.import.create'));
+            expect(Lead::count())->toBe(0);
+        });
+
+        test('is replaced by the next preview', function () {
+            $this->post(route('leads.import.preview'), ['file' => fakeLeadsSpreadsheet([
+                ['Primeira Empresa', 'Padaria', '82999990001', '', '', 'Não', '', 'Não', 'Maceió', 'AL', 'Novo', 'Sem presença', '50', '', '', 'google_maps', '', ''],
+            ])]);
+            $this->post(route('leads.import.preview'), ['file' => fakeLeadsSpreadsheet([
+                ['Segunda Empresa', 'Padaria', '82999990002', '', '', 'Não', '', 'Não', 'Maceió', 'AL', 'Novo', 'Sem presença', '50', '', '', 'google_maps', '', ''],
+            ])]);
+
+            $this->post(route('leads.import.store'));
+
+            expect(Lead::pluck('company_name')->all())->toBe(['Segunda Empresa']);
         });
     });
 });
