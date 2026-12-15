@@ -9,6 +9,9 @@ use Illuminate\Console\Command;
 
 /**
  * Safe to repeat: it only writes the Leads whose normalized phone is out of date.
+ *
+ * It does not run as an owner: it reaches every User's Leads through the query
+ * builder (see .ai/rules/jobs-console.md).
  */
 #[Signature('leads:renormalize-phones')]
 #[Description('Recompute the normalized phone of every Lead; run it after NormalizePhoneAction changes')]
