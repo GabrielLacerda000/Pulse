@@ -4,6 +4,7 @@ use App\Actions\ResolveAgentWaitAction;
 use App\Enums\MessageDirection;
 use App\Enums\MessageType;
 use App\Enums\ResponseMode;
+use App\Jobs\ReplyAsAgentJob;
 use App\Models\AgentSetting;
 use App\Models\Conversation;
 use App\Models\Lead;
@@ -125,12 +126,20 @@ describe('as a user', function () {
             $this->get(route('conversations.show', $this->conversation))
                 ->assertInertia(fn (Assert $page) => $page->has('agentWait'));
 
-            $this->travel(ResolveAgentWaitAction::WRITING_GRACE_SECONDS + 1)->seconds();
+            $this->travel(ResolveAgentWaitAction::WRITING_GRACE_SECONDS + ReplyAsAgentJob::retryBudgetSeconds() + 1)->seconds();
 
             $this->get(route('conversations.show', $this->conversation))
                 ->assertInertia(fn (Assert $page) => $page->where('agentWait', null));
 
             expect($message->exists)->toBeTrue();
+        });
+
+        test('stays through the retries of a temporary provider failure', function () {
+            $this->freezeTime();
+            Message::factory()->create(['conversation_id' => $this->conversation->id, 'created_at' => now()->subSeconds(30 + ResolveAgentWaitAction::WRITING_GRACE_SECONDS + 10)]);
+
+            $this->get(route('conversations.show', $this->conversation))
+                ->assertInertia(fn (Assert $page) => $page->has('agentWait'));
         });
 
         test('is gone once the Agent or the User has answered', function () {

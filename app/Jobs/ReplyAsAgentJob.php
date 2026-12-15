@@ -9,6 +9,7 @@ use App\Concerns\LogsStructuredEvents;
 use App\Concerns\RetriesOnDatabaseLock;
 use App\Concerns\RunsAsOwner;
 use App\Data\AgentOutcomeData;
+use App\Enums\AgentCallPurpose;
 use App\Enums\AttentionTrigger;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageDirection;
@@ -32,8 +33,10 @@ use Throwable;
  * exception: a job that ran too late asks for the User if its message is still
  * unanswered.
  *
- * It claims the messages before answering and is never retried, so one that
- * dies asks for the User instead (see failed()).
+ * It claims the messages before answering and is never retried by the queue, so
+ * one that dies asks for the User instead (see failed()). The one retry it
+ * makes itself is a new job, for a provider failure that is only temporary:
+ * nothing has gone to the Lead by then.
  */
 class ReplyAsAgentJob implements ShouldQueue
 {
@@ -48,9 +51,48 @@ class ReplyAsAgentJob implements ShouldQueue
     /** How long past the reply delay a job may run and still answer. */
     private const MAX_QUEUE_WAIT_MINUTES = 10;
 
+    /**
+     * Seconds to wait before each new attempt after a temporary provider
+     * failure. Its sum, with the variation, stays well below
+     * MAX_QUEUE_WAIT_MINUTES.
+     */
+    private const array RETRY_DELAYS_SECONDS = [15, 60, 180];
+
+    /**
+     * How far each delay varies, either way, so the retries of Conversations
+     * that failed together do not come back together and hit the limit again.
+     */
+    private const float RETRY_JITTER = 0.2;
+
+    /**
+     * The longest a reply may be held back by retries after a temporary
+     * provider failure, as the sum of their longest delays.
+     */
+    public static function retryBudgetSeconds(): int
+    {
+        return self::longestRetryDelays(count(self::RETRY_DELAYS_SECONDS));
+    }
+
+    /**
+     * The sum of the longest the first delays may be, with their variation.
+     */
+    private static function longestRetryDelays(int $count): int
+    {
+        return array_sum(array_map(
+            fn (int $delay): int => $delay + self::retryJitterOf($delay),
+            array_slice(self::RETRY_DELAYS_SECONDS, 0, $count),
+        ));
+    }
+
+    private static function retryJitterOf(int $delay): int
+    {
+        return (int) round($delay * self::RETRY_JITTER);
+    }
+
     public function __construct(
         public readonly int $conversationId,
         public readonly int $messageId,
+        public readonly int $attempt = 1,
     ) {}
 
     public function handle(
@@ -187,9 +229,18 @@ class ReplyAsAgentJob implements ShouldQueue
         }
 
         try {
-            $outcome = $promptAgent->execute($conversation, $setting, $pending);
+            $outcome = $promptAgent->execute(
+                $conversation,
+                $setting,
+                $pending,
+                $mayAnswer ? AgentCallPurpose::REPLY : AgentCallPurpose::DETECTION,
+            );
         } catch (AgentProviderException $exception) {
             $this->logFailure($conversation, $exception);
+
+            if ($this->retryLater($conversation, $setting, $exception)) {
+                return;
+            }
 
             if ($this->takeTurn($conversation, $setting)) {
                 $trigger = $setting->isConfigured() ? AttentionTrigger::AI_FAILURE : AttentionTrigger::NOT_CONFIGURED;
@@ -215,6 +266,42 @@ class ReplyAsAgentJob implements ShouldQueue
     }
 
     /**
+     * Queues a new attempt for a temporary provider failure, while this job
+     * still speaks for the Conversation and attempts remain. Nothing is claimed,
+     * so a newer message from the Lead supersedes the new attempt as any job.
+     * Where the Agent does not answer, nobody waits on a detection: it is not
+     * retried.
+     */
+    private function retryLater(Conversation $conversation, AgentSetting $setting, AgentProviderException $exception): bool
+    {
+        $baseDelay = self::RETRY_DELAYS_SECONDS[$this->attempt - 1] ?? null;
+
+        if (! $exception->isTransient || $baseDelay === null) {
+            return false;
+        }
+
+        $jitter = self::retryJitterOf($baseDelay);
+        $delay = $baseDelay + random_int(-$jitter, $jitter);
+
+        $conversation->refresh();
+
+        if (! $this->isLatestFromALead($conversation) || ! $this->mayAnswer($conversation, $setting)) {
+            return false;
+        }
+
+        self::dispatch($this->conversationId, $this->messageId, $this->attempt + 1)->delay($delay);
+
+        $this->logEvent('agent.reply.retry_scheduled', [
+            'user_id' => $conversation->user_id,
+            'conversation_id' => $conversation->id,
+            'attempt' => $this->attempt + 1,
+            'delay_seconds' => $delay,
+        ]);
+
+        return true;
+    }
+
+    /**
      * Pulse itself asks for the User and nothing goes to the Lead. What the
      * Lead wrote is still read, for what is detected whoever answers.
      *
@@ -234,7 +321,7 @@ class ReplyAsAgentJob implements ShouldQueue
 
         if ($text->isNotEmpty() && $setting->isConfigured()) {
             try {
-                $outcome = $promptAgent->execute($conversation, $setting, $text);
+                $outcome = $promptAgent->execute($conversation, $setting, $text, AgentCallPurpose::DETECTION);
                 $detection = $outcome->outcome->isDetection() ? $outcome : null;
             } catch (AgentProviderException $exception) {
                 $this->logFailure($conversation, $exception);
@@ -426,6 +513,8 @@ class ReplyAsAgentJob implements ShouldQueue
             ->findOrFail($this->messageId)
             ->created_at
             ->addSeconds($setting->reply_delay_seconds)
+            // Waiting out a retry's backoff is not a stalled queue.
+            ->addSeconds(self::longestRetryDelays($this->attempt - 1))
             ->addMinutes(self::MAX_QUEUE_WAIT_MINUTES)
             ->isPast();
     }
