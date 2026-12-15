@@ -102,3 +102,26 @@ test('the replies lookup does not scan messages in the query plan', function () 
         expect($plan)->not->toContain('SCAN messages');
     }
 });
+
+test('the replies lookup narrows by direction in the index, not row by row', function () {
+    if (DB::connection()->getDriverName() !== 'sqlite') {
+        $this->markTestSkipped('The plan format is driver specific.');
+    }
+
+    $user = User::factory()->create();
+    $this->actingAs($user);
+    stalledConversationFor($user, []);
+
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = ['sql' => $query->sql, 'bindings' => $query->bindings];
+    });
+
+    app(ListStalledConversationsAction::class)->execute($user->id);
+
+    foreach (conversationListQueries($queries) as $query) {
+        $plan = collect(DB::select('EXPLAIN QUERY PLAN '.$query['sql'], $query['bindings']))->pluck('detail')->implode("\n");
+
+        expect($plan)->toContain('conversation_id=? AND direction=? AND is_automated_greeting=?');
+    }
+});
