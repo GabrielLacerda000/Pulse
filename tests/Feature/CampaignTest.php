@@ -122,6 +122,23 @@ describe('as an authenticated user', function () {
         );
     });
 
+    test('the create page does not load leads without a reachable number', function () {
+        $reachable = Lead::factory()->create(['phone' => '5581999999999']);
+        Lead::factory()->create(['phone' => null]);
+        Lead::factory()->create(['phone' => '123']);
+        Lead::factory()->create(['user_id' => User::factory()->create()->id, 'phone' => '5581988888888']);
+
+        $retrieved = [];
+        Lead::retrieved(function (Lead $lead) use (&$retrieved): void {
+            $retrieved[] = $lead->id;
+        });
+
+        $this->get(route('campaigns.create'))
+            ->assertInertia(fn ($page) => $page->has('leads', 1)->where('leads.0.id', $reachable->id));
+
+        expect($retrieved)->toBe([$reachable->id]);
+    });
+
     test('a user can create a campaign with a lead snapshot and message pool', function () {
         $leadOne = Lead::factory()->create(['phone' => '5581999999999', 'company_name' => 'Empresa Um']);
         $leadTwo = Lead::factory()->create(['phone' => '5581988888888', 'company_name' => 'Empresa Dois']);
