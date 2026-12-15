@@ -114,6 +114,13 @@ Não rode `php artisan db:seed`: ele cria uma conta de teste com senha conhecida
 
 - **Proxy:** se o HTTPS terminar num proxy na frente do app (Coolify, Traefik, Caddy, Cloudflare, balanceador de carga), preencha `TRUSTED_PROXIES` com o endereço ou a rede do proxy, separados por vírgula. Sem isso o app acha que está em HTTP e a tela pode abrir em branco. No Coolify, use `TRUSTED_PROXIES=*` e não publique a porta do container: com `*`, quem alcançar o app sem passar pelo proxy consegue forjar o IP e o endereço. Se o próprio Nginx ou Apache do servidor cuida do HTTPS e roda o PHP, deixe vazio.
 - **Coolify:** este guia é para um servidor comum. No Coolify ainda é preciso definir volumes persistentes (banco, `storage/`, `sessions/` e `data/`), a fila e o agendador, e o `PULSE_WPP_BASE_URL` passa a usar o nome do serviço na rede interna, não `127.0.0.1`.
+- **Telescope (debug):** vem desligado (`TELESCOPE_ENABLED=false`) e, desligado, não grava nada. Ele guarda requisições, queries e jobs no banco da aplicação, inclusive o conteúdo das mensagens, que o ADR 0005 mantém fora dos logs. Para investigar um problema:
+  1. Coloque `TELESCOPE_ENABLED=true` no `.env`.
+  2. Rode `php artisan optimize` e `php artisan queue:restart`. Sem isso o `.env` em cache e o worker da fila continuam com o valor antigo.
+  3. Fora do ambiente local o painel `/telescope` fica bloqueado para todos. Para abrir, ponha seu e-mail na lista do gate `viewTelescope` em `app/Providers/TelescopeServiceProvider.php`. Nesse ambiente ele só grava exceções, requisições e jobs que falharam e tarefas agendadas.
+  4. Quando terminar, volte para `false` e repita o passo 2.
+
+  As entradas com mais de 48 horas são apagadas todo dia pelo agendador (`telescope:prune`), então o agendador do passo 4 precisa estar rodando.
 - **Backup:** guarde `database/database.sqlite` e o `APP_KEY`. Sem a chave, os dados criptografados (como a chave do provedor de IA) não podem ser lidos.
 - **Atualização:** depois de atualizar o código, repita os comandos do passo 3 e rode `php artisan queue:restart`.
 
