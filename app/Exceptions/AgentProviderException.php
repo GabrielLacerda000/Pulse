@@ -58,7 +58,7 @@ class AgentProviderException extends RuntimeException
             default => 'O provedor não respondeu como esperado. Confira os dados salvos.',
         };
 
-        return new self($message, $status, self::isTemporary($exception, $status));
+        return new self($message, $status, self::isTransientFailure($exception, $status));
     }
 
     /**
@@ -66,7 +66,7 @@ class AgentProviderException extends RuntimeException
      * provider or a connection failure. A refused key, a missing model or an
      * answer in the wrong format will not fix itself.
      */
-    private static function isTemporary(Throwable $exception, ?int $status): bool
+    private static function isTransientFailure(Throwable $exception, ?int $status): bool
     {
         return $exception instanceof RateLimitedException
             || $exception instanceof ProviderOverloadedException

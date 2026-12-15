@@ -54,7 +54,7 @@ class ReplyAsAgentJob implements ShouldQueue
      * Seconds to wait before each new attempt after a temporary provider
      * failure. Its sum stays well below MAX_QUEUE_WAIT_MINUTES.
      */
-    public const array RETRY_DELAYS_SECONDS = [15, 60, 180];
+    private const array RETRY_DELAYS_SECONDS = [15, 60, 180];
 
     public function __construct(
         public readonly int $conversationId,
@@ -490,6 +490,8 @@ class ReplyAsAgentJob implements ShouldQueue
             ->findOrFail($this->messageId)
             ->created_at
             ->addSeconds($setting->reply_delay_seconds)
+            // Waiting out a retry's backoff is not a stalled queue.
+            ->addSeconds(array_sum(array_slice(self::RETRY_DELAYS_SECONDS, 0, $this->attempt - 1)))
             ->addMinutes(self::MAX_QUEUE_WAIT_MINUTES)
             ->isPast();
     }

@@ -930,6 +930,19 @@ describe('transient provider failures', function () {
             ->and(attentionReason())->toBe('A resposta do Agente não foi enviada pelo WhatsApp.');
     });
 
+    test('the wait of a retry does not count as a stalled queue', function () {
+        fakeAgentOutcomes();
+        reportToAgent();
+        $message = Message::query()->latest('id')->firstOrFail();
+
+        // 15s of reply delay, 10 minutes of queue budget and inside the first backoff.
+        $this->travel(15 + 600 + 10)->seconds();
+        runAgentJob(new ReplyAsAgentJob(theConversation()->id, $message->id, attempt: 2));
+
+        expect(messagesSentToGateway())->toBe(['Entregamos, sim!'])
+            ->and(attentionReason())->toBeNull();
+    });
+
     test('a newer inbound message supersedes the pending retry', function () {
         failTransientlyThen(1, []);
         reportToAgent();
