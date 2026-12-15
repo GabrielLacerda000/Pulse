@@ -6,6 +6,7 @@ use App\Enums\LostReason;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageStatus;
 use App\Enums\ResponseMode;
+use App\Exceptions\AgentProviderException;
 use App\Jobs\ReplyAsAgentJob;
 use App\Jobs\SendCampaignRecipientJob;
 use App\Models\AgentSetting;
@@ -31,6 +32,10 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Laravel\Ai\Exceptions\InsufficientCreditsException;
+use Laravel\Ai\Exceptions\ProviderConnectionException;
+use Laravel\Ai\Exceptions\ProviderOverloadedException;
+use Laravel\Ai\Exceptions\RateLimitedException;
 use Laravel\Ai\Prompts\AgentPrompt;
 
 const LEAD_PHONE = '5582999998888';
@@ -818,6 +823,161 @@ describe('Attention request raised by the Agent', function () {
         runAgentJob();
 
         expect(attentionReason())->toBe('Pediu uma pessoa');
+    });
+});
+
+describe('transient provider failures', function () {
+    /**
+     * Rate limits the first prompts, then answers with the outcomes.
+     *
+     * @param  array<string, string>  ...$outcomes
+     */
+    function failTransientlyThen(int $failures, array ...$outcomes): void
+    {
+        $prompts = 0;
+
+        ConversationAgent::fake(function () use (&$prompts, $failures, $outcomes): array {
+            if (++$prompts <= $failures) {
+                throw new RateLimitedException('429');
+            }
+
+            return ['outcome' => 'reply', 'reply' => 'Entregamos, sim!', 'reason' => '', ...($outcomes[$prompts - $failures - 1] ?? [])];
+        })->preventStrayPrompts();
+    }
+
+    test('only a rate limit, an overload or a connection failure counts as transient', function (Throwable $exception, bool $isTransient) {
+        expect(AgentProviderException::fromThrowable($exception)->isTransient)->toBe($isTransient);
+    })->with([
+        'rate limit' => [fn () => new RateLimitedException('x'), true],
+        'overloaded' => [fn () => new ProviderOverloadedException('x'), true],
+        'connection' => [fn () => new ProviderConnectionException('x'), true],
+        'no credits' => [fn () => new InsufficientCreditsException('x'), false],
+        'other' => [fn () => new RuntimeException('x'), false],
+    ]);
+
+    test('a rate limit reschedules the reply with no Attention request', function () {
+        failTransientlyThen(1);
+        reportToAgent();
+
+        runAgentJob();
+
+        $retry = collect(waitingAgentJobs())->last();
+
+        expect(waitingAgentJobs())->toHaveCount(2)
+            ->and($retry->attempt)->toBe(2)
+            ->and($retry->delay)->toBe(15)
+            ->and(attentionReason())->toBeNull()
+            ->and(messagesSentToGateway())->toBe([]);
+    });
+
+    test('the retry answers the Lead', function () {
+        failTransientlyThen(1, []);
+        reportToAgent();
+
+        runAgentJob();
+        runAgentJob();
+
+        expect(messagesSentToGateway())->toBe(['Entregamos, sim!'])
+            ->and(attentionReason())->toBeNull();
+    });
+
+    test('the delays grow, and after the last attempt the Conversation asks for the User', function () {
+        failTransientlyThen(4);
+        reportToAgent();
+
+        foreach ([15, 60, 180] as $delay) {
+            runAgentJob();
+
+            expect(collect(waitingAgentJobs())->last()->delay)->toBe($delay)
+                ->and(attentionReason())->toBeNull();
+        }
+
+        runAgentJob();
+
+        expect(waitingAgentJobs())->toHaveCount(4)
+            ->and(messagesSentToGateway())->toBe([])
+            ->and(attentionReason())->toBe('A IA não conseguiu responder. O provedor limitou as requisições. Tente novamente em instantes.');
+    });
+
+    test('a permanent failure asks for the User right away', function () {
+        fakeAgentOutcomes(['outcome' => 'move_to_won']);
+        reportToAgent();
+
+        runAgentJob();
+
+        expect(waitingAgentJobs())->toHaveCount(1)
+            ->and(attentionReason())->toStartWith('A IA não conseguiu responder.');
+    });
+
+    test('a missing configuration asks for the User right away', function () {
+        $this->setting->delete();
+        reportToAgent();
+
+        runAgentJob();
+
+        expect(waitingAgentJobs())->toHaveCount(1)
+            ->and(attentionReason())->toBe('O Agente não está configurado: salve o provedor, o modelo e a chave.');
+    });
+
+    test('a failure after a send is never retried', function () {
+        fakeAgentOutcomes();
+        rejectSends();
+        reportToAgent();
+
+        runAgentJob();
+
+        expect(waitingAgentJobs())->toHaveCount(1)
+            ->and(attentionReason())->toBe('A resposta do Agente não foi enviada pelo WhatsApp.');
+    });
+
+    test('a newer inbound message supersedes the pending retry', function () {
+        failTransientlyThen(1, []);
+        reportToAgent();
+        runAgentJob();
+
+        $retry = collect(waitingAgentJobs())->last();
+
+        reportToAgent(['text' => 'E o prazo?']);
+        runAgentJob($retry);
+
+        expect(messagesSentToGateway())->toBe([])
+            ->and(attentionReason())->toBeNull();
+    });
+
+    test('a newer message arriving during the failed call needs no retry of the old one', function () {
+        ConversationAgent::fake(function () {
+            reportToAgent(['text' => 'E o prazo?']);
+
+            throw new RateLimitedException('429');
+        })->preventStrayPrompts();
+        reportToAgent();
+
+        runAgentJob(waitingAgentJobs()[0]);
+
+        expect(waitingAgentJobs())->toHaveCount(2)
+            ->and(attentionReason())->toBeNull();
+    });
+
+    test('where the Agent does not answer, a failed detection is not retried', function () {
+        $this->setting->update(['default_response_mode' => ResponseMode::MANUAL]);
+        failTransientlyThen(1);
+        reportToAgent();
+
+        runAgentJob();
+
+        expect(waitingAgentJobs())->toHaveCount(1)
+            ->and(attentionReason())->toBeNull();
+    });
+
+    test('calls spent on detections where the Agent does not answer are logged', function () {
+        $this->setting->update(['default_response_mode' => ResponseMode::MANUAL]);
+        Log::shouldReceive('channel')->with('events')->andReturn($log = Mockery::spy());
+        fakeAgentOutcomes(['outcome' => 'automated_greeting']);
+        reportToAgent();
+
+        runAgentJob();
+
+        $log->shouldHaveReceived('info')->withArgs(fn (string $event): bool => $event === 'agent.detection.prompted')->once();
     });
 });
 

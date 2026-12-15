@@ -23,6 +23,7 @@ class AgentProviderException extends RuntimeException
     private function __construct(
         string $message,
         public readonly ?int $status = null,
+        public readonly bool $isTransient = false,
     ) {
         parent::__construct($message);
     }
@@ -57,7 +58,21 @@ class AgentProviderException extends RuntimeException
             default => 'O provedor não respondeu como esperado. Confira os dados salvos.',
         };
 
-        return new self($message, $status);
+        return new self($message, $status, self::isTemporary($exception, $status));
+    }
+
+    /**
+     * Whether trying again later may work: a rate limit, an overloaded
+     * provider or a connection failure. A refused key, a missing model or an
+     * answer in the wrong format will not fix itself.
+     */
+    private static function isTemporary(Throwable $exception, ?int $status): bool
+    {
+        return $exception instanceof RateLimitedException
+            || $exception instanceof ProviderOverloadedException
+            || $exception instanceof ProviderConnectionException
+            || $exception instanceof ConnectionException
+            || in_array($status, [408, 429, 500, 502, 503, 504, 529], true);
     }
 
     private static function statusOf(?Throwable $exception): ?int
