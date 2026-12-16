@@ -307,6 +307,24 @@ describe('as an authenticated user', function () {
         expect($lead->has_website)->toBeTrue();
     });
 
+    test('a phone added between the preview and the confirmation updates that lead instead of creating a second one', function () {
+        $file = fakeLeadsSpreadsheet([
+            ['Empresa Nova', 'Restaurante', '81977776666', '', '', 'Sim', '', 'Sim', 'Recife', 'PE', 'Novo', 'Com site', '70', '4.2', '10', 'google_maps', 'https://maps.example/nova', '2026-03-01'],
+            ['Empresa Nova Ltda', 'Restaurante', '(81) 97777-6666', '', '', 'Sim', '', 'Sim', 'Recife', 'PE', 'Novo', 'Com site', '90', '4.8', '30', 'google_maps', 'https://maps.example/nova', '2026-03-02'],
+        ]);
+
+        $this->post(route('leads.import.preview'), ['file' => $file])
+            ->assertInertia(fn ($page) => $page->where('preview.new', 1)->where('preview.duplicated', 1));
+
+        $concurrent = Lead::factory()->create(['phone' => '5581977776666', 'status' => LeadStatus::PROPOSAL]);
+
+        $this->post(route('leads.import.store'));
+
+        expect(Lead::count())->toBe(1);
+        expect($concurrent->fresh()->status)->toBe(LeadStatus::PROPOSAL);
+        expect($concurrent->fresh()->score)->toBe(90);
+    });
+
     test('a row with missing required data is reported as invalid and does not crash the import', function () {
         Lead::factory()->create(['phone' => '5581988887777']);
 
