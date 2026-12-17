@@ -20,6 +20,9 @@ const paddingAroundControl = [
         { blankLine: 'always', prev: stmt, next: '*' },
     ]),
 ];
+const useInertiaInstead =
+    'Use Inertia: usePoll or router.reload to refresh, useForm or <Form> to submit, useHttp for JSON requests.';
+const bannedRequestGlobals = ['fetch', 'XMLHttpRequest'];
 
 export default defineConfigWithVueTs(
     vue.configs['flat/essential'],
@@ -39,6 +42,23 @@ export default defineConfigWithVueTs(
         },
         rules: {
             'vue/multi-word-component-names': 'off',
+            'no-restricted-globals': [
+                'error',
+                ...bannedRequestGlobals.map((name) => ({
+                    name,
+                    message: useInertiaInstead,
+                })),
+            ],
+            'no-restricted-properties': [
+                'error',
+                ...['window', 'globalThis', 'self'].flatMap((object) =>
+                    bannedRequestGlobals.map((property) => ({
+                        object,
+                        property,
+                        message: useInertiaInstead,
+                    })),
+                ),
+            ],
             '@typescript-eslint/no-explicit-any': 'off',
             '@typescript-eslint/consistent-type-imports': [
                 'error',
