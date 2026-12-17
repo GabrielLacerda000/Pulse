@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Form, Head, router } from '@inertiajs/vue3';
+import { Form, Head, router, usePoll } from '@inertiajs/vue3';
 import {
     Activity,
     Clock,
@@ -10,7 +10,7 @@ import {
     TriangleAlert,
 } from '@lucide/vue';
 import QrcodeVue from 'qrcode.vue';
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import KeyValueRow from '@/components/KeyValueRow.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import StatusPill from '@/components/StatusPill.vue';
@@ -57,10 +57,7 @@ function retry() {
     router.reload({
         only: ['connection', 'error'],
         onStart: () => (retrying.value = true),
-        onFinish: () => {
-            retrying.value = false;
-            schedulePoll();
-        },
+        onFinish: () => (retrying.value = false),
     });
 }
 
@@ -69,42 +66,16 @@ const stepNumberClass =
 const cardClass =
     'flex flex-col gap-4 rounded-lg border bg-card px-4 py-5 md:px-6';
 
-const POLL_STATUSES: WhatsAppConnection['status'][] = [
-    'connecting',
-    'qr_required',
-];
-
-let pollTimer: ReturnType<typeof setTimeout> | null = null;
-
-function clearPoll() {
-    if (pollTimer) {
-        clearTimeout(pollTimer);
-        pollTimer = null;
-    }
-}
-
-function schedulePoll() {
-    clearPoll();
-
-    if (!props.connection || !POLL_STATUSES.includes(props.connection.status)) {
-        return;
-    }
-
-    pollTimer = setTimeout(() => {
-        router.reload({
-            only: ['connection', 'error'],
-            onFinish: schedulePoll,
-        });
-    }, 3000);
-}
-
-watch(
-    () => props.connection?.status,
-    () => schedulePoll(),
-    { immediate: true },
+// Rest mode waits for a reload to finish before counting the next 3 s.
+const { start, stop } = usePoll(
+    3000,
+    { only: ['connection', 'error'] },
+    { autoStart: false, mode: 'rest' },
 );
 
-onUnmounted(clearPoll);
+watch(isPairing, (pairing) => (pairing ? start() : stop()), {
+    immediate: true,
+});
 </script>
 
 <template>
