@@ -52,7 +52,7 @@ final class ParseLeadImportAction
      * How many phones one lookup query binds, kept well under the database's
      * limit on bound parameters (32,766 on SQLite).
      */
-    private const int PHONE_LOOKUP_CHUNK_SIZE = 500;
+    public const int PHONE_LOOKUP_CHUNK_SIZE = 500;
 
     /**
      * The most rows of data one spreadsheet may have. The whole sheet is read
