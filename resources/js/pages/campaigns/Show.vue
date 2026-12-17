@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, Link, usePoll } from '@inertiajs/vue3';
-import { computed, watch } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import CampaignProgressBar from '@/components/campaigns/CampaignProgressBar.vue';
 import CampaignRecipientMessageDialog from '@/components/campaigns/CampaignRecipientMessageDialog.vue';
 import CampaignRecipientsFilterBar from '@/components/campaigns/CampaignRecipientsFilterBar.vue';
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { useCampaignRecipientFilters } from '@/composables/useCampaignRecipientFilters';
 import { useContentEnter } from '@/composables/useContentEnter';
 import { usePhoneMask } from '@/composables/usePhoneMask';
+import { usePollWhile } from '@/composables/usePollWhile';
 import { PULSE_WPP_ERROR_CODE_LABELS } from '@/constants/pulseWppErrorCode';
 import { dashboard } from '@/routes';
 import { create, index, show } from '@/routes/campaigns';
@@ -119,23 +120,13 @@ const executionDuration = computed(() =>
     formatDuration(props.campaign.started_at, props.campaign.completed_at),
 );
 
-const { start, stop } = usePoll(
-    3000,
-    {
-        only: ['progress', 'recipients', 'failedRecipients', 'campaign'],
-        // A failed refresh keeps the page as it is until the next one: by
-        // default an error response would cover it, or replace it altogether.
-        onHttpException: () => false,
-        onNetworkError: () => false,
-    },
-    { autoStart: false },
-);
-
-watch(
-    () => props.campaign.status === 'running',
-    (isRunning) => (isRunning ? start() : stop()),
-    { immediate: true },
-);
+usePollWhile(() => props.campaign.status === 'running', 3000, {
+    only: ['progress', 'recipients', 'failedRecipients', 'campaign'],
+    // A failed refresh keeps the page as it is until the next one: by
+    // default an error response would cover it, or replace it altogether.
+    onHttpException: () => false,
+    onNetworkError: () => false,
+});
 </script>
 
 <template>
