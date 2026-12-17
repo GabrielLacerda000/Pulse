@@ -136,7 +136,7 @@ class Campaign extends Model
 
     /**
      * The recipient send counters plus the campaign's own status, as
-     * consumed by the campaigns/{campaign}/progress endpoint.
+     * shown on the Campaign page.
      *
      * @return array{sent: int, failed: int, skipped: int, pending: int, total: int, status: CampaignStatus}
      */

@@ -119,8 +119,13 @@ describe('Campaigns', function () {
 
         expect(sentMessageCount())->toBe(1)
             ->and($campaign->fresh()->status)->toBe(CampaignStatus::COMPLETED);
-        $this->getJson(route('campaigns.progress', $campaign))
-            ->assertJson(['sent' => 1, 'failed' => 0, 'skipped' => 1, 'pending' => 0, 'total' => 2]);
+        $this->get(route('campaigns.show', $campaign))
+            ->assertInertia(fn ($page) => $page
+                ->where('progress.sent', 1)
+                ->where('progress.failed', 0)
+                ->where('progress.skipped', 1)
+                ->where('progress.pending', 0)
+                ->where('progress.total', 2));
     });
 
     test('a Campaign of only opted-out numbers completes without sending', function () {

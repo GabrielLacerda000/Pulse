@@ -10,13 +10,14 @@ import {
     TriangleAlert,
 } from '@lucide/vue';
 import QrcodeVue from 'qrcode.vue';
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import KeyValueRow from '@/components/KeyValueRow.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import StatusPill from '@/components/StatusPill.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { usePhoneMask } from '@/composables/usePhoneMask';
+import { usePollWhile } from '@/composables/usePollWhile';
 import { dashboard } from '@/routes';
 import { connect, disconnect, show } from '@/routes/whatsapp';
 import type { WhatsAppConnection } from '@/types';
@@ -57,10 +58,7 @@ function retry() {
     router.reload({
         only: ['connection', 'error'],
         onStart: () => (retrying.value = true),
-        onFinish: () => {
-            retrying.value = false;
-            schedulePoll();
-        },
+        onFinish: () => (retrying.value = false),
     });
 }
 
@@ -69,42 +67,13 @@ const stepNumberClass =
 const cardClass =
     'flex flex-col gap-4 rounded-lg border bg-card px-4 py-5 md:px-6';
 
-const POLL_STATUSES: WhatsAppConnection['status'][] = [
-    'connecting',
-    'qr_required',
-];
-
-let pollTimer: ReturnType<typeof setTimeout> | null = null;
-
-function clearPoll() {
-    if (pollTimer) {
-        clearTimeout(pollTimer);
-        pollTimer = null;
-    }
-}
-
-function schedulePoll() {
-    clearPoll();
-
-    if (!props.connection || !POLL_STATUSES.includes(props.connection.status)) {
-        return;
-    }
-
-    pollTimer = setTimeout(() => {
-        router.reload({
-            only: ['connection', 'error'],
-            onFinish: schedulePoll,
-        });
-    }, 3000);
-}
-
-watch(
-    () => props.connection?.status,
-    () => schedulePoll(),
-    { immediate: true },
+// Rest mode waits for a reload to finish before counting the next 3 s.
+usePollWhile(
+    () => isPairing.value,
+    3000,
+    { only: ['connection', 'error'] },
+    { mode: 'rest' },
 );
-
-onUnmounted(clearPoll);
 </script>
 
 <template>
