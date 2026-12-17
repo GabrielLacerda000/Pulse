@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Form, Head, router, usePoll } from '@inertiajs/vue3';
+import { Form, Head, router } from '@inertiajs/vue3';
 import {
     Activity,
     Clock,
@@ -10,13 +10,14 @@ import {
     TriangleAlert,
 } from '@lucide/vue';
 import QrcodeVue from 'qrcode.vue';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import KeyValueRow from '@/components/KeyValueRow.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import StatusPill from '@/components/StatusPill.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { usePhoneMask } from '@/composables/usePhoneMask';
+import { usePollWhile } from '@/composables/usePollWhile';
 import { dashboard } from '@/routes';
 import { connect, disconnect, show } from '@/routes/whatsapp';
 import type { WhatsAppConnection } from '@/types';
@@ -67,15 +68,12 @@ const cardClass =
     'flex flex-col gap-4 rounded-lg border bg-card px-4 py-5 md:px-6';
 
 // Rest mode waits for a reload to finish before counting the next 3 s.
-const { start, stop } = usePoll(
+usePollWhile(
+    () => isPairing.value,
     3000,
     { only: ['connection', 'error'] },
-    { autoStart: false, mode: 'rest' },
+    { mode: 'rest' },
 );
-
-watch(isPairing, (pairing) => (pairing ? start() : stop()), {
-    immediate: true,
-});
 </script>
 
 <template>

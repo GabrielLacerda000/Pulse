@@ -23,6 +23,14 @@ const paddingAroundControl = [
 const useInertiaInstead =
     'Use Inertia: usePoll or router.reload to refresh, useForm or <Form> to submit, useHttp for JSON requests.';
 const bannedRequestGlobals = ['fetch', 'XMLHttpRequest'];
+const bannedRequestName = `/^(${bannedRequestGlobals.join('|')})$/`;
+// The two rules below only see `<script>`, so template expressions need their own.
+const bannedInTemplates = [
+    `CallExpression > Identifier.callee[name=${bannedRequestName}]`,
+    `NewExpression > Identifier.callee[name=${bannedRequestName}]`,
+    `VExpressionContainer > Identifier[name=${bannedRequestName}]`,
+    `MemberExpression[object.name=/^(window|globalThis|self)$/][property.name=${bannedRequestName}]`,
+];
 
 export default defineConfigWithVueTs(
     vue.configs['flat/essential'],
@@ -58,6 +66,13 @@ export default defineConfigWithVueTs(
                         message: useInertiaInstead,
                     })),
                 ),
+            ],
+            'vue/no-restricted-syntax': [
+                'error',
+                ...bannedInTemplates.map((selector) => ({
+                    selector,
+                    message: useInertiaInstead,
+                })),
             ],
             '@typescript-eslint/no-explicit-any': 'off',
             '@typescript-eslint/consistent-type-imports': [

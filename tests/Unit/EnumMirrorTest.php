@@ -14,13 +14,14 @@ use App\Enums\ResponseMode;
 use App\Enums\RunningSend;
 use App\Enums\WhatsAppConnectionStatus;
 
-/*
+/**
  * The frontend declares these PHP Enums again by hand. Only full mirrors are
  * paired here: narrower types derived from them, such as filter values or sort
- * columns, are meant to differ.
+ * columns, are meant to differ. A mirror lists every value as a literal: a
+ * widened or aliased union would hide drift, so it fails too.
  */
 test('every TypeScript mirror of a PHP Enum holds the same values', function () {
-    // Each pattern captures the union, in resources/js/types/models.ts.
+    /** Each pattern captures the union, in resources/js/types/models.ts. */
     $union = fn (string $type): string => "/^export type {$type} =([^;{]+);/m";
 
     $mirrors = [
@@ -36,12 +37,12 @@ test('every TypeScript mirror of a PHP Enum holds the same values', function () 
         MessageType::class => $union('MessageType'),
         MessageAuthor::class => $union('MessageAuthor'),
         MessageStatus::class => $union('MessageStatus'),
-        // Declared inline, as the `type` of a running send.
+        /** Declared inline, as the `type` of a running send. */
         RunningSend::class => '/^export type RunningSend = \{[^}]*?^\s*type:([^;]+);/m',
     ];
 
     $models = file_get_contents(dirname(__DIR__, 2).'/resources/js/types/models.ts');
-    // Comments may hold quotes or semicolons, which would confuse the patterns.
+    /** Comments may hold quotes or semicolons, which would confuse the patterns. */
     $models = preg_replace('#/\*.*?\*/|//[^\n]*#s', '', $models);
 
     $drift = [];
@@ -55,11 +56,20 @@ test('every TypeScript mirror of a PHP Enum holds the same values', function () 
             continue;
         }
 
-        preg_match_all("/'([^']*)'/", $declaration[1], $literals);
+        $members = array_values(array_filter(array_map(trim(...), explode('|', $declaration[1])), fn (string $member): bool => $member !== ''));
+        $notLiterals = preg_grep("/^'[^']*'$/", $members, PREG_GREP_INVERT);
+
+        if ($notLiterals !== []) {
+            $drift[$name] = 'not a string literal, so it cannot be compared: '.implode(', ', $notLiterals);
+
+            continue;
+        }
+
+        $literals = array_map(fn (string $member): string => trim($member, "'"), $members);
 
         $cases = array_column($enum::cases(), 'value');
-        $missing = array_diff($cases, $literals[1]);
-        $extra = array_diff($literals[1], $cases);
+        $missing = array_diff($cases, $literals);
+        $extra = array_diff($literals, $cases);
 
         if ($missing !== [] || $extra !== []) {
             $drift[$name] = sprintf(
