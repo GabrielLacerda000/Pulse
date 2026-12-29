@@ -10,42 +10,6 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
- * Builds a fake CSV UploadedFile matching one of the external capture
- * system's expected column layouts (PRD §9), given a list of rows (each a
- * list of cell values in column order). "legacy" is the original 18-column
- * layout; "v2" is the 2026-09 layout (renamed/added/dropped columns).
- *
- * @param  list<list<string>>  $rows
- */
-function fakeLeadsSpreadsheet(array $rows, string $format = 'legacy'): UploadedFile
-{
-    $header = match ($format) {
-        'legacy' => [
-            'Nome', 'Categoria', 'Telefone', 'E-mail', 'Site', 'Tem site',
-            'Instagram', 'Tem Instagram', 'Cidade', 'Estado', 'Status', 'Tipo',
-            'Score', 'Avaliação', 'Nº avaliações', 'Fonte', 'Google Maps', 'Criado em',
-        ],
-        'v2' => [
-            'Nome', 'Nicho', 'Telefone', 'WhatsApp provável', 'Site', 'Tem site',
-            'Instagram', 'E-mail', 'Facebook', 'Responsável', 'Resumo', 'Cidade', 'Estado',
-            'Score', 'Avaliação', 'Nº avaliações', 'Fonte', 'Google Maps', 'Encontrado em',
-        ],
-    };
-
-    $lines = collect([$header, ...$rows])
-        ->map(fn (array $row): string => implode(',', array_map(
-            fn (string $cell): string => '"'.str_replace('"', '""', $cell).'"',
-            $row,
-        )))
-        ->implode("\n");
-
-    $path = tempnam(sys_get_temp_dir(), 'leads_import_').'.csv';
-    file_put_contents($path, $lines);
-
-    return new UploadedFile($path, 'leads.csv', 'text/csv', null, true);
-}
-
-/**
  * A CSV of $count valid rows in the legacy layout, each with its own phone.
  */
 function fakeLeadsSpreadsheetOf(int $count): UploadedFile
