@@ -69,21 +69,25 @@ class Lead extends Model
 
         // Here so that every way of moving a Lead through the pipeline counts.
         static::updating(function (Lead $lead): void {
-            if ($lead->isDirty('status')) {
-                $lead->status_changed_at = now();
+            if (! $lead->isDirty('status')) {
+                return;
             }
 
-            if ($lead->isDirty('status') && $lead->status !== LeadStatus::LOST) {
+            $lead->status_changed_at = now();
+
+            if ($lead->status !== LeadStatus::LOST) {
                 $lead->lost_reason = null;
             }
         });
 
         static::updated(function (Lead $lead): void {
-            if ($lead->wasChanged('status')) {
-                $lead->recordStatusChange($lead->getRawOriginal('status'));
+            if (! $lead->wasChanged('status')) {
+                return;
             }
 
-            if ($lead->wasChanged('status') && $lead->status->isClosed()) {
+            $lead->recordStatusChange($lead->getRawOriginal('status'));
+
+            if ($lead->status->isClosed()) {
                 app(EndCadenceAction::class)->execute([$lead->id], CadenceStatus::CLOSED);
             }
         });
@@ -270,6 +274,17 @@ class Lead extends Model
         $normalizedPhoneColumn = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', '')";
 
         return $query->whereRaw("{$normalizedPhoneColumn} LIKE ?", ['%'.$digits.'%']);
+    }
+
+    /**
+     * The order of a pipeline column: the most recently moved first.
+     *
+     * @param  Builder<Lead>  $query
+     * @return Builder<Lead>
+     */
+    public function scopeBoardOrder(Builder $query): Builder
+    {
+        return $query->latest('status_changed_at')->latest('id');
     }
 
     /**

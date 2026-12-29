@@ -270,6 +270,17 @@ describe('sending', function () {
             ->and(FollowUp::query()->where('status', FollowUpStatus::SENT)->count())->toBe(2);
     });
 
+    test('a Lead is still marked as contacted when the database is locked once', function () {
+        fakeGateway();
+        $lead = dueLead([], ['status' => LeadStatus::NEW]);
+        lockNextStatusHistoryWrite();
+
+        startFollowUps([$lead]);
+
+        expect($lead->refresh()->status)->toBe(LeadStatus::CONTACTED)
+            ->and($lead->statusChanges()->where('to_status', LeadStatus::CONTACTED)->count())->toBe(1);
+    });
+
     test('a late send pushes the following steps by the same interval, leaving one pending', function () {
         fakeGateway();
         // Day 3 was due on the 2nd and only goes out on the 7th.

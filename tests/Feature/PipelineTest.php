@@ -167,6 +167,7 @@ describe('as an authenticated user', function () {
 
         $this->get(route('pipeline.index'))->assertInertia(fn (Assert $page) => $page
             ->where('leads', fn ($leads) => collect($leads)->countBy('status')->all() === ['new' => 20, 'won' => 2])
+            ->where('columnSize', 20)
             ->where('totals', ['new' => 23, 'contacted' => 0, 'conversation' => 0, 'meeting' => 0, 'proposal' => 0, 'won' => 2, 'lost' => 0])
         );
     });

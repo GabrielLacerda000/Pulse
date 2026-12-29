@@ -17,14 +17,19 @@ export function useLeadFilters(
     const url = options?.url ?? index.url();
     const only = options?.only ?? ['leads', 'filters'];
 
+    // PHP sends no filters as `[]`, whose `sort` is the array method.
+    const initial: LeadFilters = Array.isArray(initialFilters)
+        ? {}
+        : initialFilters;
+
     const filters = reactive<LeadFilters>({
-        search: initialFilters.search ?? '',
-        status: initialFilters.status ?? '',
-        category: initialFilters.category ?? '',
-        city: initialFilters.city ?? '',
-        phone: initialFilters.phone ?? '',
-        sort: initialFilters.sort ?? '',
-        direction: initialFilters.direction ?? '',
+        search: initial.search ?? '',
+        status: initial.status ?? '',
+        category: initial.category ?? '',
+        city: initial.city ?? '',
+        phone: initial.phone ?? '',
+        sort: initial.sort ?? '',
+        direction: initial.direction ?? '',
     });
 
     function applyFilters() {

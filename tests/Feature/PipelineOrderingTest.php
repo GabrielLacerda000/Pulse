@@ -78,9 +78,6 @@ test('editing notes or importing a duplicate leaves the order unchanged', functi
 });
 
 test('Leads that already existed are ordered by their latest recorded move, or else by their creation', function () {
-    $migration = require glob(database_path('migrations/*_add_status_changed_at_to_leads_table.php'))[0];
-    $migration->down();
-
     $lead = fn (string $name, string $createdAt): Lead => Lead::withoutEvents(fn () => Lead::factory()->create([
         'company_name' => $name,
         'status' => LeadStatus::CONTACTED,
@@ -102,7 +99,8 @@ test('Leads that already existed are ordered by their latest recorded move, or e
     $movedOnce = $lead('Movida uma vez', '2026-11-02 10:00:00');
     $history($movedOnce, LeadStatus::NEW, '2026-12-02 10:00:00');
 
-    $migration->up();
+    $backfill = require glob(database_path('migrations/*_backfill_status_changed_at_on_leads_table.php'))[0];
+    $backfill->up();
 
     expectBoardOrder(['Movida duas vezes', 'Nunca movida', 'Movida uma vez']);
     expectContactedCardOrder(['Movida duas vezes', 'Nunca movida', 'Movida uma vez']);

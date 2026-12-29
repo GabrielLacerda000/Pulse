@@ -15,21 +15,26 @@ import { index as leadMessageTemplates } from '@/routes/leads/message-templates'
 import { create as createMessageTemplate } from '@/routes/message-templates';
 import type { RenderedMessageTemplate } from '@/types';
 
-const props = withDefaults(
-    defineProps<{
+/**
+ * Templates come either with the page or, for a Lead, loaded when the menu
+ * opens. Exactly one of the two must be given.
+ */
+type TemplateSource =
+    | {
+          messageTemplates: RenderedMessageTemplate[];
+          leadId?: never;
+      }
+    | {
+          leadId: number;
+          messageTemplates?: never;
+      };
+
+const props = defineProps<
+    TemplateSource & {
         whatsappPhone: string | null;
-        /** Templates already sent with the page. */
-        messageTemplates?: RenderedMessageTemplate[];
-        /** Without them, this Lead's templates are loaded when the menu opens. */
-        leadId?: number;
         iconOnly?: boolean;
-    }>(),
-    {
-        messageTemplates: undefined,
-        leadId: undefined,
-        iconOnly: false,
-    },
-);
+    }
+>();
 
 const http = useHttp();
 const loadedTemplates = ref<RenderedMessageTemplate[] | null>(null);
@@ -40,11 +45,7 @@ const templates = computed(
 );
 
 async function loadTemplates(): Promise<void> {
-    if (
-        props.messageTemplates !== undefined ||
-        props.leadId === undefined ||
-        http.processing
-    ) {
+    if (props.leadId === undefined || http.processing) {
         return;
     }
 

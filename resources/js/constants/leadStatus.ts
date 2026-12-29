@@ -10,6 +10,11 @@ export const LEAD_STATUS_ORDER: LeadStatus[] = [
     'lost',
 ];
 
+/** Winning or losing a Lead closes it, which ends its Cadence. */
+export function isClosedStatus(status: LeadStatus): boolean {
+    return status === 'won' || status === 'lost';
+}
+
 export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
     new: 'Novo',
     contacted: 'Contatado',

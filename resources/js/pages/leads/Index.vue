@@ -228,7 +228,7 @@ defineOptions({
                 <div class="flex items-center justify-end">
                     <LeadMessageTemplateSelector
                         :whatsapp-phone="lead.whatsapp_phone"
-                        :message-templates="lead.message_templates"
+                        :message-templates="lead.message_templates ?? []"
                         icon-only
                     />
                     <IconButton as-child label="Visualizar">

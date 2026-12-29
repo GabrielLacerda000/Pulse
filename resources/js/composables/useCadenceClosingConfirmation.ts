@@ -1,4 +1,5 @@
 import { shallowRef } from 'vue';
+import { isClosedStatus } from '@/constants/leadStatus';
 import type { Lead, LeadStatus } from '@/types';
 
 export type StatusMove = {
@@ -26,9 +27,7 @@ export function useCadenceClosingConfirmation({
     const pendingMove = shallowRef<StatusMove | null>(null);
 
     function requestMove(lead: MovedLead, status: LeadStatus): void {
-        const closes = status === 'won' || status === 'lost';
-
-        if (!closes || !lead.has_active_cadence) {
+        if (!isClosedStatus(status) || !lead.has_active_cadence) {
             apply(lead.id, status);
 
             return;

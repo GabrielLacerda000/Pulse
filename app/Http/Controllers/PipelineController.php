@@ -17,7 +17,8 @@ class PipelineController extends Controller
     private const LOADED_HEADER = 'X-Pipeline-Loaded';
 
     /**
-     * Display the pipeline Kanban board.
+     * Display the pipeline Kanban board. Its props are closures so that a partial
+     * reload evaluates only what it asks for.
      */
     public function index(Request $request): Response
     {
@@ -30,12 +31,12 @@ class PipelineController extends Controller
             ->filterCity($filters['city'] ?? null)
             ->filterPhone($filters['phone'] ?? null);
 
-        // Closures so that a partial reload evaluates only what it asks for.
         return Inertia::render('pipeline/Index', [
             'leads' => fn (): Collection => $this->columnCards($query, $this->loadedCounts($request)),
             'totals' => fn (): array => $this->columnTotals($query),
             'filters' => $filters,
             'filterOptions' => fn (): array => Lead::filterOptions(),
+            'columnSize' => self::COLUMN_SIZE,
         ]);
     }
 
@@ -53,8 +54,7 @@ class PipelineController extends Controller
         foreach (LeadStatus::cases() as $status) {
             $cards->push(...(clone $query)
                 ->where('status', $status)
-                ->latest('status_changed_at')
-                ->latest('id')
+                ->boardOrder()
                 ->limit(max(self::COLUMN_SIZE, $loaded[$status->value] ?? 0))
                 ->withExists('activeCadence as has_active_cadence')
                 ->get());

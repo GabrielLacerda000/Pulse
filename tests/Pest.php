@@ -1,8 +1,11 @@
 <?php
 
 use App\Ai\Agents\ConversationAgent;
+use App\Models\LeadStatusChange;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
@@ -53,6 +56,25 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * Makes the next write of the status history find the database locked, once,
+ * losing what its transaction wrote. Laravel leaves that to the outermost
+ * transaction, which in a test is never the one that failed.
+ */
+function lockNextStatusHistoryWrite(): void
+{
+    $isLocked = true;
+
+    LeadStatusChange::creating(function () use (&$isLocked): void {
+        if ($isLocked) {
+            $isLocked = false;
+            DB::unprepared('ROLLBACK TO SAVEPOINT trans'.DB::transactionLevel());
+
+            throw new QueryException('sqlite', 'insert into "lead_status_changes" ...', [], new PDOException('database is locked'));
+        }
+    });
 }
 
 /**

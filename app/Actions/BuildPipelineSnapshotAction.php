@@ -31,7 +31,7 @@ final class BuildPipelineSnapshotAction
         return array_map(function (LeadStatus $status) use ($userId): array {
             $query = Lead::query()->where('user_id', $userId)->where('status', $status);
             $total = (clone $query)->count();
-            $leads = $query->latest('status_changed_at')->latest('id')->limit(self::LEADS_PER_COLUMN)->get();
+            $leads = $query->boardOrder()->limit(self::LEADS_PER_COLUMN)->get();
             $latestMessages = $this->latestMessages($leads->modelKeys());
 
             return [
