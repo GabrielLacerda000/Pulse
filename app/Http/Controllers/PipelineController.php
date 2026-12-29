@@ -26,7 +26,8 @@ class PipelineController extends Controller
                 ->filterCategory($filters['category'] ?? null)
                 ->filterCity($filters['city'] ?? null)
                 ->filterPhone($filters['phone'] ?? null)
-                ->latest()
+                ->latest('status_changed_at')
+                ->latest('id')
                 ->get()
                 ->each(fn (Lead $lead) => $lead->setAttribute('message_templates', $action->executeAllFor($lead, $templates))),
             'filters' => $filters,

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * The open stages of the pipeline, each with its count and latest moved Leads.
+ * The open stages of the pipeline, each with its count and last moved Leads.
  */
 final class BuildPipelineSnapshotAction
 {
@@ -29,7 +29,7 @@ final class BuildPipelineSnapshotAction
         return array_map(function (LeadStatus $status) use ($userId): array {
             $query = Lead::query()->where('user_id', $userId)->where('status', $status);
             $total = (clone $query)->count();
-            $leads = $query->latest('updated_at')->latest('id')->limit(self::LEADS_PER_COLUMN)->get();
+            $leads = $query->latest('status_changed_at')->latest('id')->limit(self::LEADS_PER_COLUMN)->get();
             $latestMessages = $this->latestMessages($leads->modelKeys());
 
             return [
