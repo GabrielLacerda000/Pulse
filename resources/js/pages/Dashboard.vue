@@ -4,19 +4,30 @@ import type {
     ReloadOptions,
     RequestPayload,
 } from '@inertiajs/core';
-import { Head, router, usePage, usePoll } from '@inertiajs/vue3';
+import { Head, Link, router, usePage, usePoll } from '@inertiajs/vue3';
+import { BellRing, Plus } from '@lucide/vue';
 import { computed } from 'vue';
 import DashboardAttentionRequests from '@/components/dashboard/DashboardAttentionRequests.vue';
 import DashboardFailedFollowUps from '@/components/dashboard/DashboardFailedFollowUps.vue';
 import DashboardFollowUps from '@/components/dashboard/DashboardFollowUps.vue';
+import DashboardFunnel from '@/components/dashboard/DashboardFunnel.vue';
+import DashboardLeadChart from '@/components/dashboard/DashboardLeadChart.vue';
+import DashboardMetrics from '@/components/dashboard/DashboardMetrics.vue';
 import DashboardPendingSuggestions from '@/components/dashboard/DashboardPendingSuggestions.vue';
+import DashboardPipeline from '@/components/dashboard/DashboardPipeline.vue';
+import DashboardRecentActivity from '@/components/dashboard/DashboardRecentActivity.vue';
 import DashboardRunningSend from '@/components/dashboard/DashboardRunningSend.vue';
 import DashboardStalledConversations from '@/components/dashboard/DashboardStalledConversations.vue';
 import DashboardWhatsAppStatus from '@/components/dashboard/DashboardWhatsAppStatus.vue';
 import PageFrame from '@/components/PageFrame.vue';
+import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
+import { create as createLead } from '@/routes/leads';
 import type {
     ConversationListItem,
+    DashboardActivity,
+    DashboardOverview,
+    DashboardPipelineColumn,
     DueFollowUp,
     FailedFollowUp,
     Paginated,
@@ -26,6 +37,10 @@ import type {
 } from '@/types';
 
 const props = defineProps<{
+    period: number;
+    overview: DashboardOverview;
+    recentActivity: DashboardActivity[];
+    pipeline: DashboardPipelineColumn[];
     attentionRequests: Paginated<ConversationListItem>;
     suggestions: Paginated<PendingSuggestion>;
     followUps: DueFollowUp[];
@@ -37,6 +52,8 @@ const props = defineProps<{
 }>();
 
 const page = usePage();
+
+const periods = [7, 30, 90];
 
 const breadcrumbs = [{ title: 'Dashboard', href: dashboard() }];
 
@@ -70,25 +87,36 @@ type PaginatedList = keyof typeof pageNames;
 
 const paginatedLists = Object.keys(pageNames) as PaginatedList[];
 
-// Pages asked for and not yet shown, by query parameter.
-let turningPages: Record<string, number> = {};
+// What the period and the lists are refreshed and turned with.
+const reloadedProps = [
+    ...paginatedLists,
+    'period',
+    'overview',
+    'recentActivity',
+    'pipeline',
+];
+
+// Pages and period asked for and not yet shown, by query parameter.
+let turning: Record<string, number> = {};
 
 // Cancels each refresh and page turn still unanswered.
 const unanswered = new Set<() => void>();
 
 /**
- * The pages on screen, and over them those being turned to. Every request names
- * them, so none depends on the URL, which a late WhatsApp status can set back.
+ * The period and pages on screen, and over them those being turned to. Every
+ * request names them, so none depends on the URL, which a late WhatsApp status
+ * can set back.
  */
 function pagesAsked(): RequestPayload {
     return {
+        period: props.period,
         ...Object.fromEntries(
             paginatedLists.map((list) => [
                 pageNames[list],
                 props[list].current_page,
             ]),
         ),
-        ...turningPages,
+        ...turning,
     };
 }
 
@@ -110,6 +138,10 @@ function cancellable(onFinish?: (visit: ActiveVisit) => void) {
 
 usePoll(10000, (): ReloadOptions => ({
     only: [
+        'period',
+        'overview',
+        'recentActivity',
+        'pipeline',
         'attentionRequests',
         'suggestions',
         'followUps',
@@ -123,25 +155,29 @@ usePoll(10000, (): ReloadOptions => ({
 }));
 
 /**
- * A request still unanswered asks for the old page and would bring it back, so
- * refreshes and turns are cancelled. A cancelled turn is carried by this one.
- * The deferred WhatsApp status is left to arrive.
+ * A request still unanswered asks for the old page or period and would bring it
+ * back, so refreshes and turns are cancelled. A cancelled turn is carried by
+ * this one. The deferred WhatsApp status is left to arrive.
  */
-function turnPage(list: PaginatedList, number: number) {
-    turningPages[pageNames[list]] = number;
+function turnTo(parameter: string, value: number) {
+    turning[parameter] = value;
 
     unanswered.forEach((cancel) => cancel());
 
     router.reload<RequestPayload>({
         data: pagesAsked(),
-        only: paginatedLists,
+        only: reloadedProps,
         ...cancellable((visit) => {
             // Shown or failed, the turn is over. Only a cancelled one is carried.
             if (!visit.cancelled && !visit.interrupted) {
-                turningPages = {};
+                turning = {};
             }
         }),
     });
+}
+
+function turnPage(list: PaginatedList, number: number) {
+    turnTo(pageNames[list], number);
 }
 </script>
 
@@ -150,9 +186,85 @@ function turnPage(list: PaginatedList, number: number) {
 
     <PageFrame
         :breadcrumbs="breadcrumbs"
-        title="Dashboard"
-        description="O que precisa de você agora"
+        title="Visão geral"
+        description="Acompanhe o desempenho comercial da sua empresa"
+        body-class="max-w-[1400px]"
     >
+        <template #actions>
+            <div
+                class="flex rounded-full border bg-card p-1"
+                role="group"
+                aria-label="Período"
+            >
+                <Button
+                    v-for="days in periods"
+                    :key="days"
+                    size="sm"
+                    :variant="days === period ? 'default' : 'ghost'"
+                    :aria-pressed="days === period"
+                    @click="turnTo('period', days)"
+                >
+                    {{ days }} dias
+                </Button>
+            </div>
+            <Button as-child>
+                <Link :href="createLead()">
+                    <Plus aria-hidden="true" />
+                    Novo lead
+                </Link>
+            </Button>
+        </template>
+
+        <a
+            v-if="attentionRequests.total > 0"
+            href="#precisa-de-voce"
+            class="flex items-center gap-2.5 rounded-md bg-attention-soft px-3.5 py-3 text-sm font-semibold text-attention hover:underline"
+        >
+            <BellRing class="size-5 shrink-0" aria-hidden="true" />
+            {{
+                attentionRequests.total === 1
+                    ? '1 conversa precisa de você'
+                    : `${attentionRequests.total} conversas precisam de você`
+            }}
+        </a>
+
+        <DashboardMetrics :metrics="overview.metrics" :period="period" />
+
+        <div class="grid gap-2 lg:grid-cols-2 xl:grid-cols-4">
+            <section
+                class="flex flex-col gap-3 rounded-lg border bg-card p-4 lg:col-span-2"
+            >
+                <header>
+                    <h2 class="text-base font-semibold">Evolução de leads</h2>
+                    <p class="text-sm text-muted-foreground">
+                        Novos leads e primeiros contatos por dia
+                    </p>
+                </header>
+                <DashboardLeadChart :series="overview.series" />
+            </section>
+
+            <section class="flex flex-col gap-4 rounded-lg border bg-card p-4">
+                <header>
+                    <h2 class="text-base font-semibold">Resumo de conversão</h2>
+                    <p class="text-sm text-muted-foreground">Situação atual</p>
+                </header>
+                <DashboardFunnel :funnel="overview.funnel" />
+            </section>
+
+            <section class="flex flex-col gap-4 rounded-lg border bg-card p-4">
+                <h2 class="text-base font-semibold">Atividade recente</h2>
+                <DashboardRecentActivity :activities="recentActivity" />
+            </section>
+        </div>
+
+        <DashboardPipeline :columns="pipeline" />
+
+        <h2
+            id="precisa-de-voce"
+            class="mt-4 text-[22px] leading-7 font-[650] tracking-tight"
+        >
+            O que precisa de você
+        </h2>
         <dl
             class="grid grid-cols-2 gap-y-4 border-y py-4 lg:grid-cols-4"
             aria-label="Resumo"

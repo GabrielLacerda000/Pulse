@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
@@ -45,6 +46,11 @@ class Lead extends Model
             }
         });
 
+        // The history starts with the status the Lead was created in.
+        static::created(function (Lead $lead): void {
+            $lead->recordStatusChange(null);
+        });
+
         // Here so that every way of moving a Lead through the pipeline counts.
         static::updating(function (Lead $lead): void {
             if ($lead->isDirty('status') && $lead->status !== LeadStatus::LOST) {
@@ -53,10 +59,32 @@ class Lead extends Model
         });
 
         static::updated(function (Lead $lead): void {
+            if ($lead->wasChanged('status')) {
+                $lead->recordStatusChange($lead->getRawOriginal('status'));
+            }
+
             if ($lead->wasChanged('status') && $lead->status->isClosed()) {
                 app(EndCadenceAction::class)->execute([$lead->id], CadenceStatus::CLOSED);
             }
         });
+    }
+
+    private function recordStatusChange(?string $from): void
+    {
+        $this->statusChanges()->create([
+            'from_status' => $from,
+            // Unset on a Lead created with the column default.
+            'to_status' => $this->getAttributes()['status'] ?? LeadStatus::NEW,
+            'changed_at' => now(),
+        ]);
+    }
+
+    /**
+     * @return HasMany<LeadStatusChange, $this>
+     */
+    public function statusChanges(): HasMany
+    {
+        return $this->hasMany(LeadStatusChange::class);
     }
 
     /**

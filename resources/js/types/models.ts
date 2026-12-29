@@ -350,3 +350,43 @@ export type CompanyKnowledge = {
     maxCharacters: number;
     maxPdfKilobytes: number;
 };
+
+export type DashboardMetric = {
+    value: number;
+    previous: number | null;
+};
+
+export type DashboardOverview = {
+    metrics: {
+        total: DashboardMetric;
+        new: DashboardMetric;
+        negotiating: DashboardMetric;
+        conversion: DashboardMetric;
+    };
+    series: { date: string; new: number; contacted: number }[];
+    funnel: {
+        new: number;
+        contacted: number;
+        negotiating: number;
+        won: number;
+    };
+};
+
+export type DashboardActivity = {
+    type: 'lead_created' | 'message_sent' | 'reply_received';
+    lead_id: number;
+    company_name: string;
+    occurred_at: string;
+};
+
+export type DashboardPipelineColumn = {
+    status: LeadStatus;
+    total: number;
+    leads: {
+        id: number;
+        company_name: string;
+        detail: string | null;
+        direction: 'inbound' | 'outbound' | null;
+        last_activity_at: string;
+    }[];
+};
