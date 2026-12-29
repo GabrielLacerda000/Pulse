@@ -1,9 +1,11 @@
 <?php
 
 use App\Enums\LeadStatus;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Lead;
 use App\Models\MessageTemplate;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 test('guests are redirected to the login page', function () {
     $response = $this->get(route('pipeline.index'));
@@ -129,5 +131,25 @@ describe('as an authenticated user', function () {
         $response = $this->get(route('pipeline.index'));
 
         $response->assertInertia(fn ($page) => $page->has('leads', 1));
+    });
+
+    test('reloading only the leads after a move or a filter does not evaluate the filter options', function () {
+        Lead::factory()->create(['city' => 'Recife']);
+
+        DB::enableQueryLog();
+
+        $response = $this->get(route('pipeline.index'), [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+            'X-Inertia-Partial-Component' => 'pipeline/Index',
+            'X-Inertia-Partial-Data' => 'leads',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonCount(1, 'props.leads')
+            ->assertJsonMissingPath('props.filterOptions');
+
+        expect(collect(DB::getQueryLog())->pluck('query')->filter(fn (string $query) => str_contains($query, 'distinct')))
+            ->toBeEmpty();
     });
 });
