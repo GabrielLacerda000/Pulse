@@ -32,6 +32,17 @@ class Lead extends Model
     use HasFactory;
 
     /**
+     * The model events below write the status history and end the Cadence, so
+     * the save and everything they write are committed together or not at all.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    public function save(array $options = []): bool
+    {
+        return $this->getConnection()->transaction(fn (): bool => parent::save($options));
+    }
+
+    /**
      * The "booted" method of the model.
      */
     protected static function booted(): void

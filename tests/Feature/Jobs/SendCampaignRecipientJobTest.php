@@ -463,7 +463,7 @@ test('a lead status write that fails does not stop the campaign chain', function
     $this->channel->shouldHaveReceived('error')->once()->withArgs(
         fn (string $event, array $context) => $event === 'campaign.recipient.lead_status_write_failed'
             && $context['campaign_recipient_id'] === $recipient->id
-            && $context['exception'] instanceof QueryException
+            && $context['exception'] instanceof PDOException
     );
 });
 
