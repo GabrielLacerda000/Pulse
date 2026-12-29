@@ -25,7 +25,8 @@ class PipelineController extends Controller
                 ->filterCategory($filters['category'] ?? null)
                 ->filterCity($filters['city'] ?? null)
                 ->filterPhone($filters['phone'] ?? null)
-                ->latest()
+                ->latest('status_changed_at')
+                ->latest('id')
                 ->get(),
             'filters' => $filters,
             'filterOptions' => fn (): array => Lead::filterOptions(),

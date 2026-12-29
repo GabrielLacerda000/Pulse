@@ -8,6 +8,7 @@ use App\Enums\CadenceStatus;
 use App\Enums\LeadStatus;
 use App\Enums\LostReason;
 use App\Models\Scopes\LeadOwnerScope;
+use Carbon\CarbonImmutable;
 use Database\Factories\LeadFactory;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\Auth;
  * @property int $user_id
  * @property LeadStatus $status
  * @property LostReason|null $lost_reason
+ * @property CarbonImmutable|null $status_changed_at When the Lead entered its status. Orders the pipeline boards.
  * @property-read string|null $whatsapp_phone
  * @property string|null $normalized_phone Kept in step with `phone` on every save.
  */
@@ -49,6 +51,7 @@ class Lead extends Model
     {
         static::creating(function (Lead $lead): void {
             $lead->user_id ??= (int) Auth::id();
+            $lead->status_changed_at ??= now();
         });
 
         static::saving(function (Lead $lead): void {
@@ -64,6 +67,10 @@ class Lead extends Model
 
         // Here so that every way of moving a Lead through the pipeline counts.
         static::updating(function (Lead $lead): void {
+            if ($lead->isDirty('status')) {
+                $lead->status_changed_at = now();
+            }
+
             if ($lead->isDirty('status') && $lead->status !== LeadStatus::LOST) {
                 $lead->lost_reason = null;
             }
@@ -147,6 +154,7 @@ class Lead extends Model
         return [
             'status' => LeadStatus::class,
             'lost_reason' => LostReason::class,
+            'status_changed_at' => 'datetime',
             'has_website' => 'boolean',
             'has_instagram' => 'boolean',
             'likely_whatsapp' => 'boolean',
