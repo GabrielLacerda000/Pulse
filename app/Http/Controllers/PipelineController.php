@@ -27,6 +27,7 @@ class PipelineController extends Controller
                 ->filterPhone($filters['phone'] ?? null)
                 ->latest('status_changed_at')
                 ->latest('id')
+                ->withExists('activeCadence as has_active_cadence')
                 ->get(),
             'filters' => $filters,
             'filterOptions' => fn (): array => Lead::filterOptions(),
