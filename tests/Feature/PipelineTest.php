@@ -30,26 +30,14 @@ describe('as an authenticated user', function () {
         );
     });
 
-    test('pipeline index exposes the user\'s message templates rendered for each lead', function () {
-        Lead::factory()->create(['company_name' => 'Padaria do João', 'city' => 'Recife']);
-        $template = MessageTemplate::factory()->create(['name' => 'Primeiro contato', 'content' => 'Olá {nome}, tudo bem em {cidade}?']);
-
-        $response = $this->get(route('pipeline.index'));
-
-        $response->assertInertia(fn ($page) => $page
-            ->where('leads.0.message_templates.0.id', $template->id)
-            ->where('leads.0.message_templates.0.name', 'Primeiro contato')
-            ->where('leads.0.message_templates.0.renderedContent', 'Olá Padaria do João, tudo bem em Recife?')
-        );
-    });
-
-    test('pipeline index exposes an empty message templates list for a lead when the user has no templates', function () {
+    test('pipeline index does not carry rendered message templates', function () {
         Lead::factory()->create();
+        MessageTemplate::factory()->create();
 
         $response = $this->get(route('pipeline.index'));
 
         $response->assertInertia(fn ($page) => $page
-            ->where('leads.0.message_templates', [])
+            ->missing('leads.0.message_templates')
         );
     });
 
@@ -133,7 +121,7 @@ describe('as an authenticated user', function () {
         $response->assertInertia(fn ($page) => $page->has('leads', 1));
     });
 
-    test('reloading only the leads after a move or a filter does not evaluate the filter options', function () {
+    test('reloading only the leads after a move or a filter does not evaluate the templates or the filter options', function () {
         Lead::factory()->create(['city' => 'Recife']);
 
         DB::enableQueryLog();
@@ -149,7 +137,7 @@ describe('as an authenticated user', function () {
             ->assertJsonCount(1, 'props.leads')
             ->assertJsonMissingPath('props.filterOptions');
 
-        expect(collect(DB::getQueryLog())->pluck('query')->filter(fn (string $query) => str_contains($query, 'distinct')))
+        expect(collect(DB::getQueryLog())->pluck('query')->filter(fn (string $query) => str_contains($query, 'distinct') || str_contains($query, 'message_templates')))
             ->toBeEmpty();
     });
 });

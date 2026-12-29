@@ -12,6 +12,8 @@ use App\Models\CampaignMessage;
 use App\Models\CampaignRecipient;
 use App\Models\Conversation;
 use App\Models\Lead;
+use App\Models\LeadCadence;
+use App\Models\LeadStatusChange;
 use App\Models\Message;
 use App\Models\User;
 use App\Services\PulseWppClient;
@@ -303,6 +305,7 @@ describe('pipeline', function () {
             'next_follow_up_on' => null,
             'can_add' => false,
         ]);
+        expect($lead->statusChanges()->where('to_status', $status)->where('from_status', LeadStatus::CONTACTED)->count())->toBe(1);
     })->with([LeadStatus::WON, LeadStatus::LOST]);
 
     test('other pipeline moves keep the Cadence', function () {
@@ -312,6 +315,31 @@ describe('pipeline', function () {
         $this->patch(route('leads.status.update', $lead), ['status' => LeadStatus::MEETING->value]);
 
         expect(shownCadence($lead)['status'])->toBe(CadenceStatus::ACTIVE->value);
+    });
+
+    test('a move whose history cannot be written is not saved', function () {
+        $lead = cadenceLead(['status' => LeadStatus::MEETING]);
+        LeadStatusChange::creating(fn () => throw new RuntimeException('history unavailable'));
+
+        $this->patch(route('leads.status.update', $lead), ['status' => LeadStatus::PROPOSAL->value])
+            ->assertServerError();
+
+        expect($lead->fresh()->status)->toBe(LeadStatus::MEETING);
+    });
+
+    test('a move that cannot end the Cadence is not saved', function () {
+        $lead = cadenceLead();
+        replyFromPulse($lead);
+        $history = $lead->statusChanges()->get()->toArray();
+        $status = $lead->fresh()->status;
+        LeadCadence::updating(fn () => throw new RuntimeException('cadence unavailable'));
+
+        $this->patch(route('leads.status.update', $lead), ['status' => LeadStatus::WON->value])
+            ->assertServerError();
+
+        expect($lead->fresh()->status)->toBe($status)
+            ->and($lead->statusChanges()->get()->toArray())->toBe($history)
+            ->and(shownCadence($lead)['status'])->toBe(CadenceStatus::ACTIVE->value);
     });
 });
 
