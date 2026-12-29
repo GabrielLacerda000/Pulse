@@ -6,7 +6,7 @@ import { toast } from 'vue-sonner';
 import LeadsFilterBar from '@/components/leads/LeadsFilterBar.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import PipelineColumn from '@/components/pipeline/PipelineColumn.vue';
-import { useLeadFilters } from '@/composables/useLeadFilters';
+import { toQueryParams, useLeadFilters } from '@/composables/useLeadFilters';
 import { LEAD_STATUS_ORDER } from '@/constants/leadStatus';
 import { dashboard } from '@/routes';
 import { update as updateLeadStatus } from '@/routes/leads/status';
@@ -15,13 +15,14 @@ import type { Lead, LeadFilterOptions, LeadFilters, LeadStatus } from '@/types';
 
 const props = defineProps<{
     leads: Lead[];
+    totals: Record<LeadStatus, number>;
     filters: LeadFilters;
     filterOptions: LeadFilterOptions;
 }>();
 
 const { filters } = useLeadFilters(props.filters, {
     url: pipelineIndex().url,
-    only: ['leads', 'filters'],
+    only: ['leads', 'totals', 'filters'],
 });
 
 const breadcrumbs = [
@@ -32,6 +33,8 @@ const breadcrumbs = [
 defineOptions({
     layout: { panels: true },
 });
+
+const COLUMN_SIZE = 20;
 
 function groupLeadsByStatus(leads: Lead[]): Record<LeadStatus, Lead[]> {
     return Object.fromEntries(
@@ -53,14 +56,30 @@ watch(
     },
 );
 
-function moveToTop(leads: Lead[], id: number, status: LeadStatus): Lead[] {
+// The moved card goes to the top of its new column, and both totals follow it.
+function moveOnBoard(
+    leads: Lead[],
+    totals: Record<LeadStatus, number>,
+    id: number,
+    status: LeadStatus,
+): { leads: Lead[]; totals: Record<LeadStatus, number> } | undefined {
     const moved = leads.find((lead) => lead.id === id);
 
-    if (!moved) {
-        return leads;
+    if (!moved || moved.status === status) {
+        return;
     }
 
-    return [{ ...moved, status }, ...leads.filter((lead) => lead.id !== id)];
+    return {
+        leads: [
+            { ...moved, status },
+            ...leads.filter((lead) => lead.id !== id),
+        ],
+        totals: {
+            ...totals,
+            [moved.status]: totals[moved.status] - 1,
+            [status]: totals[status] + 1,
+        },
+    };
 }
 
 const scrollContainer = ref<HTMLElement | null>(null);
@@ -97,35 +116,84 @@ function endDragScroll(): void {
 }
 
 const MOVE_FAILED_MESSAGE = 'Não foi possível mover o lead. Tente novamente.';
-const RESYNC_FAILED_MESSAGE =
+const REFRESH_FAILED_MESSAGE =
     'Não foi possível atualizar o pipeline. Recarregue a página.';
 
-let pendingMoves = 0;
-let movesOverlapped = false;
-let cancelResync: (() => void) | null = null;
+// How many cards each column has been grown to. Sent with every request that
+// answers with the board, so that the answer drops none of them. It only grows
+// while the filters stay the same, and a column starts again with them.
+let loadedByStatus: Partial<Record<LeadStatus, number>> = {};
 
-// Overlapping moves can be answered out of order, so an older answer may be the
-// last one applied. Once they all finish, ask the server what it really stored.
-function resyncLeads(): void {
-    router.reload({
-        only: ['leads'],
+let pendingMoves = 0;
+let isStale = false;
+let cancelRefresh: (() => void) | null = null;
+
+function loadedHeaders(): Record<string, string> {
+    return { 'X-Pipeline-Loaded': JSON.stringify(loadedByStatus) };
+}
+
+function cardCount(status: LeadStatus): number {
+    return props.leads.filter((lead) => lead.status === status).length;
+}
+
+function growColumn(status: LeadStatus, size: number): void {
+    loadedByStatus[status] = Math.max(loadedByStatus[status] ?? 0, size);
+}
+
+// Asks for the board as the filters and the loaded columns now stand. Only the
+// latest request matters, so it replaces any still in flight.
+function refreshBoard(): void {
+    cancelRefresh?.();
+
+    router.get(pipelineIndex().url, toQueryParams(filters), {
+        only: ['leads', 'totals'],
+        headers: loadedHeaders(),
+        async: true,
+        replace: true,
+        preserveScroll: true,
+        preserveState: true,
         onCancelToken: (token) => {
-            cancelResync = token.cancel;
+            cancelRefresh = token.cancel;
         },
         onHttpException: () => {
-            toast.error(RESYNC_FAILED_MESSAGE);
+            toast.error(REFRESH_FAILED_MESSAGE);
 
             return false;
         },
         onNetworkError: () => {
-            toast.error(RESYNC_FAILED_MESSAGE);
+            toast.error(REFRESH_FAILED_MESSAGE);
 
             return false;
         },
         onFinish: () => {
-            cancelResync = null;
+            cancelRefresh = null;
         },
     });
+}
+
+watch(
+    () => JSON.stringify(toQueryParams(filters)),
+    () => {
+        loadedByStatus = {};
+        cancelRefresh?.();
+
+        // The answer to a move still being saved carries the earlier filters.
+        isStale ||= pendingMoves > 0;
+    },
+);
+
+function handleLoadMore(status: LeadStatus): void {
+    growColumn(status, cardCount(status) + COLUMN_SIZE);
+
+    // While a move is being saved, Inertia keeps the cards on screen over any
+    // other answer, so the board is asked for once the moves are done.
+    if (pendingMoves > 0) {
+        isStale = true;
+
+        return;
+    }
+
+    refreshBoard();
 }
 
 function reportFailedMove(): false {
@@ -142,30 +210,46 @@ function handleLeadDropped(newStatus: LeadStatus, event: SortableEvent): void {
         return;
     }
 
-    // A resync still in flight would answer with what was stored before this move.
-    movesOverlapped ||= pendingMoves > 0 || cancelResync !== null;
-    cancelResync?.();
+    LEAD_STATUS_ORDER.forEach((status) =>
+        growColumn(status, cardCount(status)),
+    );
+    growColumn(newStatus, cardCount(newStatus) + 1);
+
+    // Overlapping moves can be answered out of order, a request still in flight
+    // would answer with what was stored before this move, and filters not yet
+    // answered mean this move's answer carries the earlier ones.
+    isStale ||=
+        pendingMoves > 0 ||
+        cancelRefresh !== null ||
+        JSON.stringify(toQueryParams(props.filters)) !==
+            JSON.stringify(toQueryParams(filters));
+    cancelRefresh?.();
     pendingMoves++;
 
     router.patch(
         updateLeadStatus(leadId).url,
         { status: newStatus },
         {
-            only: ['leads'],
+            only: ['leads', 'totals'],
+            headers: loadedHeaders(),
             preserveScroll: true,
             preserveState: true,
-            optimistic: (page) => ({
-                leads: moveToTop(page.leads as Lead[], leadId, newStatus),
-            }),
+            optimistic: (page) =>
+                moveOnBoard(
+                    page.leads as Lead[],
+                    page.totals as Record<LeadStatus, number>,
+                    leadId,
+                    newStatus,
+                ),
             onError: reportFailedMove,
             onHttpException: reportFailedMove,
             onNetworkError: reportFailedMove,
             onFinish: () => {
                 pendingMoves--;
 
-                if (pendingMoves === 0 && movesOverlapped) {
-                    movesOverlapped = false;
-                    resyncLeads();
+                if (pendingMoves === 0 && isStale) {
+                    isStale = false;
+                    refreshBoard();
                 }
             },
         },
@@ -207,6 +291,8 @@ function handleLeadDropped(newStatus: LeadStatus, event: SortableEvent): void {
                 :key="status"
                 :status="status"
                 v-model="leadsByStatus[status]"
+                :total="totals[status]"
+                @load-more="handleLoadMore(status)"
                 @lead-dropped="(event) => handleLeadDropped(status, event)"
             />
         </div>

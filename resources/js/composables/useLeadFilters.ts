@@ -4,7 +4,7 @@ import { reactive, watch } from 'vue';
 import { index } from '@/routes/leads';
 import type { LeadFilters, LeadSortColumn } from '@/types';
 
-function toQueryParams(filters: LeadFilters): Record<string, string> {
+export function toQueryParams(filters: LeadFilters): Record<string, string> {
     return Object.fromEntries(
         Object.entries(filters).filter(([, value]) => !!value),
     ) as Record<string, string>;
