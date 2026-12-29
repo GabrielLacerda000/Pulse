@@ -2,6 +2,7 @@
 
 use App\Enums\LeadStatus;
 use App\Enums\MessageDirection;
+use App\Enums\MessageStatus;
 use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\LeadStatusChange;
@@ -17,16 +18,21 @@ beforeEach(function () {
     $this->travelTo('2026-12-07 15:00:00');
 });
 
-function messageTo(Lead $lead, MessageDirection $direction, string $sentAt): Message
+/**
+ * As production stores them: only what is sent to a Lead carries it, a reply is
+ * reached through its Conversation.
+ */
+function messageTo(Lead $lead, MessageDirection $direction, string $sentAt, array $attributes = []): Message
 {
     $conversation = Conversation::query()->where('lead_id', $lead->id)->first()
         ?? Conversation::factory()->create(['lead_id' => $lead->id]);
 
     return Message::factory()->create([
         'conversation_id' => $conversation->id,
-        'lead_id' => $lead->id,
+        'lead_id' => $direction === MessageDirection::OUTBOUND ? $lead->id : null,
         'direction' => $direction,
         'sent_at' => $sentAt,
+        ...$attributes,
     ]);
 }
 
@@ -127,4 +133,22 @@ test('shows up to 4 Leads in each open stage', function () {
         ->has('pipeline.0.leads', 4)
         ->where('pipeline.0.leads.0.direction', null)
         ->where('pipeline.2.leads.0.direction', 'inbound'));
+});
+
+test('does not show a failed send as a message sent', function () {
+    $lead = Lead::factory()->create();
+    messageTo($lead, MessageDirection::OUTBOUND, '2026-12-07 14:00:00', ['status' => MessageStatus::FAILED]);
+
+    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->where('pipeline.0.leads.0.direction', null));
+});
+
+test('does not show an automated greeting as a reply', function () {
+    $lead = Lead::factory()->create();
+    messageTo($lead, MessageDirection::OUTBOUND, '2026-12-07 11:00:00');
+    messageTo($lead, MessageDirection::INBOUND, '2026-12-07 12:00:00', ['is_automated_greeting' => true]);
+
+    $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+        ->where('pipeline.0.leads.0.direction', 'outbound')
+        ->where('pipeline.0.leads.0.last_activity_at', '2026-12-07T11:00:00+00:00'));
 });
