@@ -116,6 +116,16 @@ class Message extends Model
     }
 
     /**
+     * The Lead the message was sent to. Several can share the Conversation's number.
+     *
+     * @return BelongsTo<Lead, $this>
+     */
+    public function lead(): BelongsTo
+    {
+        return $this->belongsTo(Lead::class);
+    }
+
+    /**
      * @return Attribute<string|null, never>
      */
     protected function mediaLabel(): Attribute
