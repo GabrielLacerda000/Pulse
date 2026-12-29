@@ -607,7 +607,6 @@ A arquitetura deverá evitar dependências específicas de SQLite que dificultem
 
 uso de actions para logica
 controllers finos
-guilines no arquivo CODE_GUIDELINES.md
 
 
 ---

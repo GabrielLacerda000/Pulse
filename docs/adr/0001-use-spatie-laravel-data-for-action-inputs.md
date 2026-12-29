@@ -7,9 +7,8 @@ Accepted
 ## Context
 
 `CreateLeadAction::execute()` originally took an untyped `array $data` built
-from `StoreLeadRequest::validated()`. This is the shape BACK_GUIDILINES.md
-recommends for simple cases, but it has a real cost as soon as an Action's
-input has known, fixed fields:
+from `StoreLeadRequest::validated()`. A raw array is enough for simple cases,
+but it has a real cost as soon as an Action's input has known, fixed fields:
 
 - Nothing documents or enforces which keys `$data` must contain — that
   contract only lives in the Form Request's `rules()`, which the Action
@@ -43,8 +42,8 @@ Actions that take a fixed set of known fields receive a `spatie/laravel-data`
 
 This does **not** apply retroactively to every array in the codebase — only
 to Action inputs, and only where the input has a known, fixed shape worth
-naming. `BACK_GUIDILINES.md` §5's guidance on not creating an Action for a
-plain `$lead->update($data)` still holds independently of this decision.
+naming. Not creating an Action for a plain `$lead->update($data)` still holds
+independently of this decision.
 
 ## Consequences
 

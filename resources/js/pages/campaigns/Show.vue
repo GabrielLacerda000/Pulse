@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import CampaignProgressBar from '@/components/campaigns/CampaignProgressBar.vue';
 import CampaignRecipientMessageDialog from '@/components/campaigns/CampaignRecipientMessageDialog.vue';
 import CampaignRecipientsFilterBar from '@/components/campaigns/CampaignRecipientsFilterBar.vue';
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { useCampaignRecipientFilters } from '@/composables/useCampaignRecipientFilters';
 import { useContentEnter } from '@/composables/useContentEnter';
 import { usePhoneMask } from '@/composables/usePhoneMask';
+import { usePollWhile } from '@/composables/usePollWhile';
 import { PULSE_WPP_ERROR_CODE_LABELS } from '@/constants/pulseWppErrorCode';
 import { dashboard } from '@/routes';
 import { create, index, show } from '@/routes/campaigns';
@@ -71,22 +72,6 @@ const recipientColumns: DataTableColumn[] = [
     { key: 'actions', label: 'Ações', srOnlyLabel: true, class: 'w-32' },
 ];
 
-const currentStatus = ref(props.campaign.status);
-const liveProgress = ref<CampaignProgress>(props.progress);
-
-watch(
-    () => props.campaign.status,
-    (status) => {
-        currentStatus.value = status;
-    },
-);
-watch(
-    () => props.progress,
-    (progress) => {
-        liveProgress.value = progress;
-    },
-);
-
 const { filters, goToPage } = useCampaignRecipientFilters(
     show.url({ campaign: props.campaign.id }),
     props.filters,
@@ -135,21 +120,13 @@ const executionDuration = computed(() =>
     formatDuration(props.campaign.started_at, props.campaign.completed_at),
 );
 
-function handleProgressUpdate(data: CampaignProgress) {
-    const wasRunning = currentStatus.value === 'running';
-    liveProgress.value = data;
-    currentStatus.value = data.status;
-
-    if (data.status === 'running') {
-        router.reload({ only: ['recipients'] });
-
-        return;
-    }
-
-    if (wasRunning) {
-        router.reload({ only: ['recipients', 'failedRecipients', 'campaign'] });
-    }
-}
+usePollWhile(() => props.campaign.status === 'running', 3000, {
+    only: ['progress', 'recipients', 'failedRecipients', 'campaign'],
+    // A failed refresh keeps the page as it is until the next one: by
+    // default an error response would cover it, or replace it altogether.
+    onHttpException: () => false,
+    onNetworkError: () => false,
+});
 </script>
 
 <template>
@@ -168,7 +145,7 @@ function handleProgressUpdate(data: CampaignProgress) {
             <CampaignStartDialog
                 v-if="props.campaign.status === 'draft'"
                 :campaign="props.campaign"
-                :contacts-count="liveProgress.total"
+                :contacts-count="progress.total"
                 :blocked-reason="startBlockedReason"
                 return-to="show"
                 labeled
@@ -184,23 +161,19 @@ function handleProgressUpdate(data: CampaignProgress) {
             </Button>
         </template>
         <template #title-badge>
-            <CampaignStatusPill :status="currentStatus" />
+            <CampaignStatusPill :status="props.campaign.status" />
         </template>
 
         <section
             class="flex flex-col gap-4 rounded-lg border bg-card p-5"
             aria-label="Resumo da campanha"
         >
-            <CampaignProgressBar
-                :campaign-id="props.campaign.id"
-                :initial-progress="props.progress"
-                @update="handleProgressUpdate"
-            />
+            <CampaignProgressBar :progress="progress" />
 
             <dl class="flex flex-wrap gap-x-12 gap-y-4">
                 <div class="flex flex-col">
                     <dd class="text-[28px] leading-[34px] font-bold">
-                        {{ liveProgress.sent }}
+                        {{ progress.sent }}
                     </dd>
                     <dt class="text-sm text-muted-foreground">Enviadas</dt>
                 </div>
@@ -208,7 +181,7 @@ function handleProgressUpdate(data: CampaignProgress) {
                     <dd
                         class="text-[28px] leading-[34px] font-bold text-danger"
                     >
-                        {{ liveProgress.failed }}
+                        {{ progress.failed }}
                     </dd>
                     <dt class="text-sm text-muted-foreground">Falharam</dt>
                 </div>
@@ -216,7 +189,7 @@ function handleProgressUpdate(data: CampaignProgress) {
                     <dd
                         class="text-[28px] leading-[34px] font-bold text-muted-foreground"
                     >
-                        {{ liveProgress.pending }}
+                        {{ progress.pending }}
                     </dd>
                     <dt class="text-sm text-muted-foreground">Pendentes</dt>
                 </div>

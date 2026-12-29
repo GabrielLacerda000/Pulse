@@ -14,7 +14,6 @@ use App\Models\Campaign;
 use App\Models\Lead;
 use App\Models\MessageTemplate;
 use App\Services\SendGuard;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -108,17 +107,6 @@ class CampaignController extends Controller
                 ->where('status', CampaignRecipientStatus::FAILED)
                 ->get(['id', 'lead_id', 'company_name', 'phone', 'error_code']),
         ]);
-    }
-
-    /**
-     * The recipient counters and status behind a campaign's progress bar,
-     * polled by the show page while the campaign is running.
-     */
-    public function progress(Campaign $campaign): JsonResponse
-    {
-        $this->authorize('view', $campaign);
-
-        return response()->json($campaign->progressCounts());
     }
 
     /**

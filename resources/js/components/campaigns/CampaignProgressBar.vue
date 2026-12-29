@@ -1,66 +1,17 @@
 <script setup lang="ts">
-import { onUnmounted, ref } from 'vue';
 import ProgressMeter from '@/components/ProgressMeter.vue';
-import { progress as progressRoute } from '@/routes/campaigns';
 import type { CampaignProgress } from '@/types';
 
 const props = defineProps<{
-    campaignId: number;
-    initialProgress: CampaignProgress;
-    pollIntervalMs?: number;
+    progress: CampaignProgress;
 }>();
-
-const emit = defineEmits<{
-    update: [progress: CampaignProgress];
-}>();
-
-const progress = ref<CampaignProgress>(props.initialProgress);
 
 const percentOf = (count: number) =>
-    progress.value.total === 0 ? 0 : (count / progress.value.total) * 100;
+    props.progress.total === 0 ? 0 : (count / props.progress.total) * 100;
 
 // Skipped recipients are done with too, though nothing was sent to them.
 const percentage = () =>
-    Math.round(percentOf(progress.value.total - progress.value.pending));
-
-let pollTimer: ReturnType<typeof setTimeout> | null = null;
-
-async function poll() {
-    try {
-        const response = await fetch(
-            progressRoute.url({ campaign: props.campaignId }),
-            {
-                headers: { Accept: 'application/json' },
-            },
-        );
-        const data: CampaignProgress = await response.json();
-
-        progress.value = data;
-        emit('update', data);
-
-        if (data.status !== 'running') {
-            return;
-        }
-    } catch {
-        // A transient network error shouldn't stop polling; try again next tick.
-    }
-
-    schedulePoll();
-}
-
-function schedulePoll() {
-    pollTimer = setTimeout(poll, props.pollIntervalMs ?? 3000);
-}
-
-if (progress.value.status === 'running') {
-    schedulePoll();
-}
-
-onUnmounted(() => {
-    if (pollTimer) {
-        clearTimeout(pollTimer);
-    }
-});
+    Math.round(percentOf(props.progress.total - props.progress.pending));
 </script>
 
 <template>

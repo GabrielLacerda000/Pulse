@@ -56,7 +56,6 @@ test('another user\'s campaign is forbidden even when the owner scope is skipped
     expect(Campaign::withoutGlobalScopes()->find($campaign->id)?->getAttributes())->toBe($original);
 })->with([
     ['get', 'campaigns.show'],
-    ['get', 'campaigns.progress'],
     ['get', 'campaigns.edit'],
     ['put', 'campaigns.update'],
     ['post', 'campaigns.start'],

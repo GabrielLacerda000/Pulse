@@ -478,55 +478,64 @@ describe('as an authenticated user', function () {
         Queue::assertNotPushed(SendCampaignRecipientJob::class);
     });
 
-    test('the progress endpoint returns recipient counters and status for a running campaign', function () {
+    test('the show page carries the recipient counters and status of a running campaign', function () {
         $campaign = Campaign::factory()->create(['status' => CampaignStatus::RUNNING]);
         CampaignRecipient::factory()->count(2)->create(['campaign_id' => $campaign->id, 'status' => CampaignRecipientStatus::SENT]);
         CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'status' => CampaignRecipientStatus::FAILED]);
         CampaignRecipient::factory()->count(3)->create(['campaign_id' => $campaign->id, 'status' => CampaignRecipientStatus::PENDING]);
 
-        $response = $this->getJson(route('campaigns.progress', $campaign));
+        $response = $this->get(route('campaigns.show', $campaign));
 
         $response->assertOk();
-        $response->assertJson([
-            'sent' => 2,
-            'failed' => 1,
-            'pending' => 3,
-            'total' => 6,
-            'status' => 'running',
-        ]);
+        $response->assertInertia(fn ($page) => $page
+            ->where('progress', [
+                'sent' => 2,
+                'failed' => 1,
+                'skipped' => 0,
+                'pending' => 3,
+                'total' => 6,
+                'status' => 'running',
+            ])
+        );
     });
 
-    test('the progress endpoint folds a processing recipient into the pending count', function () {
+    test('the show page folds a processing recipient into the pending count', function () {
         $campaign = Campaign::factory()->create(['status' => CampaignStatus::RUNNING]);
         CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'status' => CampaignRecipientStatus::SENT]);
         CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'status' => CampaignRecipientStatus::PROCESSING]);
         CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'status' => CampaignRecipientStatus::PENDING]);
 
-        $response = $this->getJson(route('campaigns.progress', $campaign));
+        $response = $this->get(route('campaigns.show', $campaign));
 
         $response->assertOk();
-        $response->assertJson([
-            'sent' => 1,
-            'failed' => 0,
-            'pending' => 2,
-            'total' => 3,
-            'status' => 'running',
-        ]);
+        $response->assertInertia(fn ($page) => $page
+            ->where('progress', [
+                'sent' => 1,
+                'failed' => 0,
+                'skipped' => 0,
+                'pending' => 2,
+                'total' => 3,
+                'status' => 'running',
+            ])
+        );
     });
 
-    test('the progress endpoint reflects a campaign with no recipients', function () {
+    test('the show page reflects a campaign with no recipients', function () {
         $campaign = Campaign::factory()->create(['status' => CampaignStatus::DRAFT]);
 
-        $response = $this->getJson(route('campaigns.progress', $campaign));
+        $response = $this->get(route('campaigns.show', $campaign));
 
         $response->assertOk();
-        $response->assertJson([
-            'sent' => 0,
-            'failed' => 0,
-            'pending' => 0,
-            'total' => 0,
-            'status' => 'draft',
-        ]);
+        $response->assertInertia(fn ($page) => $page
+            ->where('progress', [
+                'sent' => 0,
+                'failed' => 0,
+                'skipped' => 0,
+                'pending' => 0,
+                'total' => 0,
+                'status' => 'draft',
+            ])
+        );
     });
 
     test('a running campaign show page renders without the final summary', function () {

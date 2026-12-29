@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, usePoll } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import { Settings2, TriangleAlert } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import FollowUpCadenceCard from '@/components/follow-ups/FollowUpCadenceCard.vue';
 import FollowUpListItem from '@/components/follow-ups/FollowUpListItem.vue';
 import FollowUpSendDialog from '@/components/follow-ups/FollowUpSendDialog.vue';
@@ -11,6 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useFollowUpSelection } from '@/composables/useFollowUpSelection';
+import { usePollWhile } from '@/composables/usePollWhile';
 import { dashboard } from '@/routes';
 import { edit as editCadence } from '@/routes/cadence';
 import { index } from '@/routes/follow-ups';
@@ -55,17 +56,9 @@ const exceedsDailyLimit = computed(
     () => selectedIds.value.length > props.dailyLimit,
 );
 
-const { start, stop } = usePoll(
-    5000,
-    { only: ['followUps', 'blockedReason', 'runningBatch'] },
-    { autoStart: false },
-);
-
-watch(
-    () => props.blockedReason !== null,
-    (isBlocked) => (isBlocked ? start() : stop()),
-    { immediate: true },
-);
+usePollWhile(() => props.blockedReason !== null, 5000, {
+    only: ['followUps', 'blockedReason', 'runningBatch'],
+});
 </script>
 
 <template>
