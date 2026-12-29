@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\RenderMessageTemplateAction;
 use App\Models\Lead;
-use App\Models\MessageTemplate;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -14,10 +12,9 @@ class PipelineController extends Controller
     /**
      * Display the pipeline Kanban board.
      */
-    public function index(Request $request, RenderMessageTemplateAction $action): Response
+    public function index(Request $request): Response
     {
         $filters = $request->only(['search', 'status', 'category', 'city', 'phone']);
-        $templates = MessageTemplate::all();
 
         return Inertia::render('pipeline/Index', [
             'leads' => Lead::query()
@@ -27,8 +24,7 @@ class PipelineController extends Controller
                 ->filterCity($filters['city'] ?? null)
                 ->filterPhone($filters['phone'] ?? null)
                 ->latest()
-                ->get()
-                ->each(fn (Lead $lead) => $lead->setAttribute('message_templates', $action->executeAllFor($lead, $templates))),
+                ->get(),
             'filters' => $filters,
             'filterOptions' => Lead::filterOptions(),
         ]);
