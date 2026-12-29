@@ -3,9 +3,11 @@ import { Head, router } from '@inertiajs/vue3';
 import { reactive, ref, watch } from 'vue';
 import type { SortableEvent } from 'vue-draggable-plus';
 import { toast } from 'vue-sonner';
+import CloseCadenceDialog from '@/components/cadence/CloseCadenceDialog.vue';
 import LeadsFilterBar from '@/components/leads/LeadsFilterBar.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import PipelineColumn from '@/components/pipeline/PipelineColumn.vue';
+import { useCadenceClosingConfirmation } from '@/composables/useCadenceClosingConfirmation';
 import { useLeadFilters } from '@/composables/useLeadFilters';
 import { LEAD_STATUS_ORDER } from '@/constants/leadStatus';
 import { dashboard } from '@/routes';
@@ -135,13 +137,7 @@ function reportFailedMove(): false {
     return false;
 }
 
-function handleLeadDropped(newStatus: LeadStatus, event: SortableEvent): void {
-    const leadId = Number(event.item.dataset.leadId);
-
-    if (!leadId) {
-        return;
-    }
-
+function moveLead(leadId: number, newStatus: LeadStatus): void {
     // A resync still in flight would answer with what was stored before this move.
     movesOverlapped ||= pendingMoves > 0 || cancelResync !== null;
     cancelResync?.();
@@ -170,6 +166,23 @@ function handleLeadDropped(newStatus: LeadStatus, event: SortableEvent): void {
             },
         },
     );
+}
+
+const { pendingMove, requestMove, confirmMove, cancelMove } =
+    useCadenceClosingConfirmation({
+        apply: moveLead,
+        // The drag already moved the card, so put it back.
+        discard: () =>
+            Object.assign(leadsByStatus, groupLeadsByStatus(props.leads)),
+    });
+
+function handleLeadDropped(newStatus: LeadStatus, event: SortableEvent): void {
+    const leadId = Number(event.item.dataset.leadId);
+    const lead = props.leads.find((candidate) => candidate.id === leadId);
+
+    if (lead) {
+        requestMove(lead, newStatus);
+    }
 }
 </script>
 
@@ -210,5 +223,11 @@ function handleLeadDropped(newStatus: LeadStatus, event: SortableEvent): void {
                 @lead-dropped="(event) => handleLeadDropped(status, event)"
             />
         </div>
+
+        <CloseCadenceDialog
+            :move="pendingMove"
+            @confirm="confirmMove"
+            @cancel="cancelMove"
+        />
     </PageFrame>
 </template>

@@ -7,6 +7,7 @@ use App\Models\Conversation;
 use App\Models\OptOut;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -39,7 +40,10 @@ class ConversationController extends Controller
         return Inertia::render('conversations/Show', [
             ...$this->listProps($request),
             'agentWait' => $resolveAgentWait->execute($conversation, $setting),
-            'conversation' => $conversation->load(['lead', 'attentionRequest']),
+            'conversation' => $conversation->load([
+                'lead' => fn (BelongsTo $query) => $query->withExists('activeCadence as has_active_cadence'),
+                'attentionRequest',
+            ]),
             'messages' => Inertia::scroll(fn () => $conversation->messages()
                 ->latest('sent_at')
                 ->latest('id')

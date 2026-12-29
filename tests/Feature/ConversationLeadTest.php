@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\CadenceStatus;
 use App\Enums\LeadStatus;
 use App\Models\Conversation;
 use App\Models\Lead;
+use App\Models\LeadCadence;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -41,6 +43,22 @@ describe('as a user', function () {
             ->where('conversation.lead.status', 'contacted')
             ->where('conversation.lead.notes', 'Prefere falar à tarde'));
     });
+
+    test('a Conversation says whether its Lead has an active Cadence', function (?CadenceStatus $cadence, bool $hasActiveCadence) {
+        $lead = Lead::factory()->create();
+        $conversation = Conversation::factory()->create(['lead_id' => $lead->id]);
+
+        if ($cadence !== null) {
+            LeadCadence::factory()->create(['lead_id' => $lead->id, 'status' => $cadence]);
+        }
+
+        $this->get(route('conversations.show', $conversation))->assertInertia(fn (Assert $page) => $page
+            ->where('conversation.lead.has_active_cadence', $hasActiveCadence));
+    })->with([
+        'never entered' => [null, false],
+        'active' => [CadenceStatus::ACTIVE, true],
+        'ended by a closing move' => [CadenceStatus::CLOSED, false],
+    ]);
 
     test('the Lead form opens with the Conversation\'s number prefilled', function (string $phone, string $prefilled) {
         $conversation = Conversation::factory()->create(['phone' => $phone]);

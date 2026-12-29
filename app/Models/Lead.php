@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\Auth;
  * @property LeadStatus $status
  * @property LostReason|null $lost_reason
  * @property CarbonImmutable|null $status_changed_at When the Lead entered its status. Orders the pipeline boards.
+ * @property-read bool|null $has_active_cadence Set by loading the existence of `activeCadence`.
  * @property-read string|null $whatsapp_phone
  * @property string|null $normalized_phone Kept in step with `phone` on every save.
  */
@@ -103,6 +105,17 @@ class Lead extends Model
     public function statusChanges(): HasMany
     {
         return $this->hasMany(LeadStatusChange::class);
+    }
+
+    /**
+     * The Lead's place in the Cadence while it is still in it. Winning or
+     * losing the Lead ends it.
+     *
+     * @return HasOne<LeadCadence, $this>
+     */
+    public function activeCadence(): HasOne
+    {
+        return $this->hasOne(LeadCadence::class)->where('status', CadenceStatus::ACTIVE);
     }
 
     /**

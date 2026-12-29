@@ -39,7 +39,7 @@ The record of one Lead's outcome within a Campaign: which CampaignMessage was dr
 _Avoid_: CampaignLead (drop the underlying Lead concept once it's in the campaign — call it a Recipient), send, delivery
 
 **Cadence**:
-A User's follow-up schedule: an ordered set of Cadence steps counted from the first message sent to a Lead (day 1). Each User has exactly one. A Lead enters it when it receives its first message through Pulse and leaves it for good when it replies; an automated greeting from the Lead's business does not count as a reply.
+A User's follow-up schedule: an ordered set of Cadence steps counted from the first message sent to a Lead (day 1). Each User has exactly one. A Lead enters it when it receives its first message through Pulse and leaves it for good when it replies; an automated greeting from the Lead's business does not count as a reply. Winning or losing a Lead takes it out of the Cadence, and moving it back does not resume it.
 _Avoid_: sequence, funnel, drip
 
 **Cadence step**:

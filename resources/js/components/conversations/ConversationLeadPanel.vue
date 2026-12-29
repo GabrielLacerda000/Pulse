@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import CloseCadenceDialog from '@/components/cadence/CloseCadenceDialog.vue';
 import ConversationAvatar from '@/components/conversations/ConversationAvatar.vue';
 import LeadNotesForm from '@/components/leads/LeadNotesForm.vue';
 import LeadStatusBadge from '@/components/leads/LeadStatusBadge.vue';
@@ -13,6 +14,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { useCadenceClosingConfirmation } from '@/composables/useCadenceClosingConfirmation';
 import { usePhoneMask } from '@/composables/usePhoneMask';
 import { LEAD_STATUS_LABELS, LEAD_STATUS_ORDER } from '@/constants/leadStatus';
 import { create as createLead } from '@/routes/conversations/lead';
@@ -46,16 +48,20 @@ const details = computed(() => {
     ].filter((detail) => detail.value);
 });
 
-function changeStatus(value: unknown) {
-    if (!props.conversation.lead) {
-        return;
-    }
+const { pendingMove, requestMove, confirmMove, cancelMove } =
+    useCadenceClosingConfirmation({
+        apply: (leadId, status) =>
+            router.patch(
+                updateStatus(leadId).url,
+                { status },
+                { preserveScroll: true, preserveState: true },
+            ),
+    });
 
-    router.patch(
-        updateStatus(props.conversation.lead.id).url,
-        { status: value as LeadStatus },
-        { preserveScroll: true, preserveState: true },
-    );
+function changeStatus(value: unknown) {
+    if (props.conversation.lead) {
+        requestMove(props.conversation.lead, value as LeadStatus);
+    }
 }
 </script>
 
@@ -117,6 +123,11 @@ function changeStatus(value: unknown) {
                         </SelectItem>
                     </SelectContent>
                 </Select>
+                <CloseCadenceDialog
+                    :move="pendingMove"
+                    @confirm="confirmMove"
+                    @cancel="cancelMove"
+                />
             </div>
 
             <div class="flex flex-col gap-1">

@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\CadenceStatus;
 use App\Enums\LeadStatus;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Lead;
+use App\Models\LeadCadence;
 use App\Models\MessageTemplate;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +42,22 @@ describe('as an authenticated user', function () {
             ->missing('leads.0.message_templates')
         );
     });
+
+    test('the board says which leads have an active Cadence', function (?CadenceStatus $cadence, bool $hasActiveCadence) {
+        $lead = Lead::factory()->create();
+
+        if ($cadence !== null) {
+            LeadCadence::factory()->create(['lead_id' => $lead->id, 'status' => $cadence]);
+        }
+
+        $this->get(route('pipeline.index'))->assertInertia(fn ($page) => $page
+            ->where('leads.0.has_active_cadence', $hasActiveCadence)
+        );
+    })->with([
+        'never entered' => [null, false],
+        'active' => [CadenceStatus::ACTIVE, true],
+        'left after a reply' => [CadenceStatus::REPLIED, false],
+    ]);
 
     test('moving a lead card between columns updates its status', function () {
         $lead = Lead::factory()->create(['status' => LeadStatus::NEW]);
