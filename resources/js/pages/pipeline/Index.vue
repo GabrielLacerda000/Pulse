@@ -2,6 +2,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import { reactive, ref, watch } from 'vue';
 import type { SortableEvent } from 'vue-draggable-plus';
+import { toast } from 'vue-sonner';
 import LeadsFilterBar from '@/components/leads/LeadsFilterBar.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import PipelineColumn from '@/components/pipeline/PipelineColumn.vue';
@@ -52,6 +53,16 @@ watch(
     },
 );
 
+function moveToTop(leads: Lead[], id: number, status: LeadStatus): Lead[] {
+    const moved = leads.find((lead) => lead.id === id);
+
+    if (!moved) {
+        return leads;
+    }
+
+    return [{ ...moved, status }, ...leads.filter((lead) => lead.id !== id)];
+}
+
 const scrollContainer = ref<HTMLElement | null>(null);
 const isDragScrolling = ref(false);
 let dragStartX = 0;
@@ -85,6 +96,45 @@ function endDragScroll(): void {
     isDragScrolling.value = false;
 }
 
+const MOVE_FAILED_MESSAGE = 'Não foi possível mover o lead. Tente novamente.';
+const RESYNC_FAILED_MESSAGE =
+    'Não foi possível atualizar o pipeline. Recarregue a página.';
+
+let pendingMoves = 0;
+let movesOverlapped = false;
+let cancelResync: (() => void) | null = null;
+
+// Overlapping moves can be answered out of order, so an older answer may be the
+// last one applied. Once they all finish, ask the server what it really stored.
+function resyncLeads(): void {
+    router.reload({
+        only: ['leads'],
+        onCancelToken: (token) => {
+            cancelResync = token.cancel;
+        },
+        onHttpException: () => {
+            toast.error(RESYNC_FAILED_MESSAGE);
+
+            return false;
+        },
+        onNetworkError: () => {
+            toast.error(RESYNC_FAILED_MESSAGE);
+
+            return false;
+        },
+        onFinish: () => {
+            cancelResync = null;
+        },
+    });
+}
+
+function reportFailedMove(): false {
+    toast.error(MOVE_FAILED_MESSAGE);
+
+    // Keeps Inertia from opening its error modal or page.
+    return false;
+}
+
 function handleLeadDropped(newStatus: LeadStatus, event: SortableEvent): void {
     const leadId = Number(event.item.dataset.leadId);
 
@@ -92,30 +142,30 @@ function handleLeadDropped(newStatus: LeadStatus, event: SortableEvent): void {
         return;
     }
 
-    const lead = leadsByStatus[newStatus].find(
-        (candidate) => candidate.id === leadId,
-    );
-    const previousStatus = lead?.status;
-
-    if (!lead || !previousStatus) {
-        return;
-    }
+    // A resync still in flight would answer with what was stored before this move.
+    movesOverlapped ||= pendingMoves > 0 || cancelResync !== null;
+    cancelResync?.();
+    pendingMoves++;
 
     router.patch(
         updateLeadStatus(leadId).url,
         { status: newStatus },
         {
+            only: ['leads'],
             preserveScroll: true,
             preserveState: true,
-            onSuccess: () => {
-                lead.status = newStatus;
-            },
-            onError: () => {
-                const index = leadsByStatus[newStatus].indexOf(lead);
+            optimistic: (page) => ({
+                leads: moveToTop(page.leads as Lead[], leadId, newStatus),
+            }),
+            onError: reportFailedMove,
+            onHttpException: reportFailedMove,
+            onNetworkError: reportFailedMove,
+            onFinish: () => {
+                pendingMoves--;
 
-                if (index !== -1) {
-                    leadsByStatus[newStatus].splice(index, 1);
-                    leadsByStatus[previousStatus].push(lead);
+                if (pendingMoves === 0 && movesOverlapped) {
+                    movesOverlapped = false;
+                    resyncLeads();
                 }
             },
         },
