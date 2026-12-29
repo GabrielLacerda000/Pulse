@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, useHttp } from '@inertiajs/vue3';
 import { ChevronDown, MessageCircle } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -9,29 +9,73 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Spinner } from '@/components/ui/spinner';
 import { buildWhatsAppUrl } from '@/lib/whatsapp';
+import { index as leadMessageTemplates } from '@/routes/leads/message-templates';
 import { create as createMessageTemplate } from '@/routes/message-templates';
 import type { RenderedMessageTemplate } from '@/types';
 
 const props = withDefaults(
     defineProps<{
         whatsappPhone: string | null;
-        messageTemplates: RenderedMessageTemplate[];
+        /** Templates already sent with the page. */
+        messageTemplates?: RenderedMessageTemplate[];
+        /** Without them, this Lead's templates are loaded when the menu opens. */
+        leadId?: number;
         iconOnly?: boolean;
     }>(),
     {
+        messageTemplates: undefined,
+        leadId: undefined,
         iconOnly: false,
     },
 );
 
+const http = useHttp();
+const loadedTemplates = ref<RenderedMessageTemplate[] | null>(null);
+const loadFailed = ref(false);
+
+const templates = computed(
+    () => props.messageTemplates ?? loadedTemplates.value,
+);
+
+async function loadTemplates(): Promise<void> {
+    if (
+        props.messageTemplates !== undefined ||
+        props.leadId === undefined ||
+        http.processing
+    ) {
+        return;
+    }
+
+    loadFailed.value = false;
+    loadedTemplates.value = null;
+
+    try {
+        const response = (await http.submit(
+            leadMessageTemplates(props.leadId),
+        )) as { messageTemplates: RenderedMessageTemplate[] };
+
+        loadedTemplates.value = response.messageTemplates;
+    } catch {
+        loadFailed.value = true;
+    }
+}
+
+function handleOpenChange(open: boolean): void {
+    if (open) {
+        void loadTemplates();
+    }
+}
+
 const templateUrls = computed(() => {
     const phone = props.whatsappPhone;
 
-    if (!phone) {
+    if (!phone || !templates.value) {
         return [];
     }
 
-    return props.messageTemplates.map((template) => ({
+    return templates.value.map((template) => ({
         ...template,
         whatsappUrl: buildWhatsAppUrl(phone, template.renderedContent),
     }));
@@ -40,7 +84,7 @@ const templateUrls = computed(() => {
 
 <template>
     <div
-        v-if="messageTemplates.length === 0"
+        v-if="messageTemplates?.length === 0"
         :class="[
             'flex items-center gap-2 text-sm text-muted-foreground',
             iconOnly && 'whitespace-nowrap',
@@ -60,7 +104,7 @@ const templateUrls = computed(() => {
         </Link>
     </div>
 
-    <DropdownMenu v-else>
+    <DropdownMenu v-else @update:open="handleOpenChange">
         <DropdownMenuTrigger as-child>
             <Button
                 :variant="iconOnly ? 'ghost' : 'outline'"
@@ -90,6 +134,36 @@ const templateUrls = computed(() => {
             </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+            <div
+                v-if="loadFailed"
+                class="px-2 py-1.5 text-sm text-destructive"
+                role="alert"
+            >
+                Não foi possível carregar os modelos.
+            </div>
+            <DropdownMenuItem v-if="loadFailed" @select.prevent="loadTemplates">
+                Tentar novamente
+            </DropdownMenuItem>
+            <div
+                v-else-if="!templates"
+                class="flex items-center gap-2 px-2 py-1.5 text-sm text-muted-foreground"
+            >
+                <Spinner />
+                Carregando modelos…
+            </div>
+            <template v-else-if="templates.length === 0">
+                <div class="px-2 py-1.5 text-sm text-muted-foreground">
+                    Nenhum modelo de mensagem cadastrado.
+                </div>
+                <DropdownMenuItem as-child>
+                    <Link
+                        :href="createMessageTemplate()"
+                        class="block w-full cursor-pointer"
+                    >
+                        Criar modelo
+                    </Link>
+                </DropdownMenuItem>
+            </template>
             <DropdownMenuItem
                 v-for="template in templateUrls"
                 :key="template.id"

@@ -14,6 +14,7 @@ use App\Http\Controllers\LeadAutomaticFollowUpController;
 use App\Http\Controllers\LeadCadenceController;
 use App\Http\Controllers\LeadController;
 use App\Http\Controllers\LeadImportController;
+use App\Http\Controllers\LeadMessageTemplateController;
 use App\Http\Controllers\LeadOptOutController;
 use App\Http\Controllers\MessageAutomatedGreetingController;
 use App\Http\Controllers\MessageTemplateController;
@@ -55,6 +56,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('leads', LeadController::class);
     Route::patch('leads/{lead}/notes', [LeadController::class, 'updateNotes'])->name('leads.notes.update');
     Route::patch('leads/{lead}/status', [LeadController::class, 'updateStatus'])->name('leads.status.update');
+    Route::get('leads/{lead}/message-templates', [LeadMessageTemplateController::class, 'index'])->name('leads.message-templates.index');
     Route::post('leads/{lead}/cadence', [LeadCadenceController::class, 'store'])->name('leads.cadence.store');
     Route::delete('leads/{lead}/cadence', [LeadCadenceController::class, 'destroy'])->name('leads.cadence.destroy');
     Route::put('leads/{lead}/cadence/automatic', [LeadAutomaticFollowUpController::class, 'update'])->name('leads.cadence.automatic.update');

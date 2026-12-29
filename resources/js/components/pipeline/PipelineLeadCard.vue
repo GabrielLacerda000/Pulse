@@ -33,7 +33,7 @@ defineProps<{
             <div class="flex items-center gap-1">
                 <LeadMessageTemplateSelector
                     :whatsapp-phone="lead.whatsapp_phone"
-                    :message-templates="lead.message_templates"
+                    :lead-id="lead.id"
                     icon-only
                 />
                 <Button
