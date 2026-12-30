@@ -4,7 +4,7 @@ import { reactive, watch } from 'vue';
 import { index } from '@/routes/leads';
 import type { LeadFilters, LeadSortColumn } from '@/types';
 
-function toQueryParams(filters: LeadFilters): Record<string, string> {
+export function toQueryParams(filters: LeadFilters): Record<string, string> {
     return Object.fromEntries(
         Object.entries(filters).filter(([, value]) => !!value),
     ) as Record<string, string>;
@@ -17,14 +17,19 @@ export function useLeadFilters(
     const url = options?.url ?? index.url();
     const only = options?.only ?? ['leads', 'filters'];
 
+    // PHP sends no filters as `[]`, whose `sort` is the array method.
+    const initial: LeadFilters = Array.isArray(initialFilters)
+        ? {}
+        : initialFilters;
+
     const filters = reactive<LeadFilters>({
-        search: initialFilters.search ?? '',
-        status: initialFilters.status ?? '',
-        category: initialFilters.category ?? '',
-        city: initialFilters.city ?? '',
-        phone: initialFilters.phone ?? '',
-        sort: initialFilters.sort ?? '',
-        direction: initialFilters.direction ?? '',
+        search: initial.search ?? '',
+        status: initial.status ?? '',
+        category: initial.category ?? '',
+        city: initial.city ?? '',
+        phone: initial.phone ?? '',
+        sort: initial.sort ?? '',
+        direction: initial.direction ?? '',
     });
 
     function applyFilters() {

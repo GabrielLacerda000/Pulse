@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed } from 'vue';
 import type { SortableEvent } from 'vue-draggable-plus';
 import { VueDraggable } from 'vue-draggable-plus';
 import PipelineLeadCard from '@/components/pipeline/PipelineLeadCard.vue';
@@ -13,23 +13,22 @@ import type { Lead, LeadStatus } from '@/types';
 const props = defineProps<{
     status: LeadStatus;
     modelValue: Lead[];
+    total: number;
 }>();
 
 const emit = defineEmits<{
     'update:modelValue': [leads: Lead[]];
     leadDropped: [event: SortableEvent];
+    loadMore: [];
 }>();
 
-const INITIAL_VISIBLE = 15;
-const CARD_HEIGHT_PX = 96;
-
-const expanded = ref(false);
+const remaining = computed(() => props.total - props.modelValue.length);
 </script>
 
 <template>
     <section
         class="flex w-72 shrink-0 flex-col gap-2 rounded-lg bg-secondary p-2"
-        :aria-label="`${LEAD_STATUS_LABELS[props.status]}: ${modelValue.length} leads`"
+        :aria-label="`${LEAD_STATUS_LABELS[props.status]}: ${total} leads`"
     >
         <header
             :class="[
@@ -41,53 +40,39 @@ const expanded = ref(false);
                 {{ LEAD_STATUS_LABELS[props.status] }}
             </h3>
             <span class="text-[13px] font-medium text-muted-foreground">
-                {{ modelValue.length }}
+                {{ total }}
             </span>
         </header>
 
-        <div
-            :style="
-                !expanded && modelValue.length > INITIAL_VISIBLE
-                    ? { maxHeight: `${INITIAL_VISIBLE * CARD_HEIGHT_PX}px` }
-                    : undefined
-            "
-            class="overflow-hidden"
+        <VueDraggable
+            :model-value="modelValue"
+            :animation="150"
+            group="pipeline-leads"
+            ghost-class="opacity-40"
+            class="flex min-h-16 flex-col gap-2"
+            @update:model-value="emit('update:modelValue', $event as Lead[])"
+            @add="emit('leadDropped', $event)"
         >
-            <VueDraggable
-                :model-value="modelValue"
-                :animation="150"
-                group="pipeline-leads"
-                ghost-class="opacity-40"
-                class="flex min-h-16 flex-col gap-2"
-                @update:model-value="
-                    emit('update:modelValue', $event as Lead[])
-                "
-                @add="emit('leadDropped', $event)"
-            >
-                <PipelineLeadCard
-                    v-for="lead in modelValue"
-                    :key="lead.id"
-                    :data-lead-id="lead.id"
-                    :lead="lead"
-                />
-            </VueDraggable>
-        </div>
+            <PipelineLeadCard
+                v-for="lead in modelValue"
+                :key="lead.id"
+                :data-lead-id="lead.id"
+                :lead="lead"
+            />
+        </VueDraggable>
 
-        <p
-            v-if="modelValue.length === 0"
-            class="px-1 text-xs text-muted-foreground"
-        >
+        <p v-if="total === 0" class="px-1 text-xs text-muted-foreground">
             Nenhum lead nesta etapa.
         </p>
 
         <Button
-            v-if="!expanded && modelValue.length > INITIAL_VISIBLE"
+            v-if="remaining > 0"
             variant="ghost"
             size="sm"
             class="rounded-full text-muted-foreground"
-            @click="expanded = true"
+            @click="emit('loadMore')"
         >
-            Carregar mais ({{ modelValue.length - INITIAL_VISIBLE }})
+            Carregar mais ({{ remaining }})
         </Button>
     </section>
 </template>

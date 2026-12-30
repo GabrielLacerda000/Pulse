@@ -1,26 +1,30 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
-import { reactive, ref, watch } from 'vue';
+import { Head } from '@inertiajs/vue3';
+import { ref } from 'vue';
 import type { SortableEvent } from 'vue-draggable-plus';
+import CloseCadenceDialog from '@/components/cadence/CloseCadenceDialog.vue';
 import LeadsFilterBar from '@/components/leads/LeadsFilterBar.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import PipelineColumn from '@/components/pipeline/PipelineColumn.vue';
+import { useCadenceClosingConfirmation } from '@/composables/useCadenceClosingConfirmation';
 import { useLeadFilters } from '@/composables/useLeadFilters';
+import { usePipelineBoard } from '@/composables/usePipelineBoard';
 import { LEAD_STATUS_ORDER } from '@/constants/leadStatus';
 import { dashboard } from '@/routes';
-import { update as updateLeadStatus } from '@/routes/leads/status';
 import { index as pipelineIndex } from '@/routes/pipeline';
 import type { Lead, LeadFilterOptions, LeadFilters, LeadStatus } from '@/types';
 
 const props = defineProps<{
     leads: Lead[];
+    totals: Record<LeadStatus, number>;
     filters: LeadFilters;
     filterOptions: LeadFilterOptions;
+    columnSize: number;
 }>();
 
 const { filters } = useLeadFilters(props.filters, {
     url: pipelineIndex().url,
-    only: ['leads', 'filters'],
+    only: ['leads', 'totals', 'filters'],
 });
 
 const breadcrumbs = [
@@ -31,26 +35,6 @@ const breadcrumbs = [
 defineOptions({
     layout: { panels: true },
 });
-
-function groupLeadsByStatus(leads: Lead[]): Record<LeadStatus, Lead[]> {
-    return Object.fromEntries(
-        LEAD_STATUS_ORDER.map((status) => [
-            status,
-            leads.filter((lead) => lead.status === status),
-        ]),
-    ) as Record<LeadStatus, Lead[]>;
-}
-
-const leadsByStatus = reactive<Record<LeadStatus, Lead[]>>(
-    groupLeadsByStatus(props.leads),
-);
-
-watch(
-    () => props.leads,
-    (leads) => {
-        Object.assign(leadsByStatus, groupLeadsByStatus(leads));
-    },
-);
 
 const scrollContainer = ref<HTMLElement | null>(null);
 const isDragScrolling = ref(false);
@@ -85,41 +69,27 @@ function endDragScroll(): void {
     isDragScrolling.value = false;
 }
 
+const { leadsByStatus, resetColumns, loadMore, moveLead } = usePipelineBoard({
+    leads: () => props.leads,
+    filters,
+    appliedFilters: () => props.filters,
+    columnSize: props.columnSize,
+});
+
+const { pendingMove, requestMove, confirmMove, cancelMove } =
+    useCadenceClosingConfirmation({
+        apply: moveLead,
+        // The drag already moved the card, so put it back.
+        discard: resetColumns,
+    });
+
 function handleLeadDropped(newStatus: LeadStatus, event: SortableEvent): void {
     const leadId = Number(event.item.dataset.leadId);
+    const lead = props.leads.find((candidate) => candidate.id === leadId);
 
-    if (!leadId) {
-        return;
+    if (lead) {
+        requestMove(lead, newStatus);
     }
-
-    const lead = leadsByStatus[newStatus].find(
-        (candidate) => candidate.id === leadId,
-    );
-    const previousStatus = lead?.status;
-
-    if (!lead || !previousStatus) {
-        return;
-    }
-
-    router.patch(
-        updateLeadStatus(leadId).url,
-        { status: newStatus },
-        {
-            preserveScroll: true,
-            preserveState: true,
-            onSuccess: () => {
-                lead.status = newStatus;
-            },
-            onError: () => {
-                const index = leadsByStatus[newStatus].indexOf(lead);
-
-                if (index !== -1) {
-                    leadsByStatus[newStatus].splice(index, 1);
-                    leadsByStatus[previousStatus].push(lead);
-                }
-            },
-        },
-    );
 }
 </script>
 
@@ -157,8 +127,16 @@ function handleLeadDropped(newStatus: LeadStatus, event: SortableEvent): void {
                 :key="status"
                 :status="status"
                 v-model="leadsByStatus[status]"
+                :total="totals[status]"
+                @load-more="loadMore(status)"
                 @lead-dropped="(event) => handleLeadDropped(status, event)"
             />
         </div>
+
+        <CloseCadenceDialog
+            :move="pendingMove"
+            @confirm="confirmMove"
+            @cancel="cancelMove"
+        />
     </PageFrame>
 </template>

@@ -1,8 +1,11 @@
 <?php
 
 use App\Ai\Agents\ConversationAgent;
+use App\Models\LeadStatusChange;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
@@ -56,6 +59,25 @@ function something()
 }
 
 /**
+ * Makes the next write of the status history find the database locked, once,
+ * losing what its transaction wrote. Laravel leaves that to the outermost
+ * transaction, which in a test is never the one that failed.
+ */
+function lockNextStatusHistoryWrite(): void
+{
+    $isLocked = true;
+
+    LeadStatusChange::creating(function () use (&$isLocked): void {
+        if ($isLocked) {
+            $isLocked = false;
+            DB::unprepared('ROLLBACK TO SAVEPOINT trans'.DB::transactionLevel());
+
+            throw new QueryException('sqlite', 'insert into "lead_status_changes" ...', [], new PDOException('database is locked'));
+        }
+    });
+}
+
+/**
  * A workbook whose sheet XML is $megabytes long once unzipped, yet takes a few
  * kilobytes zipped: a row repeated until it is big enough.
  */
@@ -84,4 +106,40 @@ function workbookUnzippingTo(int $megabytes): UploadedFile
     $zip->close();
 
     return new UploadedFile($path, 'leads.xlsx', null, null, true);
+}
+
+/**
+ * Builds a fake CSV UploadedFile matching one of the external capture
+ * system's expected column layouts (PRD §9), given a list of rows (each a
+ * list of cell values in column order). "legacy" is the original 18-column
+ * layout; "v2" is the 2026-09 layout (renamed/added/dropped columns).
+ *
+ * @param  list<list<string>>  $rows
+ */
+function fakeLeadsSpreadsheet(array $rows, string $format = 'legacy'): UploadedFile
+{
+    $header = match ($format) {
+        'legacy' => [
+            'Nome', 'Categoria', 'Telefone', 'E-mail', 'Site', 'Tem site',
+            'Instagram', 'Tem Instagram', 'Cidade', 'Estado', 'Status', 'Tipo',
+            'Score', 'Avaliação', 'Nº avaliações', 'Fonte', 'Google Maps', 'Criado em',
+        ],
+        'v2' => [
+            'Nome', 'Nicho', 'Telefone', 'WhatsApp provável', 'Site', 'Tem site',
+            'Instagram', 'E-mail', 'Facebook', 'Responsável', 'Resumo', 'Cidade', 'Estado',
+            'Score', 'Avaliação', 'Nº avaliações', 'Fonte', 'Google Maps', 'Encontrado em',
+        ],
+    };
+
+    $lines = collect([$header, ...$rows])
+        ->map(fn (array $row): string => implode(',', array_map(
+            fn (string $cell): string => '"'.str_replace('"', '""', $cell).'"',
+            $row,
+        )))
+        ->implode("\n");
+
+    $path = tempnam(sys_get_temp_dir(), 'leads_import_').'.csv';
+    file_put_contents($path, $lines);
+
+    return new UploadedFile($path, 'leads.csv', 'text/csv', null, true);
 }

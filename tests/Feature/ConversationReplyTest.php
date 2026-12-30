@@ -84,6 +84,18 @@ test('the first reply to a new Lead marks it as contacted', function () {
         ->and(Message::sole()->lead_id)->toBe($lead->id);
 });
 
+test('a Lead is still marked as contacted when the database is locked once', function () {
+    fakeGatewaySend();
+    $lead = Lead::factory()->create(['status' => LeadStatus::NEW]);
+    $conversation = Conversation::factory()->create(['lead_id' => $lead->id]);
+    lockNextStatusHistoryWrite();
+
+    $this->post(route('conversations.messages.store', $conversation), ['content' => 'Oi']);
+
+    expect($lead->fresh()->status)->toBe(LeadStatus::CONTACTED)
+        ->and($lead->statusChanges()->where('to_status', LeadStatus::CONTACTED)->count())->toBe(1);
+});
+
 test('a reply does not move back a Lead further in the pipeline', function () {
     fakeGatewaySend();
     $lead = Lead::factory()->create(['status' => LeadStatus::MEETING]);

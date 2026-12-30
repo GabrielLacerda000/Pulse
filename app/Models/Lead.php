@@ -8,6 +8,7 @@ use App\Enums\CadenceStatus;
 use App\Enums\LeadStatus;
 use App\Enums\LostReason;
 use App\Models\Scopes\LeadOwnerScope;
+use Carbon\CarbonImmutable;
 use Database\Factories\LeadFactory;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 
@@ -22,6 +24,8 @@ use Illuminate\Support\Facades\Auth;
  * @property int $user_id
  * @property LeadStatus $status
  * @property LostReason|null $lost_reason
+ * @property CarbonImmutable|null $status_changed_at When the Lead entered its status. Orders the pipeline boards.
+ * @property-read bool|null $has_active_cadence Set by loading the existence of `activeCadence`.
  * @property-read string|null $whatsapp_phone
  * @property string|null $normalized_phone Kept in step with `phone` on every save.
  */
@@ -32,12 +36,24 @@ class Lead extends Model
     use HasFactory;
 
     /**
+     * The model events below write the status history and end the Cadence, so
+     * the save and everything they write are committed together or not at all.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    public function save(array $options = []): bool
+    {
+        return $this->getConnection()->transaction(fn (): bool => parent::save($options));
+    }
+
+    /**
      * The "booted" method of the model.
      */
     protected static function booted(): void
     {
         static::creating(function (Lead $lead): void {
             $lead->user_id ??= (int) Auth::id();
+            $lead->status_changed_at ??= now();
         });
 
         static::saving(function (Lead $lead): void {
@@ -53,17 +69,25 @@ class Lead extends Model
 
         // Here so that every way of moving a Lead through the pipeline counts.
         static::updating(function (Lead $lead): void {
-            if ($lead->isDirty('status') && $lead->status !== LeadStatus::LOST) {
+            if (! $lead->isDirty('status')) {
+                return;
+            }
+
+            $lead->status_changed_at = now();
+
+            if ($lead->status !== LeadStatus::LOST) {
                 $lead->lost_reason = null;
             }
         });
 
         static::updated(function (Lead $lead): void {
-            if ($lead->wasChanged('status')) {
-                $lead->recordStatusChange($lead->getRawOriginal('status'));
+            if (! $lead->wasChanged('status')) {
+                return;
             }
 
-            if ($lead->wasChanged('status') && $lead->status->isClosed()) {
+            $lead->recordStatusChange($lead->getRawOriginal('status'));
+
+            if ($lead->status->isClosed()) {
                 app(EndCadenceAction::class)->execute([$lead->id], CadenceStatus::CLOSED);
             }
         });
@@ -85,6 +109,17 @@ class Lead extends Model
     public function statusChanges(): HasMany
     {
         return $this->hasMany(LeadStatusChange::class);
+    }
+
+    /**
+     * The Lead's place in the Cadence while it is still in it. Winning or
+     * losing the Lead ends it.
+     *
+     * @return HasOne<LeadCadence, $this>
+     */
+    public function activeCadence(): HasOne
+    {
+        return $this->hasOne(LeadCadence::class)->where('status', CadenceStatus::ACTIVE);
     }
 
     /**
@@ -136,6 +171,7 @@ class Lead extends Model
         return [
             'status' => LeadStatus::class,
             'lost_reason' => LostReason::class,
+            'status_changed_at' => 'datetime',
             'has_website' => 'boolean',
             'has_instagram' => 'boolean',
             'likely_whatsapp' => 'boolean',
@@ -238,6 +274,17 @@ class Lead extends Model
         $normalizedPhoneColumn = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '(', ''), ')', ''), '+', ''), '.', '')";
 
         return $query->whereRaw("{$normalizedPhoneColumn} LIKE ?", ['%'.$digits.'%']);
+    }
+
+    /**
+     * The order of a pipeline column: the most recently moved first.
+     *
+     * @param  Builder<Lead>  $query
+     * @return Builder<Lead>
+     */
+    public function scopeBoardOrder(Builder $query): Builder
+    {
+        return $query->latest('status_changed_at')->latest('id');
     }
 
     /**

@@ -24,6 +24,8 @@ export type Lead = {
     city: string | null;
     state: string | null;
     status: LeadStatus;
+    /** Only sent by the screens that move Leads through the pipeline. */
+    has_active_cadence?: boolean;
     lost_reason: LostReason | null;
     type: string | null;
     score: number | null;
@@ -36,7 +38,8 @@ export type Lead = {
     summary: string | null;
     created_at: string;
     updated_at: string;
-    message_templates: RenderedMessageTemplate[];
+    /** Only sent with the Lead list; the board loads them per card. */
+    message_templates?: RenderedMessageTemplate[];
 };
 
 export type LeadSortColumn = 'company_name' | 'score' | 'status';
