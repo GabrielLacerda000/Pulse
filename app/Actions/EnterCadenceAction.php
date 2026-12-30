@@ -5,12 +5,12 @@ namespace App\Actions;
 use App\Concerns\LogsStructuredEvents;
 use App\Enums\CadenceStatus;
 use App\Enums\CampaignRecipientStatus;
-use App\Enums\MessageAuthor;
 use App\Models\CampaignRecipient;
 use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\LeadCadence;
 use App\Models\Message;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Applies to a message Pulse has just sent to a Lead. The first one puts the
@@ -67,12 +67,13 @@ final class EnterCadenceAction
             return true;
         }
 
-        // A Campaign marks its recipient as sent before recording the message.
-        $current = $message->author === MessageAuthor::CAMPAIGN ? 1 : 0;
-
+        // Other than the recipient this message is the attempt of.
         return CampaignRecipient::query()
             ->where('lead_id', $lead->id)
-            ->where('status', CampaignRecipientStatus::SENT)
-            ->count() > $current;
+            ->whereIn('status', CampaignRecipientStatus::countingAsSent())
+            ->where(fn (Builder $query) => $query
+                ->whereNull('message_id')
+                ->orWhere('message_id', '!=', $message->id))
+            ->exists();
     }
 }

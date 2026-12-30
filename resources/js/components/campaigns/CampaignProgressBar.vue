@@ -18,9 +18,11 @@ const percentage = () =>
     <div class="flex flex-col gap-2">
         <div class="flex items-center justify-between gap-4 text-sm">
             <span class="font-semibold"
-                >{{ progress.sent + progress.failed }} de
+                >{{ progress.sent + progress.failed + progress.unconfirmed }} de
                 {{ progress.total }} mensagens<template
-                    v-if="progress.skipped > progress.repeated"
+                    v-if="progress.unconfirmed"
+                    >, {{ progress.unconfirmed }} não confirmadas</template
+                ><template v-if="progress.skipped > progress.repeated"
                     >, {{ progress.skipped - progress.repeated }} ignoradas por
                     opt-out</template
                 ><template v-if="progress.repeated"
@@ -31,7 +33,7 @@ const percentage = () =>
             <span class="text-muted-foreground">{{ percentage() }}%</span>
         </div>
         <ProgressMeter
-            :value="percentOf(progress.sent)"
+            :value="percentOf(progress.sent + progress.unconfirmed)"
             :failed-value="percentOf(progress.failed)"
             label="Progresso da campanha"
             class="!h-3"

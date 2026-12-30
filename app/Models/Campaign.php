@@ -140,7 +140,7 @@ class Campaign extends Model
      * shown on the Campaign page. `repeated` counts the skipped recipients
      * left out for having a number already in the Campaign.
      *
-     * @return array{sent: int, failed: int, skipped: int, repeated: int, pending: int, total: int, status: CampaignStatus}
+     * @return array{sent: int, failed: int, unconfirmed: int, skipped: int, repeated: int, pending: int, total: int, status: CampaignStatus}
      */
     public function progressCounts(): array
     {
@@ -151,6 +151,7 @@ class Campaign extends Model
 
         $sent = (int) ($counts[CampaignRecipientStatus::SENT->value] ?? 0);
         $failed = (int) ($counts[CampaignRecipientStatus::FAILED->value] ?? 0);
+        $unconfirmed = (int) ($counts[CampaignRecipientStatus::UNCONFIRMED->value] ?? 0);
         $skipped = (int) ($counts[CampaignRecipientStatus::SKIPPED->value] ?? 0);
         $pending = (int) ($counts[CampaignRecipientStatus::PENDING->value] ?? 0)
             + (int) ($counts[CampaignRecipientStatus::PROCESSING->value] ?? 0);
@@ -158,19 +159,21 @@ class Campaign extends Model
         return [
             'sent' => $sent,
             'failed' => $failed,
+            'unconfirmed' => $unconfirmed,
             'skipped' => $skipped,
             'repeated' => $this->recipients()
                 ->where('skip_reason', CampaignRecipientSkipReason::REPEATED_NUMBER)
                 ->count(),
             'pending' => $pending,
-            'total' => $sent + $failed + $skipped + $pending,
+            'total' => $sent + $failed + $unconfirmed + $skipped + $pending,
             'status' => $this->status,
         ];
     }
 
     /**
      * The terminal CampaignStatus implied by a given sent/failed recipient
-     * count pair, once there are no more pending or processing recipients:
+     * count pair, once there are no more pending or processing recipients
+     * (unconfirmed ones counting as sent):
      * all sent gives COMPLETED, all failed gives FAILED, a mix of both gives
      * PARTIAL.
      */

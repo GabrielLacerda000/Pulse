@@ -491,6 +491,7 @@ describe('as an authenticated user', function () {
             ->where('progress', [
                 'sent' => 2,
                 'failed' => 1,
+                'unconfirmed' => 0,
                 'skipped' => 0,
                 'repeated' => 0,
                 'pending' => 3,
@@ -513,6 +514,7 @@ describe('as an authenticated user', function () {
             ->where('progress', [
                 'sent' => 1,
                 'failed' => 0,
+                'unconfirmed' => 0,
                 'skipped' => 0,
                 'repeated' => 0,
                 'pending' => 2,
@@ -532,6 +534,7 @@ describe('as an authenticated user', function () {
             ->where('progress', [
                 'sent' => 0,
                 'failed' => 0,
+                'unconfirmed' => 0,
                 'skipped' => 0,
                 'repeated' => 0,
                 'pending' => 0,
