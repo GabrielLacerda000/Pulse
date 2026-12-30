@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Concerns\LogsStructuredEvents;
+use App\Enums\CampaignRecipientSkipReason;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\CampaignStatus;
 use App\Enums\RunningSend;
@@ -76,7 +77,7 @@ final class StartCampaignAction
             $this->logEvent('campaign.started', $this->campaignLogContext($campaign));
         });
 
-        $this->skipOptedOut($campaign);
+        $this->skipBeforeRun($campaign);
 
         $firstRecipient = $campaign->recipients()
             ->where('status', CampaignRecipientStatus::PENDING)
@@ -93,24 +94,50 @@ final class StartCampaignAction
     }
 
     /**
-     * Left out before the run, so no delay is spent on them. The job checks
-     * again, for numbers that opt out while it runs.
+     * Left out before the run, so no delay is spent on them: numbers that opted
+     * out, and every recipient but the first of a repeated number. The job
+     * checks Opt-outs again, for numbers that opt out while it runs.
      */
-    private function skipOptedOut(Campaign $campaign): void
+    private function skipBeforeRun(Campaign $campaign): void
     {
-        $campaign->recipients()
+        $variants = new BrazilianPhoneVariantsAction;
+        $taken = [];
+
+        $recipients = $campaign->recipients()
             ->with('lead')
             ->where('status', CampaignRecipientStatus::PENDING)
-            ->get()
-            ->filter(fn (CampaignRecipient $recipient): bool => $recipient->isOptedOut($campaign->user_id))
-            ->each(function (CampaignRecipient $recipient) use ($campaign): void {
-                $recipient->update(['status' => CampaignRecipientStatus::SKIPPED]);
+            ->orderBy('id')
+            ->get();
 
-                $this->logEvent('campaign.recipient.skipped', [
-                    ...$this->campaignLogContext($campaign),
-                    'campaign_recipient_id' => $recipient->id,
-                ]);
-            });
+        foreach ($recipients as $recipient) {
+            if ($recipient->isOptedOut($campaign->user_id)) {
+                $this->skip($campaign, $recipient, CampaignRecipientSkipReason::OPT_OUT);
+
+                continue;
+            }
+
+            // Every way of writing the number gives the same list.
+            $number = $variants->execute($recipient->phone)[0];
+
+            if (isset($taken[$number])) {
+                $this->skip($campaign, $recipient, CampaignRecipientSkipReason::REPEATED_NUMBER);
+
+                continue;
+            }
+
+            $taken[$number] = true;
+        }
+    }
+
+    private function skip(Campaign $campaign, CampaignRecipient $recipient, CampaignRecipientSkipReason $reason): void
+    {
+        $recipient->update(['status' => CampaignRecipientStatus::SKIPPED, 'skip_reason' => $reason]);
+
+        $this->logEvent('campaign.recipient.skipped', [
+            ...$this->campaignLogContext($campaign),
+            'campaign_recipient_id' => $recipient->id,
+            'reason' => $reason->value,
+        ]);
     }
 
     /**
