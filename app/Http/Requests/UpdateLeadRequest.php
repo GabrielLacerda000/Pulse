@@ -24,6 +24,10 @@ class UpdateLeadRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->leadRules();
+        return [
+            ...$this->leadRules(),
+            // Asked only when the phone changes; unanswered means yes.
+            'phone_correction' => ['sometimes', 'boolean'],
+        ];
     }
 }

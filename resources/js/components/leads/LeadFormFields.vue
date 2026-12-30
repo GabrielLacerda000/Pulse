@@ -42,6 +42,10 @@ withDefaults(
         errors: () => ({}),
     },
 );
+
+const emit = defineEmits<{
+    phoneInput: [value: string];
+}>();
 </script>
 
 <template>
@@ -95,9 +99,16 @@ withDefaults(
                     placeholder="(00) 00000-0000"
                     :aria-invalid="invalid"
                     :aria-describedby="describedBy"
+                    @input="
+                        emit(
+                            'phoneInput',
+                            ($event.target as HTMLInputElement).value,
+                        )
+                    "
                 />
             </FormField>
         </div>
+        <slot name="after-phone" />
         <div class="grid gap-x-3 gap-y-4 sm:grid-cols-2">
             <FormField
                 v-slot="{ id, invalid, describedBy }"

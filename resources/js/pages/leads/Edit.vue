@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { Check } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import CardFooterBar from '@/components/CardFooterBar.vue';
 import FormCard from '@/components/FormCard.vue';
 import LeadFormFields from '@/components/leads/LeadFormFields.vue';
+import PhoneChangeQuestion from '@/components/leads/PhoneChangeQuestion.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
 import { usePhoneMask } from '@/composables/usePhoneMask';
@@ -11,11 +13,23 @@ import { dashboard } from '@/routes';
 import { index, show, update } from '@/routes/leads';
 import type { Lead } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     lead: Lead;
 }>();
 
-const { toSubmittedPhone } = usePhoneMask();
+const { toSubmittedPhone, formatPhoneDisplay } = usePhoneMask();
+
+const digitsOf = (phone: string) => phone.replace(/\D/g, '');
+
+const typedPhone = ref(formatPhoneDisplay(props.lead.phone));
+
+// A Lead without a usable number has no old one to ask about.
+const isPhoneChanged = computed(
+    () =>
+        props.lead.whatsapp_phone !== null &&
+        digitsOf(typedPhone.value) !==
+            digitsOf(formatPhoneDisplay(props.lead.phone)),
+);
 
 const breadcrumbs = [
     { title: 'Dashboard', href: dashboard() },
@@ -47,7 +61,15 @@ defineOptions({
                 "
                 v-slot="{ errors, processing }"
             >
-                <LeadFormFields :lead="lead" :errors="errors" />
+                <LeadFormFields
+                    :lead="lead"
+                    :errors="errors"
+                    @phone-input="typedPhone = $event"
+                >
+                    <template #after-phone>
+                        <PhoneChangeQuestion v-if="isPhoneChanged" />
+                    </template>
+                </LeadFormFields>
 
                 <CardFooterBar>
                     <Button as-child variant="outline">
