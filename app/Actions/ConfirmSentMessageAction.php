@@ -2,8 +2,10 @@
 
 namespace App\Actions;
 
+use App\Enums\FollowUpStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageStatus;
+use App\Models\FollowUp;
 use App\Models\Message;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +37,7 @@ final class ConfirmSentMessageAction
             }
 
             $message->update(['status' => MessageStatus::SENT, 'webhook_event_id' => $eventId]);
+            FollowUp::query()->where('message_id', $message->id)->reportedSent()->update(['status' => FollowUpStatus::SENT]);
             $this->applySentMessage->execute($message->conversation()->firstOrFail(), $message);
 
             return $message;

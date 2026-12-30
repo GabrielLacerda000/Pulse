@@ -3,6 +3,7 @@ defineProps<{
     progress: {
         sent: number;
         failed: number;
+        unconfirmed?: number;
         pending: number;
         total: number;
     };
@@ -13,6 +14,8 @@ defineProps<{
     <span>
         {{ progress.total - progress.pending }} de
         {{ progress.total }} processados ({{ progress.sent }} enviados,
-        {{ progress.failed }} com falha)
+        {{ progress.failed }} com falha<template v-if="progress.unconfirmed"
+            >, {{ progress.unconfirmed }} sem confirmação</template
+        >)
     </span>
 </template>

@@ -219,6 +219,7 @@ describe('things that need action', function () {
                 'failed' => 1,
                 'pending' => 1,
                 'total' => 3,
+                'unconfirmed' => 0,
             ]));
     });
 

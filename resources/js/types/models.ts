@@ -322,6 +322,7 @@ export type DueFollowUp = {
 export type FollowUpBatchProgress = {
     sent: number;
     failed: number;
+    unconfirmed: number;
     skipped: number;
     pending: number;
     total: number;
@@ -343,6 +344,7 @@ export type RunningSend = {
     campaign_name: string | null;
     sent: number;
     failed: number;
+    unconfirmed: number;
     pending: number;
     total: number;
 };

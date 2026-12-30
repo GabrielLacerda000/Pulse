@@ -3,10 +3,12 @@
 namespace App\Models;
 
 use App\Enums\FollowUpStatus;
+use App\Enums\MessageStatus;
 use App\Enums\PulseWppErrorCode;
 use App\Models\Scopes\FollowUpOwnerScope;
 use Carbon\CarbonImmutable;
 use Database\Factories\FollowUpFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -26,7 +28,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $content
  * @property FollowUpStatus $status
  * @property PulseWppErrorCode|null $error_code
- * @property CarbonImmutable|null $sent_at
+ * @property CarbonImmutable|null $sent_at When it was handed to the gateway.
+ * @property int|null $message_id The message of the attempt, so null means the gateway was not called.
  */
 #[ScopedBy([FollowUpOwnerScope::class])]
 class FollowUp extends Model
@@ -45,6 +48,7 @@ class FollowUp extends Model
         'status',
         'error_code',
         'sent_at',
+        'message_id',
     ];
 
     protected function casts(): array
@@ -68,7 +72,7 @@ class FollowUp extends Model
     {
         return $query
             ->whereHas('batch', fn (Builder $query) => $query->where('user_id', $userId))
-            ->where('status', FollowUpStatus::SENT)
+            ->whereIn('status', FollowUpStatus::countingAsSent())
             ->where('sent_at', '>=', self::startOfBusinessDay());
     }
 
@@ -82,8 +86,20 @@ class FollowUp extends Model
     {
         return $query
             ->whereHas('batch', fn (Builder $query) => $query->where('user_id', $userId))
-            ->whereIn('status', [FollowUpStatus::SENT, FollowUpStatus::FAILED])
+            ->whereIn('status', [...FollowUpStatus::countingAsSent(), FollowUpStatus::FAILED])
             ->where('updated_at', '>=', self::startOfBusinessDay());
+    }
+
+    /**
+     * The unconfirmed ones whose message has since been reported sent.
+     *
+     * @param  Builder<FollowUp>  $query
+     */
+    #[Scope]
+    protected function reportedSent(Builder $query): void
+    {
+        $query->where('status', FollowUpStatus::UNCONFIRMED)
+            ->whereHas('message', fn (Builder $query) => $query->where('status', MessageStatus::SENT));
     }
 
     /**
@@ -110,5 +126,13 @@ class FollowUp extends Model
     public function lead(): BelongsTo
     {
         return $this->belongsTo(Lead::class);
+    }
+
+    /**
+     * @return BelongsTo<Message, $this>
+     */
+    public function message(): BelongsTo
+    {
+        return $this->belongsTo(Message::class);
     }
 }
