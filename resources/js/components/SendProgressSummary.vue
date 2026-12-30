@@ -3,7 +3,7 @@ defineProps<{
     progress: {
         sent: number;
         failed: number;
-        unconfirmed?: number;
+        unconfirmed: number;
         pending: number;
         total: number;
     };

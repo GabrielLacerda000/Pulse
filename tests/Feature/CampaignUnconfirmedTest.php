@@ -198,3 +198,12 @@ test('a Phone correction takes the Lead from an unconfirmed recipient of the old
     expect($campaign->recipients()->sole()->lead_id)->toBeNull()
         ->and($lead->fresh()->status)->toBe(LeadStatus::NEW);
 });
+
+test('a report turns an interrupted send into a sent one', function () {
+    $campaign = interruptCampaignSend(Lead::factory()->create(['phone' => '(82) 99999-8888']));
+
+    reportDelivery(Message::sole()->whatsapp_message_id, '5582999998888');
+
+    expect($campaign->recipients()->sole()->status)->toBe(CampaignRecipientStatus::SENT)
+        ->and(Message::count())->toBe(1);
+});

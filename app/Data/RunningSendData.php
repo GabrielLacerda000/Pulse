@@ -19,6 +19,6 @@ final class RunningSendData extends Data
         public readonly int $failed,
         public readonly int $pending,
         public readonly int $total,
-        public readonly int $unconfirmed = 0,
+        public readonly int $unconfirmed,
     ) {}
 }

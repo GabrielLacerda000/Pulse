@@ -4,9 +4,9 @@ namespace App\Jobs;
 
 use App\Actions\ApplySentMessageAction;
 use App\Actions\DeliverSendAttemptAction;
-use App\Actions\DiscardFailedFirstContactAction;
 use App\Actions\FindOrCreateConversationAction;
 use App\Actions\RecordSendAttemptAction;
+use App\Actions\RemoveConversationOpenedForFailedSendAction;
 use App\Actions\RenderMessageTemplateAction;
 use App\Concerns\LogsStructuredEvents;
 use App\Concerns\RetriesOnDatabaseLock;
@@ -162,7 +162,9 @@ final class SendCampaignRecipientJob implements ShouldQueue
 
         if ($errorCode === PulseWppErrorCode::WHATSAPP_AUTH_REQUIRED) {
             $this->abortForAuthRequired($campaign, $errorCode);
-            $this->discardFailedFirstContact($conversation, $attempt);
+            if ($conversation->wasRecentlyCreated) {
+                $this->removeConversationOpenedForIt($attempt);
+            }
 
             return;
         }
@@ -178,7 +180,10 @@ final class SendCampaignRecipientJob implements ShouldQueue
                 'error_code' => $errorCode,
             ], 'warning');
 
-            $this->discardFailedFirstContact($conversation, $attempt);
+            // One that was already there stays, even with nothing else in it.
+            if ($conversation->wasRecentlyCreated) {
+                $this->removeConversationOpenedForIt($attempt);
+            }
         } else {
             $this->logEvent($status === CampaignRecipientStatus::SENT ? 'campaign.recipient.sent' : 'campaign.recipient.unconfirmed', [
                 ...$this->recipientLogContext(),
@@ -237,10 +242,10 @@ final class SendCampaignRecipientJob implements ShouldQueue
     /**
      * A failed write is logged and swallowed: the run must still go on.
      */
-    private function discardFailedFirstContact(Conversation $conversation, Message $attempt): void
+    private function removeConversationOpenedForIt(Message $attempt): void
     {
         try {
-            $this->retryOnDatabaseLock(fn () => app(DiscardFailedFirstContactAction::class)->execute($conversation, $attempt));
+            $this->retryOnDatabaseLock(fn () => app(RemoveConversationOpenedForFailedSendAction::class)->execute($attempt));
         } catch (PDOException $exception) {
             // The exception itself is not logged: it may carry the message content.
             $this->logEvent('campaign.recipient.conversation_write_failed', [
@@ -369,6 +374,8 @@ final class SendCampaignRecipientJob implements ShouldQueue
 
         if ($attempt !== null && $attempt->status->countsAsSent()) {
             $this->applySentMessage($attempt);
+        } elseif ($attempt !== null) {
+            $this->removeConversationOpenedForIt($attempt);
         }
 
         $this->dispatchNextOrFinalize($this->recipient->campaign);

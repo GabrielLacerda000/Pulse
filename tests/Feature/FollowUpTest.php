@@ -12,6 +12,7 @@ use App\Jobs\SendFollowUpJob;
 use App\Models\CadenceStep;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
+use App\Models\Conversation;
 use App\Models\FollowUp;
 use App\Models\FollowUpBatch;
 use App\Models\Lead;
@@ -320,6 +321,7 @@ describe('sending', function () {
     test('a failed send is recorded in the Conversation and stays due', function () {
         fakeGateway(sendError: 'MESSAGE_SEND_FAILED');
         $lead = dueLead();
+        Message::factory()->create(['conversation_id' => Conversation::factory()->create(['phone' => '5582999998888'])->id]);
 
         startFollowUps([$lead]);
 
@@ -343,7 +345,7 @@ describe('sending', function () {
 
         expect(FollowUpBatch::query()->sole()->status)->toBe(FollowUpBatchStatus::FAILED)
             ->and(FollowUp::query()->orderBy('id')->pluck('status')->all())->toBe([FollowUpStatus::FAILED, FollowUpStatus::SKIPPED])
-            ->and(Message::query()->pluck('lead_id')->all())->toBe([$first->id]);
+            ->and(Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/messages')))->toHaveCount(1);
     });
 
     test('the next one is delayed within the chosen interval', function () {
@@ -412,7 +414,7 @@ describe('sending', function () {
 
         expect($first->refresh()->status)->toBe(FollowUpStatus::FAILED)
             ->and($first->error_code)->toBe(PulseWppErrorCode::INTERNAL_ERROR)
-            ->and(Message::query()->sole()->status)->toBe(MessageStatus::FAILED);
+            ->and(Message::query()->count())->toBe(0);
 
         Queue::assertPushed(SendFollowUpJob::class, fn (SendFollowUpJob $job) => $job->followUp->is($second));
     });

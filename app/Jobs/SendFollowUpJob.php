@@ -3,24 +3,27 @@
 namespace App\Jobs;
 
 use App\Actions\AdvanceCadenceAction;
+use App\Actions\ApplySentMessageAction;
+use App\Actions\DeliverSendAttemptAction;
 use App\Actions\FindOrCreateConversationAction;
-use App\Actions\MarkLeadAsContactedAction;
-use App\Actions\RecordOutboundMessageAction;
+use App\Actions\RecordSendAttemptAction;
+use App\Actions\RemoveConversationOpenedForFailedSendAction;
 use App\Concerns\LogsStructuredEvents;
 use App\Concerns\RetriesOnDatabaseLock;
 use App\Concerns\RunsAsOwner;
 use App\Enums\FollowUpBatchStatus;
 use App\Enums\FollowUpStatus;
 use App\Enums\MessageAuthor;
+use App\Enums\MessageStatus;
 use App\Enums\PulseWppErrorCode;
-use App\Exceptions\PulseWppException;
+use App\Models\Conversation;
 use App\Models\FollowUp;
 use App\Models\FollowUpBatch;
 use App\Models\FollowUpSetting;
 use App\Models\Lead;
 use App\Models\LeadCadence;
+use App\Models\Message;
 use App\Models\OptOut;
-use App\Services\PulseWppClient;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Bus\Queueable;
@@ -28,6 +31,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
@@ -39,6 +43,9 @@ use Throwable;
  * Lead that is no longer due (it replied, left the Cadence...) is skipped. An
  * automatic batch also stops when its window closes or its daily limit is
  * reached, leaving the rest due.
+ *
+ * The message is recorded and linked before the gateway is called, which is how
+ * an interrupted job tells an unconfirmed send from a failed one (ADR 0011).
  */
 final class SendFollowUpJob implements ShouldQueue
 {
@@ -57,9 +64,9 @@ final class SendFollowUpJob implements ShouldQueue
         $this->requeueCount = $requeueCount;
     }
 
-    public function handle(PulseWppClient $client): void
+    public function handle(): void
     {
-        $this->runAsOwner($this->ownerId(), fn () => $this->send($client));
+        $this->runAsOwner($this->ownerId(), fn () => $this->send());
     }
 
     public function failed(?Throwable $exception): void
@@ -77,7 +84,7 @@ final class SendFollowUpJob implements ShouldQueue
             ->value('user_id'));
     }
 
-    private function send(PulseWppClient $client): void
+    private function send(): void
     {
         $claimed = FollowUp::query()
             ->whereKey($this->followUp->id)
@@ -109,37 +116,75 @@ final class SendFollowUpJob implements ShouldQueue
             return;
         }
 
-        $sentAt = now()->toImmutable();
+        [$conversation, $message] = $this->recordAttempt($lead);
+        $message = app(DeliverSendAttemptAction::class)->execute($conversation, $message);
 
-        try {
-            $whatsappMessageId = $client->sendMessage($this->followUp->phone, $this->followUp->content)->messageId;
-        } catch (PulseWppException $exception) {
-            $this->handleRejected($lead, $exception->errorCode, $sentAt);
+        if ($message->status === MessageStatus::FAILED) {
+            $this->handleRejected($message);
 
             return;
         }
 
-        $this->handleSent($lead, $whatsappMessageId, $sentAt);
-    }
-
-    private function handleSent(Lead $lead, string $whatsappMessageId, CarbonImmutable $sentAt): void
-    {
-        $this->recordOutcome(['status' => FollowUpStatus::SENT, 'sent_at' => now()]);
-        $this->logEvent('follow_up.sent', $this->logContext());
-
-        // First of the writes: a Lead left due would be sent the same step again.
-        $this->writeSafely('follow_up.cadence_write_failed', fn () => app(AdvanceCadenceAction::class)->execute($lead));
-        $this->recordInConversation($lead, $whatsappMessageId, $sentAt);
-        $this->writeSafely('follow_up.lead_status_write_failed', fn () => app(MarkLeadAsContactedAction::class)->execute($lead));
-
+        $this->settleAsCountingAsSent($lead, $message, now()->toImmutable());
         $this->dispatchNextOrFinalize();
     }
 
-    private function handleRejected(Lead $lead, PulseWppErrorCode $errorCode, CarbonImmutable $sentAt): void
+    /**
+     * All or nothing: a Follow-up is linked to its message exactly when the
+     * gateway may be called for it.
+     *
+     * @return array{Conversation, Message}
+     */
+    private function recordAttempt(Lead $lead): array
     {
-        $this->recordOutcome(['status' => FollowUpStatus::FAILED, 'error_code' => $errorCode]);
+        return $this->retryOnDatabaseLock(fn (): array => DB::transaction(function () use ($lead): array {
+            $conversation = app(FindOrCreateConversationAction::class)->execute($this->followUp->phone);
+            $message = app(RecordSendAttemptAction::class)->execute($conversation, $this->followUp->content, MessageAuthor::FOLLOW_UP, $lead);
+
+            FollowUp::query()->whereKey($this->followUp->id)->update(['message_id' => $message->id]);
+
+            return [$conversation, $message];
+        }));
+    }
+
+    /**
+     * For a message that is sent or unconfirmed. In one transaction, so the
+     * Cadence advances exactly when the Follow-up leaves processing: it is not
+     * safe to repeat, and a Lead left due would be sent the same step again.
+     *
+     * @param  Lead|null  $lead  Null once it no longer is this Follow-up's.
+     */
+    private function settleAsCountingAsSent(?Lead $lead, Message $message, CarbonImmutable $sentAt): void
+    {
+        $status = $message->status === MessageStatus::SENT ? FollowUpStatus::SENT : FollowUpStatus::UNCONFIRMED;
+
+        $this->writeSafely('follow_up.outcome_write_failed', fn () => DB::transaction(function () use ($lead, $status, $sentAt): void {
+            $settled = FollowUp::query()
+                ->whereKey($this->followUp->id)
+                ->where('status', FollowUpStatus::PROCESSING)
+                ->update(['status' => $status, 'sent_at' => $sentAt]);
+
+            if ($settled === 0) {
+                return;
+            }
+
+            // The report may have arrived while the Follow-up was still processing.
+            FollowUp::query()->whereKey($this->followUp->id)->reportedSent()->update(['status' => FollowUpStatus::SENT]);
+
+            if ($lead !== null) {
+                app(AdvanceCadenceAction::class)->execute($lead);
+            }
+        }));
+
+        $this->logEvent($status === FollowUpStatus::SENT ? 'follow_up.sent' : 'follow_up.unconfirmed', $this->logContext());
+    }
+
+    private function handleRejected(Message $message): void
+    {
+        $errorCode = $message->error_code ?? PulseWppErrorCode::INTERNAL_ERROR;
+
+        $this->recordFailure($message, $errorCode);
         $this->logEvent('follow_up.failed', [...$this->logContext(), 'error_code' => $errorCode], 'warning');
-        $this->recordInConversation($lead, null, $sentAt, $errorCode);
 
         if ($errorCode === PulseWppErrorCode::WHATSAPP_AUTH_REQUIRED) {
             $this->abortForAuthRequired($errorCode);
@@ -148,6 +193,15 @@ final class SendFollowUpJob implements ShouldQueue
         }
 
         $this->dispatchNextOrFinalize();
+    }
+
+    private function recordFailure(?Message $message, PulseWppErrorCode $errorCode): void
+    {
+        $this->recordOutcome(['status' => FollowUpStatus::FAILED, 'error_code' => $errorCode]);
+
+        if ($message !== null) {
+            $this->writeSafely('follow_up.conversation_write_failed', fn () => app(RemoveConversationOpenedForFailedSendAction::class)->execute($message));
+        }
     }
 
     /**
@@ -220,19 +274,6 @@ final class SendFollowUpJob implements ShouldQueue
         $this->writeSafely('follow_up.outcome_write_failed', fn () => $this->followUp->update($attributes));
     }
 
-    private function recordInConversation(Lead $lead, ?string $whatsappMessageId, CarbonImmutable $sentAt, ?PulseWppErrorCode $errorCode = null): void
-    {
-        $this->writeSafely('follow_up.conversation_write_failed', fn () => app(RecordOutboundMessageAction::class)->execute(
-            app(FindOrCreateConversationAction::class)->execute($this->followUp->phone),
-            $this->followUp->content,
-            MessageAuthor::FOLLOW_UP,
-            $whatsappMessageId,
-            $sentAt,
-            $lead,
-            $errorCode,
-        ));
-    }
-
     /**
      * A failed write is logged and swallowed so the run continues. Only the
      * exception's class is logged: its message can carry the message content.
@@ -267,24 +308,41 @@ final class SendFollowUpJob implements ShouldQueue
     {
         $this->logEvent('follow_up.job_failed', [...$this->logContext(), 'exception' => $exception], 'error');
 
-        $updated = FollowUp::query()
+        $followUp = FollowUp::query()
             ->whereKey($this->followUp->id)
             ->where('status', FollowUpStatus::PROCESSING)
-            ->update(['status' => FollowUpStatus::FAILED, 'error_code' => PulseWppErrorCode::INTERNAL_ERROR]);
+            ->first();
 
-        if ($updated === 0) {
+        if ($followUp === null) {
             $this->requeueIfNeverClaimed();
 
             return;
         }
 
-        $lead = $this->followUp->lead()->first();
+        $this->resolveInterrupted($followUp);
+        $this->dispatchNextOrFinalize();
+    }
 
-        if ($lead !== null) {
-            $this->recordInConversation($lead, null, now()->toImmutable(), PulseWppErrorCode::INTERNAL_ERROR);
+    /**
+     * The message tells whether the gateway may have been called. If so it is
+     * not known to have failed, and what a send that counts as sent does is
+     * applied, as the job may have died before doing it.
+     */
+    private function resolveInterrupted(FollowUp $followUp): void
+    {
+        $message = $followUp->message()->first();
+
+        if ($message === null || $message->status === MessageStatus::FAILED) {
+            $this->recordFailure($message, $message->error_code ?? PulseWppErrorCode::INTERNAL_ERROR);
+
+            return;
         }
 
-        $this->dispatchNextOrFinalize();
+        $this->writeSafely('follow_up.lead_status_write_failed', fn () => DB::transaction(
+            fn () => app(ApplySentMessageAction::class)->execute($message->conversation()->firstOrFail(), $message),
+        ));
+
+        $this->settleAsCountingAsSent($followUp->lead()->first(), $message, $message->sent_at);
     }
 
     private function requeueIfNeverClaimed(): void

@@ -3,9 +3,11 @@
 namespace App\Actions;
 
 use App\Enums\CampaignRecipientStatus;
+use App\Enums\FollowUpStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageStatus;
 use App\Models\CampaignRecipient;
+use App\Models\FollowUp;
 use App\Models\Message;
 use Illuminate\Support\Facades\DB;
 
@@ -42,6 +44,7 @@ final class ConfirmSentMessageAction
                 ->where('message_id', $message->id)
                 ->where('status', CampaignRecipientStatus::UNCONFIRMED)
                 ->update(['status' => CampaignRecipientStatus::SENT]);
+            FollowUp::query()->where('message_id', $message->id)->reportedSent()->update(['status' => FollowUpStatus::SENT]);
 
             $this->applySentMessage->execute($message->conversation()->firstOrFail(), $message);
 
