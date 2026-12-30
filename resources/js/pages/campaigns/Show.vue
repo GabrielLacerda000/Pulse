@@ -227,7 +227,10 @@ usePollWhile(() => props.campaign.status === 'running', 3000, {
                     </p>
                 </template>
                 <template #cell-status="{ row }">
-                    <CampaignRecipientStatusBadge :status="row.status" />
+                    <CampaignRecipientStatusBadge
+                        :status="row.status"
+                        :skip-reason="row.skip_reason"
+                    />
                 </template>
                 <template #cell-error_code="{ row }">
                     {{
