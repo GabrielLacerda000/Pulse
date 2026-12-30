@@ -6,14 +6,15 @@ import type { ConversationListItem, Paginated } from '@/types';
 
 const props = defineProps<{
     conversations: Paginated<ConversationListItem>;
-    filters: { attention: boolean };
+    filters: { attention: boolean; unread: boolean };
+    unreadCount: number;
 }>();
 
 defineOptions({
     layout: { panels: true },
 });
 
-usePoll(5000, { only: ['conversations'] });
+usePoll(5000, { only: ['conversations', 'unreadCount'] });
 </script>
 
 <template>
@@ -24,6 +25,7 @@ usePoll(5000, { only: ['conversations'] });
             class="w-full min-[900px]:w-[300px] min-[900px]:shrink-0"
             :conversations="props.conversations"
             :filters="props.filters"
+            :unread-count="props.unreadCount"
         />
 
         <div

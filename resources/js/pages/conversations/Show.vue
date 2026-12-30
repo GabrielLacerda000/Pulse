@@ -35,7 +35,8 @@ const props = defineProps<{
     agentWait: AgentWait | null;
     conversation: ConversationDetail;
     conversations: Paginated<ConversationListItem>;
-    filters: { attention: boolean };
+    filters: { attention: boolean; unread: boolean };
+    unreadCount: number;
     /** The latest page, newest first; older ones arrive on scrolling up. */
     messages: { data: Message[] };
     suggestion: Suggestion | null;
@@ -58,6 +59,7 @@ usePoll(5000, {
         'agentWait',
         'conversation',
         'conversations',
+        'unreadCount',
         'messages',
         'suggestion',
         'isOptedOut',
@@ -112,6 +114,7 @@ watch(() => messages.value.at(-1)?.id, scrollToLatest, { flush: 'post' });
             class="hidden w-[300px] shrink-0 min-[900px]:flex"
             :conversations="props.conversations"
             :filters="props.filters"
+            :unread-count="props.unreadCount"
             :active-id="props.conversation.id"
         />
 

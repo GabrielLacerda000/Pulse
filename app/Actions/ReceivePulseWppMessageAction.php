@@ -60,6 +60,7 @@ final class ReceivePulseWppMessageAction
 
             $this->updateCadence($conversation, $message);
             $this->dropStaleSuggestion($conversation, $message);
+            $this->markReadIfAnswered($conversation, $message);
             $this->queueAgentReply($conversation, $message);
 
             return [$conversation, $message];
@@ -88,6 +89,13 @@ final class ReceivePulseWppMessageAction
             $conversation->supersedeSuggestion();
         } elseif ($message->author === MessageAuthor::USER) {
             $conversation->suggestion()->delete();
+        }
+    }
+
+    private function markReadIfAnswered(Conversation $conversation, Message $message): void
+    {
+        if ($message->wasRecentlyCreated && $message->author === MessageAuthor::USER) {
+            $conversation->markReadByPhoneReply($message);
         }
     }
 
