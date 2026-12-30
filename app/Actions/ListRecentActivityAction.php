@@ -4,7 +4,6 @@ namespace App\Actions;
 
 use App\Data\DashboardActivityData;
 use App\Enums\MessageDirection;
-use App\Enums\MessageStatus;
 use App\Models\Lead;
 use App\Models\Message;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,7 +49,7 @@ final class ListRecentActivityAction
 
         $sent = $messages()
             ->where('direction', MessageDirection::OUTBOUND)
-            ->where('status', MessageStatus::SENT);
+            ->countedAsSent();
 
         return array_values($created
             ->concat($this->fromMessages($sent, 'message_sent'))

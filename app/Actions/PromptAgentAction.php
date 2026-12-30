@@ -7,7 +7,6 @@ use App\Data\AgentOutcomeData;
 use App\Enums\AgentCallPurpose;
 use App\Enums\AgentOutcome;
 use App\Enums\MessageDirection;
-use App\Enums\MessageStatus;
 use App\Exceptions\AgentProviderException;
 use App\Models\AgentSetting;
 use App\Models\Conversation;
@@ -63,7 +62,7 @@ final class PromptAgentAction
     private function history(Conversation $conversation, Collection $pending): array
     {
         return $conversation->messages()
-            ->where('status', MessageStatus::SENT)
+            ->countedAsSent()
             ->whereKeyNot($pending->modelKeys())
             ->latest('sent_at')
             ->latest('id')

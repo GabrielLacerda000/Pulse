@@ -15,8 +15,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Files a message Pulse tried to send into its Conversation, whether or not the
- * gateway's echo got there first. Every outbound path goes through here.
+ * Files a message a Campaign or Follow-up tried to send into its Conversation,
+ * whether or not the gateway's echo got there first. A Conversation's own sends
+ * are recorded beforehand instead, see RecordSendAttemptAction.
  */
 final class RecordOutboundMessageAction
 {
@@ -70,7 +71,7 @@ final class RecordOutboundMessageAction
             if ($lead !== null) {
                 $conversation->update(['lead_id' => $lead->id]);
 
-                if ($message->status === MessageStatus::SENT) {
+                if ($message->status->countsAsSent()) {
                     $this->enterCadence->execute($lead, $conversation, $message);
                 }
             }

@@ -6,7 +6,6 @@ use App\Concerns\LogsStructuredEvents;
 use App\Enums\CadenceStatus;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\MessageAuthor;
-use App\Enums\MessageStatus;
 use App\Models\CampaignRecipient;
 use App\Models\Conversation;
 use App\Models\Lead;
@@ -60,7 +59,7 @@ final class EnterCadenceAction
     {
         $inHistory = Message::query()
             ->where('lead_id', $lead->id)
-            ->where('status', MessageStatus::SENT)
+            ->countedAsSent()
             ->whereKeyNot($message->id)
             ->exists();
 

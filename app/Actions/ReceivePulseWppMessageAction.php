@@ -27,6 +27,7 @@ final class ReceivePulseWppMessageAction
         private readonly MatchLeadByPhoneAction $matchLead,
         private readonly RegisterLeadReplyAction $registerLeadReply,
         private readonly RecordCadenceContactAction $recordCadenceContact,
+        private readonly ConfirmSentMessageAction $confirmSentMessage,
     ) {}
 
     public function execute(PulseWppMessageData $data): void
@@ -38,6 +39,20 @@ final class ReceivePulseWppMessageAction
             ->exists();
 
         if ($isKnown) {
+            // Unless it settles a send whose outcome was unknown.
+            $confirmed = $data->direction === MessageDirection::OUTBOUND
+                ? $this->confirmSentMessage->execute($data->messageId, $data->eventId)
+                : null;
+
+            if ($confirmed !== null) {
+                $this->logEvent('whatsapp.webhook.send_confirmed', [
+                    'conversation_id' => $confirmed->conversation_id,
+                    'message_id' => $confirmed->id,
+                ]);
+
+                return;
+            }
+
             $this->logEvent('whatsapp.webhook.duplicate', ['event_id' => $data->eventId]);
 
             return;

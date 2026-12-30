@@ -6,7 +6,6 @@ use App\Data\DashboardMetricData;
 use App\Enums\DashboardPeriod;
 use App\Enums\LeadStatus;
 use App\Enums\MessageDirection;
-use App\Enums\MessageStatus;
 use App\Models\Lead;
 use App\Models\LeadStatusChange;
 use App\Models\Message;
@@ -128,7 +127,7 @@ final class BuildDashboardOverviewAction
             ->whereHas('conversation', fn (Builder $query) => $query->where('user_id', $userId))
             ->whereNotNull('lead_id')
             ->where('direction', MessageDirection::OUTBOUND)
-            ->where('status', MessageStatus::SENT)
+            ->countedAsSent()
             ->toBase()
             ->selectRaw('min(sent_at) as first_sent_at')
             ->groupBy('lead_id')
