@@ -8,11 +8,11 @@ use App\Models\Lead;
 
 final class CreateLeadAction
 {
-    public function execute(LeadData $data): Lead
+    public function execute(LeadData $data, LeadStatus $status = LeadStatus::NEW): Lead
     {
         return Lead::create([
             ...$data->toArray(),
-            'status' => LeadStatus::NEW,
+            'status' => $status,
         ]);
     }
 }
