@@ -7,6 +7,7 @@ use App\Enums\MessageAuthor;
 use App\Enums\MessageStatus;
 use App\Enums\ResponseMode;
 use App\Exceptions\AgentProviderException;
+use App\Jobs\RaiseUnconfirmedReplyAttentionJob;
 use App\Jobs\ReplyAsAgentJob;
 use App\Jobs\SendCampaignRecipientJob;
 use App\Models\AgentSetting;
@@ -380,7 +381,7 @@ describe('a busy database', function () {
         $this->actingAs($this->owner)
             ->post(route('conversations.messages.store', theConversation()), ['content' => 'Eu respondo'])
             ->assertRedirect()
-            ->assertSessionHas('inertia.flash_data.toast.message', 'Não foi possível enviar a mensagem.');
+            ->assertSessionHasErrors(['content' => 'Não foi possível enviar a mensagem.']);
 
         expect(messagesSentToGateway())->toBe([]);
     });
@@ -415,6 +416,11 @@ describe('unconfirmed send', function () {
 
         runAgentJob();
         runAgentJob();
+
+        // Time is left for a report before the User is asked.
+        expect(attentionReason())->toBeNull();
+
+        app()->call([Queue::pushed(RaiseUnconfirmedReplyAttentionJob::class)->sole(), 'handle']);
 
         expect($handedOver->getArrayCopy())->toBe(['Entregamos, sim!'])
             ->and(attentionReason())->toBe(UNCONFIRMED_REASON);

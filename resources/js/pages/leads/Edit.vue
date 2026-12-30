@@ -67,7 +67,10 @@ defineOptions({
                     @phone-input="typedPhone = $event"
                 >
                     <template #after-phone>
-                        <PhoneChangeQuestion v-if="isPhoneChanged" />
+                        <PhoneChangeQuestion
+                            v-if="isPhoneChanged"
+                            :error="errors.phone_correction"
+                        />
                     </template>
                 </LeadFormFields>
 

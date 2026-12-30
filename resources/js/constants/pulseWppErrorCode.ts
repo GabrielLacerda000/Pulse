@@ -11,4 +11,5 @@ export const PULSE_WPP_ERROR_CODE_LABELS: Record<PulseWppErrorCode, string> = {
     PROVIDER_UNREACHABLE: 'Serviço de envio inacessível',
     NOT_GATEWAY_OWNER: 'WhatsApp de outro usuário',
     INTERNAL_ERROR: 'Erro interno',
+    SEND_INTERRUPTED: 'Envio interrompido',
 };

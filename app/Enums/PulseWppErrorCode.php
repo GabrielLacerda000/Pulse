@@ -15,4 +15,6 @@ enum PulseWppErrorCode: string
     case INTERNAL_ERROR = 'INTERNAL_ERROR';
     // Pulse's own: the gateway belongs to another User.
     case NOT_GATEWAY_OWNER = 'NOT_GATEWAY_OWNER';
+    // Pulse's own: not attempted, the gateway had stopped confirming.
+    case SEND_INTERRUPTED = 'SEND_INTERRUPTED';
 }

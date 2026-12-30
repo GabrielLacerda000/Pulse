@@ -2,6 +2,8 @@
 
 namespace App\Actions;
 
+use App\Concerns\LogsStructuredEvents;
+use App\Concerns\RetriesOnDatabaseLock;
 use App\Models\Lead;
 use Illuminate\Support\Facades\DB;
 
@@ -13,6 +15,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class UpdateLeadAction
 {
+    use LogsStructuredEvents, RetriesOnDatabaseLock;
+
     public function __construct(
         private readonly NormalizePhoneAction $normalizePhone,
         private readonly BrazilianPhoneVariantsAction $phoneVariants,
@@ -26,7 +30,12 @@ final class UpdateLeadAction
      */
     public function execute(Lead $lead, array $attributes, bool $isPhoneCorrection): void
     {
-        DB::transaction(function () use ($lead, $attributes, $isPhoneCorrection): void {
+        // The whole transaction is retried: one that read before writing fails at
+        // once if another connection wrote in between (ADR 0004).
+        $hasLeftNumber = $this->retryOnDatabaseLock(fn (): bool => DB::transaction(function () use ($lead, $attributes, $isPhoneCorrection): bool {
+            // A rolled back attempt leaves the instance ahead of the database.
+            $lead->refresh();
+
             $oldPhones = $this->abandonedPhones($lead, $attributes);
 
             if ($oldPhones === []) {
@@ -37,7 +46,16 @@ final class UpdateLeadAction
                 $lead->update($attributes);
                 $this->changeNumber->execute($lead, $oldPhones);
             }
-        });
+
+            return $oldPhones !== [];
+        }));
+
+        if ($hasLeftNumber) {
+            $this->logEvent($isPhoneCorrection ? 'lead.phone.corrected' : 'lead.phone.changed', [
+                'user_id' => $lead->user_id,
+                'lead_id' => $lead->id,
+            ]);
+        }
     }
 
     /**
@@ -47,7 +65,7 @@ final class UpdateLeadAction
      * @param  array<string, mixed>  $attributes
      * @return list<string>
      */
-    private function abandonedPhones(Lead $lead, array $attributes): array
+    public function abandonedPhones(Lead $lead, array $attributes): array
     {
         $old = $lead->normalized_phone;
 

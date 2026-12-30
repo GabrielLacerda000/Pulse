@@ -102,7 +102,7 @@ class LeadController extends Controller
         $action->execute(
             $lead,
             $request->safe()->except('phone_correction'),
-            $request->boolean('phone_correction', true),
+            $request->boolean('phone_correction'),
         );
 
         return to_route('leads.show', $lead);

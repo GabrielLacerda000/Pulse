@@ -54,7 +54,7 @@ const hasDetailsColumn = useMediaQuery('(min-width: 1200px)');
 const { conversationTitle, formatDayHeading, formatPhoneDisplay } =
     useConversationDisplay();
 
-usePoll(5000, {
+usePoll(5000, () => ({
     only: [
         'agentWait',
         'conversation',
@@ -65,7 +65,9 @@ usePoll(5000, {
         'isOptedOut',
         'responseMode',
     ],
-});
+    // So that a poll in a background tab does not mark the messages as read.
+    headers: { 'X-Tab-Hidden': document.hidden ? '1' : '0' },
+}));
 
 const { messages, patchMessage } = useMessageHistory(() => props.messages.data);
 

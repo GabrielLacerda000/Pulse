@@ -95,7 +95,7 @@ final class StartCampaignAction
 
     /**
      * Left out before the run, so no delay is spent on them: numbers that opted
-     * out, and every recipient but the first of a repeated number. The job
+     * out or that their Lead has left, and every recipient but the first of a repeated number. The job
      * checks Opt-outs again, for numbers that opt out while it runs.
      */
     private function skipBeforeRun(Campaign $campaign): void
@@ -112,6 +112,12 @@ final class StartCampaignAction
         foreach ($recipients as $recipient) {
             if ($recipient->isOptedOut($campaign->user_id)) {
                 $this->skip($campaign, $recipient, CampaignRecipientSkipReason::OPT_OUT);
+
+                continue;
+            }
+
+            if ($recipient->isForAbandonedPhone()) {
+                $this->skip($campaign, $recipient, CampaignRecipientSkipReason::PHONE_CHANGED);
 
                 continue;
             }

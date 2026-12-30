@@ -31,6 +31,8 @@ function campaignRecipientFor(?Lead $lead, string $phone = '5582999998888'): Cam
 {
     $campaign = Campaign::factory()->create(['status' => CampaignStatus::RUNNING]);
     CampaignMessage::factory()->create(['campaign_id' => $campaign->id, 'content' => 'Olá {nome}!']);
+    // A recipient is snapshotted with its Lead's number.
+    $lead?->update(['phone' => '+'.$phone]);
 
     return CampaignRecipient::factory()->create([
         'campaign_id' => $campaign->id,

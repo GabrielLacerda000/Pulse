@@ -27,7 +27,7 @@ test('changing a Lead\'s phone links the Conversation with the new number', func
     $lead = Lead::factory()->create(['phone' => '(81) 97777-6666']);
     $conversation = Conversation::factory()->create(['phone' => '5581988887777']);
 
-    $this->put(route('leads.update', $lead), ['company_name' => $lead->company_name, 'phone' => '(81) 98888-7777']);
+    $this->put(route('leads.update', $lead), ['company_name' => $lead->company_name, 'phone' => '(81) 98888-7777', 'phone_correction' => true]);
 
     expect($conversation->fresh()->lead_id)->toBe($lead->id);
 });

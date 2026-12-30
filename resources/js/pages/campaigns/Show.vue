@@ -49,6 +49,12 @@ const retryLeadIds = computed(() =>
         .filter((leadId): leadId is number => leadId !== null),
 );
 
+const wasInterrupted = computed(() =>
+    props.failedRecipients.some(
+        (recipient) => recipient.error_code === 'SEND_INTERRUPTED',
+    ),
+);
+
 const breadcrumbs = [
     { title: 'Dashboard', href: dashboard() },
     { title: 'Campanhas', href: index() },
@@ -211,6 +217,15 @@ usePollWhile(() => props.campaign.status === 'running', 3000, {
         </section>
 
         <section class="flex flex-col gap-3">
+            <p
+                v-if="wasInterrupted"
+                role="status"
+                class="text-sm font-semibold"
+            >
+                O envio parou porque o WhatsApp deixou de confirmar as
+                mensagens. Os destinatários não tentados podem ser reenviados.
+            </p>
+
             <p
                 v-if="progress.unconfirmed"
                 class="text-sm text-muted-foreground"

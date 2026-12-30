@@ -11,4 +11,6 @@ enum CampaignRecipientSkipReason: string
     case OPT_OUT = 'opt_out';
     /** Another recipient of the Campaign has the same number. */
     case REPEATED_NUMBER = 'repeated_number';
+    /** The Lead's phone is no longer the recipient's. */
+    case PHONE_CHANGED = 'phone_changed';
 }

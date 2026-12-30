@@ -10,6 +10,7 @@ use App\Enums\MessageAuthor;
 use App\Enums\MessageStatus;
 use App\Enums\OptOutSource;
 use App\Enums\ResponseMode;
+use App\Jobs\RaiseUnconfirmedReplyAttentionJob;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\OptOut;
@@ -136,14 +137,15 @@ final class HandleAgentOutcomeAction
     {
         $message = $this->sendMessage->execute($conversation, $content, MessageAuthor::AGENT);
 
-        $trigger = match ($message->status) {
-            MessageStatus::FAILED => AttentionTrigger::SEND_FAILED,
-            MessageStatus::UNCONFIRMED => AttentionTrigger::UNCONFIRMED_REPLY,
-            MessageStatus::SENT => null,
-        };
+        // Asked for later, and only if no report has confirmed it by then.
+        if ($message->status === MessageStatus::UNCONFIRMED && $message->exists) {
+            RaiseUnconfirmedReplyAttentionJob::dispatch($conversation->id, $message->id)
+                ->delay(now()->addMinutes(RaiseUnconfirmedReplyAttentionJob::DELAY_MINUTES));
+        }
 
         // A request already open, as in a hand-over, keeps its own reason.
-        if ($trigger !== null && ! $conversation->attentionRequest()->exists()) {
+        if ($message->status === MessageStatus::FAILED && ! $conversation->attentionRequest()->exists()) {
+            $trigger = AttentionTrigger::SEND_FAILED;
             $this->requestAttention->execute($conversation, $trigger->reason(), $trigger);
         }
 

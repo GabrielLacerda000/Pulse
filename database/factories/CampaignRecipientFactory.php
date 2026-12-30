@@ -24,7 +24,9 @@ class CampaignRecipientFactory extends Factory
             'campaign_id' => Campaign::factory(),
             'lead_id' => Lead::factory(),
             'company_name' => $this->faker->company(),
-            'phone' => $this->faker->numerify('55##9########'),
+            // The Lead's number, as a send to any other is skipped.
+            'phone' => fn (array $attributes): string => Lead::withoutGlobalScopes()->whereKey($attributes['lead_id'])->first()->whatsapp_phone
+                ?? $this->faker->numerify('55##9########'),
             'status' => CampaignRecipientStatus::PENDING,
         ];
     }

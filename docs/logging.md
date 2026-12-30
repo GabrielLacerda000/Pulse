@@ -32,12 +32,13 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `campaign.recipient.unconfirmed` | info | `SendCampaignRecipientJob::send()`, the send may or may not have gone out (ADR 0011) | `campaign_id`, `user_id`, `campaign_recipient_id`, `campaign_message_id` |
 | `campaign.recipient.record_failed` | error | `SendCampaignRecipientJob::send()`, the message could not be recorded, so nothing was sent. The exception itself is not logged: it carries message content | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception_class` |
 | `campaign.recipient.failed` | warning | `SendCampaignRecipientJob::send()`, non-auth failure path | `campaign_id`, `user_id`, `campaign_recipient_id`, `error_code` |
-| `campaign.recipient.skipped` | info | `StartCampaignAction` or `SendCampaignRecipientJob::send()`; `reason` is `opt_out` or `repeated_number` (another recipient of the Campaign has the number; only `StartCampaignAction`) | `campaign_id`, `user_id`, `campaign_recipient_id`, `reason` |
+| `campaign.recipient.skipped` | info | `StartCampaignAction` or `SendCampaignRecipientJob::send()`; `reason` is `opt_out`, `phone_changed` (the Lead no longer has the number) or `repeated_number` (another recipient of the Campaign has the number; only `StartCampaignAction`) | `campaign_id`, `user_id`, `campaign_recipient_id`, `reason` |
 | `campaign.recipient.outcome_write_failed` | error | `SendCampaignRecipientJob::recordOutcome()` or `applyEarlyReport()`, after the SQLite-lock retry (ADR 0004) is exhausted | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
 | `campaign.recipient.lead_status_write_failed` | error | `SendCampaignRecipientJob::applySentMessage()`, when an interrupted send cannot be applied to its Lead after the SQLite-lock retry; the run continues | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
 | `campaign.recipient.conversation_write_failed` | error | `SendCampaignRecipientJob::removeConversationOpenedForIt()`, when the Conversation opened for a failed send cannot be removed after the SQLite-lock retry; the run continues. The exception itself is not logged: it carries message content | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception_class` |
 | `campaign.recipient.content_write_failed` | error | `SendCampaignRecipientJob::snapshotContent()`, the text about to be sent could not be kept; the send goes on | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception_class` |
 | `campaign.aborted_auth_required` | warning | `SendCampaignRecipientJob::abortForAuthRequired()` | `campaign_id`, `user_id` |
+| `campaign.interrupted_unconfirmed` | warning | `SendCampaignRecipientJob::interrupt()`, 3 unconfirmed sends in a row; the rest is marked failed for retry | `campaign_id`, `user_id` |
 | `campaign.completed` | info | `SendCampaignRecipientJob::dispatchNextOrFinalize()`, no pending recipients left and not all failed | `campaign_id`, `user_id`, `final_status` |
 | `campaign.failed` | info | `SendCampaignRecipientJob::dispatchNextOrFinalize()`, no pending recipients left and all attempted ones failed | `campaign_id`, `user_id`, `final_status` |
 | `campaign.job_failed` | error | `SendCampaignRecipientJob::failed()` | `campaign_id`, `user_id`, `campaign_recipient_id`, `exception` |
@@ -73,6 +74,9 @@ Treat event names as an append-only, stable API: once shipped, don't rename or r
 | `follow_up.cadence_write_failed` | error | `SendFollowUpJob`; the Lead may stay due for a step already sent | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception_class` |
 | `follow_up.conversation_write_failed` | error | `SendFollowUpJob`, the Conversation opened for a failed send could not be removed | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception_class` |
 | `follow_up.lead_status_write_failed` | error | `SendFollowUpJob::failed()`, an interrupted send could not be applied to its Lead | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception_class` |
+| `follow_up.batch.interrupted_unconfirmed` | warning | `SendFollowUpJob::interrupt()`, 3 unconfirmed sends in a row; the rest stays due and automatic sending waits for the next day | `follow_up_batch_id`, `user_id` |
+| `lead.phone.corrected` | info | `UpdateLeadAction`, a Phone correction. The number is not logged | `user_id`, `lead_id` |
+| `lead.phone.changed` | info | `UpdateLeadAction`, a number change. The number is not logged | `user_id`, `lead_id` |
 | `follow_up.batch.completed` | info | `SendFollowUpJob` | `follow_up_batch_id`, `user_id` |
 | `follow_up.batch.aborted_auth_required` | warning | `SendFollowUpJob` | `follow_up_batch_id`, `user_id` |
 | `follow_up.job_failed` | error | `SendFollowUpJob::failed()` | `follow_up_batch_id`, `user_id`, `follow_up_id`, `lead_id`, `exception` |

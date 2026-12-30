@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\BrazilianPhoneVariantsAction;
 use App\Concerns\HasSendAttempt;
 use App\Enums\CampaignRecipientSkipReason;
 use App\Enums\CampaignRecipientStatus;
@@ -67,6 +68,22 @@ class CampaignRecipient extends Model
     public function isOptedOut(int $userId): bool
     {
         return OptOut::covers($userId, $this->phone, $this->lead?->whatsapp_phone);
+    }
+
+    /**
+     * Whether the Lead has left the snapshot's number, by a Phone correction, a
+     * number change or removing it. Nothing is sent there any more.
+     */
+    public function isForAbandonedPhone(): bool
+    {
+        if ($this->lead === null) {
+            return false;
+        }
+
+        $phone = $this->lead->whatsapp_phone;
+
+        return $phone === null
+            || ! in_array($this->phone, (new BrazilianPhoneVariantsAction)->execute($phone), true);
     }
 
     /**

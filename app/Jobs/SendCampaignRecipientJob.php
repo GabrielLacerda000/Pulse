@@ -7,6 +7,7 @@ use App\Actions\DeliverSendAttemptAction;
 use App\Actions\RecordSendAttemptToNumberAction;
 use App\Actions\RemoveConversationOpenedForFailedSendAction;
 use App\Actions\RenderMessageTemplateAction;
+use App\Concerns\DetectsUnconfirmedStreak;
 use App\Concerns\LogsStructuredEvents;
 use App\Concerns\RetriesOnDatabaseLock;
 use App\Concerns\RunsAsOwner;
@@ -74,7 +75,7 @@ use Throwable;
  */
 final class SendCampaignRecipientJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, LogsStructuredEvents, Queueable, RetriesOnDatabaseLock, RunsAsOwner, SerializesModels;
+    use DetectsUnconfirmedStreak, Dispatchable, InteractsWithQueue, LogsStructuredEvents, Queueable, RetriesOnDatabaseLock, RunsAsOwner, SerializesModels;
 
     public int $tries = 1;
 
@@ -123,14 +124,20 @@ final class SendCampaignRecipientJob implements ShouldQueue
 
         $campaign = $this->recipient->campaign;
 
-        if ($this->recipient->isOptedOut($campaign->user_id)) {
+        $skipReason = match (true) {
+            $this->recipient->isOptedOut($campaign->user_id) => CampaignRecipientSkipReason::OPT_OUT,
+            $this->recipient->isForAbandonedPhone() => CampaignRecipientSkipReason::PHONE_CHANGED,
+            default => null,
+        };
+
+        if ($skipReason !== null) {
             $this->recordOutcome([
                 'status' => CampaignRecipientStatus::SKIPPED,
-                'skip_reason' => CampaignRecipientSkipReason::OPT_OUT,
+                'skip_reason' => $skipReason,
             ]);
             $this->logEvent('campaign.recipient.skipped', [
                 ...$this->recipientLogContext(),
-                'reason' => CampaignRecipientSkipReason::OPT_OUT->value,
+                'reason' => $skipReason->value,
             ]);
             $this->dispatchNextOrFinalize($campaign);
 
@@ -291,6 +298,15 @@ final class SendCampaignRecipientJob implements ShouldQueue
             ->orderBy('id')
             ->first();
 
+        if ($next !== null && $this->hasUnconfirmedStreak($campaign->recipients()->whereNotIn('status', [
+            CampaignRecipientStatus::PENDING,
+            CampaignRecipientStatus::PROCESSING,
+            CampaignRecipientStatus::SKIPPED,
+        ]))) {
+            $this->interrupt($campaign);
+            $next = null;
+        }
+
         if ($next === null) {
             $counts = $campaign->progressCounts();
             $status = Campaign::terminalStatusFor($counts['sent'] + $counts['unconfirmed'], $counts['failed']);
@@ -306,6 +322,19 @@ final class SendCampaignRecipientJob implements ShouldQueue
         }
 
         self::dispatch($next)->delay($this->randomDelaySeconds($campaign));
+    }
+
+    /**
+     * The ones not attempted become failed, so they are offered for retry, and
+     * the run ends as any other.
+     */
+    private function interrupt(Campaign $campaign): void
+    {
+        $campaign->recipients()
+            ->where('status', CampaignRecipientStatus::PENDING)
+            ->update(['status' => CampaignRecipientStatus::FAILED, 'error_code' => PulseWppErrorCode::SEND_INTERRUPTED]);
+
+        $this->logEvent('campaign.interrupted_unconfirmed', $this->campaignLogContext($campaign), 'warning');
     }
 
     public function failed(?Throwable $exception): void

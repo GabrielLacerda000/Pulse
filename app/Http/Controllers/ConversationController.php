@@ -42,8 +42,11 @@ class ConversationController extends Controller
     ): Response {
         $this->authorize('view', $conversation);
 
-        // On every load, so one open on screen stays read while it polls.
-        $conversation->markAsRead();
+        // On every load, so one open on screen stays read while it polls. A
+        // hidden tab polls too, and the User is not looking at it.
+        if ($request->header('X-Tab-Hidden') !== '1') {
+            $conversation->markAsRead();
+        }
 
         $setting = $request->user()->agentSetting()->firstOrNew();
 

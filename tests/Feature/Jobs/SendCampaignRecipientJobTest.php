@@ -33,7 +33,7 @@ test('it claims a pending recipient, sends to it, and dispatches the next one wi
 
     $campaign = Campaign::factory()->create(['status' => CampaignStatus::RUNNING, 'delay_min_seconds' => 10, 'delay_max_seconds' => 20]);
     CampaignMessage::factory()->create(['campaign_id' => $campaign->id, 'content' => 'Olá {nome}!']);
-    $lead = Lead::factory()->create(['company_name' => 'Empresa Um']);
+    $lead = Lead::factory()->create(['company_name' => 'Empresa Um', 'phone' => '(81) 99999-9999']);
     $recipientOne = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'lead_id' => $lead->id, 'company_name' => 'Empresa Um', 'phone' => '5581999999999']);
     $recipientTwo = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
 

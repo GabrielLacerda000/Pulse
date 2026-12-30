@@ -24,6 +24,7 @@ final class StartAutomaticFollowUpsAction
         private readonly SendGuard $guard,
         private readonly ListDueFollowUpsAction $listDueFollowUps,
         private readonly StartFollowUpBatchAction $startBatch,
+        private readonly HasInterruptedSendTodayAction $hasInterruptedSendToday,
     ) {}
 
     public function execute(): void
@@ -32,6 +33,11 @@ final class StartAutomaticFollowUpsAction
         $setting = FollowUpSetting::forUser($userId);
 
         if (! $setting->isWindowOpen(now()->toImmutable()) || $this->guard->blockedReason($userId) !== null) {
+            return;
+        }
+
+        // Each run would send a few more into a gateway that is not confirming.
+        if ($this->hasInterruptedSendToday->execute($userId)) {
             return;
         }
 

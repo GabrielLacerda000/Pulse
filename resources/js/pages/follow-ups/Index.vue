@@ -23,6 +23,7 @@ const props = defineProps<{
     delaySeconds: DelaySeconds;
     blockedReason: string | null;
     runningBatch: FollowUpBatchProgress | null;
+    wasSendInterruptedToday: boolean;
 }>();
 
 const breadcrumbs = [
@@ -57,7 +58,12 @@ const exceedsDailyLimit = computed(
 );
 
 usePollWhile(() => props.blockedReason !== null, 5000, {
-    only: ['followUps', 'blockedReason', 'runningBatch'],
+    only: [
+        'followUps',
+        'blockedReason',
+        'runningBatch',
+        'wasSendInterruptedToday',
+    ],
 });
 </script>
 
@@ -87,6 +93,15 @@ usePollWhile(() => props.blockedReason !== null, 5000, {
             <AlertTitle>Envio em andamento</AlertTitle>
             <AlertDescription>
                 <SendProgressSummary :progress="runningBatch" />
+            </AlertDescription>
+        </Alert>
+
+        <Alert v-if="wasSendInterruptedToday" variant="destructive">
+            <TriangleAlert />
+            <AlertTitle>Envio interrompido</AlertTitle>
+            <AlertDescription>
+                O WhatsApp deixou de confirmar as mensagens. Confira no WhatsApp
+                antes de enviar mais. O envio automático volta amanhã.
             </AlertDescription>
         </Alert>
 

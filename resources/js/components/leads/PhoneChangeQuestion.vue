@@ -1,3 +1,11 @@
+<script setup lang="ts">
+import InputError from '@/components/InputError.vue';
+
+defineProps<{
+    error?: string;
+}>();
+</script>
+
 <template>
     <fieldset class="flex flex-col gap-2 text-sm">
         <legend class="mb-2 font-medium">O número antigo estava errado?</legend>
@@ -7,7 +15,7 @@
                 name="phone_correction"
                 value="1"
                 class="mt-0.5 accent-primary"
-                checked
+                required
             />
             <span>
                 Sim, nunca foi deste lead
@@ -40,10 +48,12 @@
                     não ser enviado a quem está com o número antigo.
                 </li>
                 <li>
-                    Campanhas já criadas continuam enviando para o número
-                    antigo, porque a lista de destinatários é fixa.
+                    Campanhas e follow-ups ainda não enviados deixam de ir para
+                    o número antigo. Num rascunho de campanha, salvar de novo
+                    passa a usar o número novo.
                 </li>
             </ul>
         </div>
+        <InputError :message="error" />
     </fieldset>
 </template>

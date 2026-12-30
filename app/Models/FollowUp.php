@@ -92,7 +92,7 @@ class FollowUp extends Model
     /**
      * In UTC, as timestamps are stored.
      */
-    private static function startOfBusinessDay(): CarbonImmutable
+    public static function startOfBusinessDay(): CarbonImmutable
     {
         return now()->toImmutable()->setTimezone((string) config('app.business_timezone'))->startOfDay()->utc();
     }

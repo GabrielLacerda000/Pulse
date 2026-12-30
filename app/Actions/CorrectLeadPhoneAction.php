@@ -69,10 +69,15 @@ final class CorrectLeadPhoneAction
             ->update(['lead_id' => null]);
 
         // A failed recipient stays the Lead's, to be retried on the right number.
+        // So does one not attempted, which is then skipped instead of sent.
         CampaignRecipient::query()
             ->where('lead_id', $lead->id)
             ->whereIn('phone', $oldPhones)
-            ->where('status', '!=', CampaignRecipientStatus::FAILED)
+            ->whereNotIn('status', [
+                CampaignRecipientStatus::FAILED,
+                CampaignRecipientStatus::PENDING,
+                CampaignRecipientStatus::SKIPPED,
+            ])
             ->update(['lead_id' => null]);
 
         FollowUp::query()

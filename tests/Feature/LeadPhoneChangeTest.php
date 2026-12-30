@@ -86,6 +86,7 @@ function changePhone(Lead $lead, array $fields = []): void
     test()->put(route('leads.update', $lead), [
         'company_name' => $lead->company_name,
         'phone' => '(82) 97777-6666',
+        'phone_correction' => '1',
         ...$fields,
     ])->assertSessionHasNoErrors()->assertRedirect(route('leads.show', $lead));
 }

@@ -21,4 +21,5 @@ export const CAMPAIGN_RECIPIENT_SKIP_REASON_LABELS: Record<
 > = {
     opt_out: 'opt-out',
     repeated_number: 'número repetido',
+    phone_changed: 'número alterado',
 };

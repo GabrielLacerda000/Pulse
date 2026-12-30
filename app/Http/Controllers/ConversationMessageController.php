@@ -8,7 +8,7 @@ use App\Http\Requests\StoreConversationMessageRequest;
 use App\Models\Conversation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Cache;
-use Inertia\Inertia;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class ConversationMessageController extends Controller
@@ -50,9 +50,14 @@ class ConversationMessageController extends Controller
             throw $exception;
         }
 
-        // One that was not recorded was not sent, and has nowhere else to show.
+        // One that was not recorded was not sent. As an error on the field the
+        // text stays in it, and sending it again must not count as a repeat.
         if (! $message->exists) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('Não foi possível enviar a mensagem.')]);
+            if ($submission !== null) {
+                Cache::forget($submission);
+            }
+
+            throw ValidationException::withMessages(['content' => __('Não foi possível enviar a mensagem.')]);
         }
 
         return back();

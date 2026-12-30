@@ -96,7 +96,8 @@ export type CampaignStatus =
 export type CampaignRecipientStatus =
     'pending' | 'processing' | 'sent' | 'failed' | 'unconfirmed' | 'skipped';
 
-export type CampaignRecipientSkipReason = 'opt_out' | 'repeated_number';
+export type CampaignRecipientSkipReason =
+    'opt_out' | 'repeated_number' | 'phone_changed';
 
 export type Campaign = {
     id: number;
@@ -127,6 +128,7 @@ export type PulseWppErrorCode =
     | 'PROVIDER_UNAVAILABLE'
     | 'PROVIDER_UNREACHABLE'
     | 'NOT_GATEWAY_OWNER'
+    | 'SEND_INTERRUPTED'
     | 'INTERNAL_ERROR';
 
 export type CampaignRecipient = {

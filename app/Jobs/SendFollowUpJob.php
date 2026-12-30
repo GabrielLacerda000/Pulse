@@ -4,9 +4,11 @@ namespace App\Jobs;
 
 use App\Actions\AdvanceCadenceAction;
 use App\Actions\ApplySentMessageAction;
+use App\Actions\BrazilianPhoneVariantsAction;
 use App\Actions\DeliverSendAttemptAction;
 use App\Actions\RecordSendAttemptToNumberAction;
 use App\Actions\RemoveConversationOpenedForFailedSendAction;
+use App\Concerns\DetectsUnconfirmedStreak;
 use App\Concerns\LogsStructuredEvents;
 use App\Concerns\RetriesOnDatabaseLock;
 use App\Concerns\RunsAsOwner;
@@ -47,7 +49,7 @@ use Throwable;
  */
 final class SendFollowUpJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, LogsStructuredEvents, Queueable, RetriesOnDatabaseLock, RunsAsOwner, SerializesModels;
+    use DetectsUnconfirmedStreak, Dispatchable, InteractsWithQueue, LogsStructuredEvents, Queueable, RetriesOnDatabaseLock, RunsAsOwner, SerializesModels;
 
     public int $tries = 1;
 
@@ -208,6 +210,8 @@ final class SendFollowUpJob implements ShouldQueue
 
         return $cadence !== null
             && $lead->canBeFollowedUp()
+            // Not sent to a number the Lead has left since the batch started.
+            && in_array($this->followUp->phone, (new BrazilianPhoneVariantsAction)->execute((string) $lead->whatsapp_phone), true)
             // The batch's number, in case the Lead's was changed since.
             && ! OptOut::covers($lead->user_id, $this->followUp->phone)
             && ($automation === null || $automation->covers($cadence));
@@ -285,6 +289,16 @@ final class SendFollowUpJob implements ShouldQueue
         $batch = $this->followUp->batch;
         $next = $batch->followUps()->where('status', FollowUpStatus::PENDING)->orderBy('id')->first();
 
+        if ($next !== null && $this->hasUnconfirmedStreak($batch->followUps()->whereNotIn('status', [
+            FollowUpStatus::PENDING,
+            FollowUpStatus::PROCESSING,
+            FollowUpStatus::SKIPPED,
+        ]))) {
+            $this->interrupt($batch);
+
+            return;
+        }
+
         if ($next === null) {
             $batch->update(['status' => FollowUpBatchStatus::COMPLETED, 'completed_at' => now()]);
             $this->logEvent('follow_up.batch.completed', $this->batchLogContext($batch));
@@ -293,6 +307,21 @@ final class SendFollowUpJob implements ShouldQueue
         }
 
         self::dispatch($next)->delay($this->randomDelaySeconds($batch));
+    }
+
+    /**
+     * As with an expired session, the ones not attempted are skipped, so they
+     * stay due.
+     */
+    private function interrupt(FollowUpBatch $batch): void
+    {
+        $batch->followUps()
+            ->where('status', FollowUpStatus::PENDING)
+            ->update(['status' => FollowUpStatus::SKIPPED, 'error_code' => PulseWppErrorCode::SEND_INTERRUPTED]);
+
+        $batch->update(['status' => FollowUpBatchStatus::FAILED]);
+
+        $this->logEvent('follow_up.batch.interrupted_unconfirmed', $this->batchLogContext($batch), 'warning');
     }
 
     private function resolveFailure(?Throwable $exception): void

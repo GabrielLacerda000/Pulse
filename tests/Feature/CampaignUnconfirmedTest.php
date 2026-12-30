@@ -192,7 +192,7 @@ test('a Phone correction takes the Lead from an unconfirmed recipient of the old
         ...$lead->fresh()->only(['company_name', 'phone']),
         'status' => $lead->fresh()->status->value,
         'phone' => '(82) 98888-7777',
-        'is_phone_correction' => true,
+        'phone_correction' => true,
     ])->assertSessionHasNoErrors();
 
     expect($campaign->recipients()->sole()->lead_id)->toBeNull()
