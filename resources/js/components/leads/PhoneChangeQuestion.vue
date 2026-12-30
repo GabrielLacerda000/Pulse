@@ -32,5 +32,18 @@
                 </span>
             </span>
         </label>
+        <div class="rounded-md bg-muted p-3 text-muted-foreground">
+            <p class="font-medium text-foreground">Nas duas opções:</p>
+            <ul class="mt-1 list-disc pl-5">
+                <li>
+                    Um rascunho pendente na conversa antiga é descartado, para
+                    não ser enviado a quem está com o número antigo.
+                </li>
+                <li>
+                    Campanhas já criadas continuam enviando para o número
+                    antigo, porque a lista de destinatários é fixa.
+                </li>
+            </ul>
+        </div>
     </fieldset>
 </template>
