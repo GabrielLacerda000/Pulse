@@ -99,7 +99,7 @@ class CampaignController extends Controller
             'recipients' => $campaign->recipients()
                 ->search($filters['search'] ?? null)
                 ->filterStatus($filters['status'] ?? null)
-                ->paginate(15, ['id', 'lead_id', 'company_name', 'phone', 'status', 'error_code', 'rendered_content'])
+                ->paginate(15, ['id', 'lead_id', 'company_name', 'phone', 'status', 'error_code', 'skip_reason', 'rendered_content'])
                 ->withQueryString(),
             'filters' => $filters,
             'startBlockedReason' => $guard->blockedReason((int) Auth::id()),
