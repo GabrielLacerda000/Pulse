@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CampaignRecipientSkipReason;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\PulseWppErrorCode;
 use App\Models\Scopes\CampaignOwnerScope;
@@ -27,6 +28,7 @@ class CampaignRecipient extends Model
         'rendered_content',
         'status',
         'error_code',
+        'skip_reason',
     ];
 
     protected function casts(): array
@@ -34,6 +36,7 @@ class CampaignRecipient extends Model
         return [
             'status' => CampaignRecipientStatus::class,
             'error_code' => PulseWppErrorCode::class,
+            'skip_reason' => CampaignRecipientSkipReason::class,
         ];
     }
 
