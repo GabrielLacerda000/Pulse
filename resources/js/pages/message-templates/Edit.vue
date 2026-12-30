@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
+import CardFooterBar from '@/components/CardFooterBar.vue';
+import FormCard from '@/components/FormCard.vue';
 import MessageTemplateFormFields from '@/components/message-templates/MessageTemplateFormFields.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
@@ -25,32 +27,30 @@ defineOptions({
 <template>
     <Head :title="`Editar ${props.messageTemplate.name}`" />
 
-    <PageFrame
-        :breadcrumbs="breadcrumbs"
-        title="Editar modelo de mensagem"
-        :description="`Atualize o modelo ${props.messageTemplate.name}`"
-        body-class="max-w-4xl"
-    >
-        <Form
-            v-bind="update.form(props.messageTemplate.id)"
-            class="overflow-hidden rounded-lg border bg-card"
-            v-slot="{ errors, processing }"
+    <PageFrame :breadcrumbs="breadcrumbs" body-class="max-w-4xl">
+        <FormCard
+            title="Editar modelo de mensagem"
+            :description="`Atualize o modelo ${props.messageTemplate.name}.`"
+            :close-href="index()"
         >
-            <MessageTemplateFormFields
-                :message-template="props.messageTemplate"
-                :errors="errors"
-            />
-
-            <div
-                class="flex justify-end gap-2 bg-secondary px-4 py-3.5 md:px-6"
+            <Form
+                v-bind="update.form(props.messageTemplate.id)"
+                v-slot="{ errors, processing }"
             >
-                <Button as-child variant="outline">
-                    <Link :href="index()">Cancelar</Link>
-                </Button>
-                <Button type="submit" :disabled="processing">
-                    Salvar alterações
-                </Button>
-            </div>
-        </Form>
+                <MessageTemplateFormFields
+                    :message-template="props.messageTemplate"
+                    :errors="errors"
+                />
+
+                <CardFooterBar>
+                    <Button as-child variant="outline">
+                        <Link :href="index()">Cancelar</Link>
+                    </Button>
+                    <Button type="submit" :disabled="processing">
+                        Salvar alterações
+                    </Button>
+                </CardFooterBar>
+            </Form>
+        </FormCard>
     </PageFrame>
 </template>

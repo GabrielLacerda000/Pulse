@@ -1,8 +1,7 @@
 <script setup lang="ts">
 /**
- * One subject of a form: title and help on the left, fields on the right
- * (stacked on small screens). Put several inside a card, followed by a
- * footer bar (`bg-secondary`, right-aligned) for the actions.
+ * One subject of a form: title and help above its fields. Put several inside a
+ * card, followed by a `CardFooterBar` for the actions.
  */
 defineProps<{
     title: string;
@@ -11,10 +10,8 @@ defineProps<{
 </script>
 
 <template>
-    <section
-        class="grid gap-4 border-b px-4 py-5 last:border-b-0 md:grid-cols-[220px_1fr] md:gap-6 md:px-6"
-    >
-        <div>
+    <section class="flex flex-col gap-4 border-b px-6 py-5 last:border-b-0">
+        <div class="flex flex-col gap-1">
             <h3 class="text-lg leading-6 font-[650] tracking-tight">
                 {{ title }}
             </h3>

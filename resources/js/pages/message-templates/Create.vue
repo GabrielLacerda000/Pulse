@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
+import CardFooterBar from '@/components/CardFooterBar.vue';
+import FormCard from '@/components/FormCard.vue';
 import MessageTemplateFormFields from '@/components/message-templates/MessageTemplateFormFields.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
@@ -20,29 +22,24 @@ defineOptions({
 <template>
     <Head title="Novo modelo de mensagem" />
 
-    <PageFrame
-        :breadcrumbs="breadcrumbs"
-        title="Novo modelo de mensagem"
-        description="Cadastre um modelo de mensagem de WhatsApp reutilizável."
-        body-class="max-w-4xl"
-    >
-        <Form
-            v-bind="store.form()"
-            class="overflow-hidden rounded-lg border bg-card"
-            v-slot="{ errors, processing }"
+    <PageFrame :breadcrumbs="breadcrumbs" body-class="max-w-4xl">
+        <FormCard
+            title="Novo modelo de mensagem"
+            description="Cadastre um modelo de WhatsApp reutilizável."
+            :close-href="index()"
         >
-            <MessageTemplateFormFields :errors="errors" />
+            <Form v-bind="store.form()" v-slot="{ errors, processing }">
+                <MessageTemplateFormFields :errors="errors" />
 
-            <div
-                class="flex justify-end gap-2 bg-secondary px-4 py-3.5 md:px-6"
-            >
-                <Button as-child variant="outline">
-                    <Link :href="index()">Cancelar</Link>
-                </Button>
-                <Button type="submit" :disabled="processing">
-                    Salvar modelo
-                </Button>
-            </div>
-        </Form>
+                <CardFooterBar>
+                    <Button as-child variant="outline">
+                        <Link :href="index()">Cancelar</Link>
+                    </Button>
+                    <Button type="submit" :disabled="processing">
+                        Salvar modelo
+                    </Button>
+                </CardFooterBar>
+            </Form>
+        </FormCard>
     </PageFrame>
 </template>

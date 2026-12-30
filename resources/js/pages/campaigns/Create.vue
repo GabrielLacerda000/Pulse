@@ -4,7 +4,9 @@ import { Form, Head, Link } from '@inertiajs/vue3';
 import { Send } from '@lucide/vue';
 import { computed, ref, useTemplateRef } from 'vue';
 import CampaignFormFields from '@/components/campaigns/CampaignFormFields.vue';
+import CardFooterBar from '@/components/CardFooterBar.vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
+import FormCard from '@/components/FormCard.vue';
 import KeyValueRow from '@/components/KeyValueRow.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
@@ -86,55 +88,57 @@ function confirmStart() {
 <template>
     <Head title="Nova campanha" />
 
-    <PageFrame
-        :breadcrumbs="breadcrumbs"
-        title="Nova campanha"
-        description="Escolha quem recebe, a mensagem e quando enviar"
-        body-class="max-w-[944px]"
-    >
-        <Form
-            ref="form"
-            v-bind="store.form()"
-            :transform="(data) => ({ ...data, start: startNow })"
-            class="overflow-hidden rounded-lg border bg-card"
-            :on-finish="() => (startNow = false)"
-            v-slot="{ errors, processing }"
+    <PageFrame :breadcrumbs="breadcrumbs" body-class="max-w-[944px]">
+        <FormCard
+            title="Nova campanha"
+            description="Escolha quem recebe, a mensagem e quando enviar."
+            :close-href="index()"
         >
-            <CampaignFormFields
-                v-model:selected-lead-ids="selectedLeadIds"
-                v-model:messages="messages"
-                :leads="leads"
-                :filter-options="filterOptions"
-                :excluded-leads-count="excludedLeadsCount"
-                :message-templates="messageTemplates"
-                :errors="errors"
-            />
-
-            <div
-                class="flex flex-wrap items-center justify-between gap-3 bg-secondary px-4 py-3.5 md:px-6"
+            <Form
+                ref="form"
+                v-bind="store.form()"
+                :transform="(data) => ({ ...data, start: startNow })"
+                :on-finish="() => (startNow = false)"
+                v-slot="{ errors, processing }"
             >
-                <Button as-child variant="link">
-                    <Link :href="index()">Cancelar</Link>
-                </Button>
-                <div class="flex flex-wrap gap-2">
-                    <Button
-                        type="submit"
-                        variant="outline"
-                        :disabled="processing || selectedLeadIds.length === 0"
-                    >
-                        Salvar rascunho
+                <CampaignFormFields
+                    v-model:selected-lead-ids="selectedLeadIds"
+                    v-model:messages="messages"
+                    :leads="leads"
+                    :filter-options="filterOptions"
+                    :excluded-leads-count="excludedLeadsCount"
+                    :message-templates="messageTemplates"
+                    :errors="errors"
+                />
+
+                <CardFooterBar class="justify-between">
+                    <Button as-child variant="outline">
+                        <Link :href="index()">Cancelar</Link>
                     </Button>
-                    <Button
-                        type="button"
-                        :disabled="processing || selectedLeadIds.length === 0"
-                        @click="askToStart"
-                    >
-                        <Send class="size-4" />
-                        Iniciar campanha
-                    </Button>
-                </div>
-            </div>
-        </Form>
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            type="submit"
+                            variant="outline"
+                            :disabled="
+                                processing || selectedLeadIds.length === 0
+                            "
+                        >
+                            Salvar rascunho
+                        </Button>
+                        <Button
+                            type="button"
+                            :disabled="
+                                processing || selectedLeadIds.length === 0
+                            "
+                            @click="askToStart"
+                        >
+                            <Send class="size-4" />
+                            Iniciar campanha
+                        </Button>
+                    </div>
+                </CardFooterBar>
+            </Form>
+        </FormCard>
 
         <ConfirmDialog
             v-model:open="confirmOpen"
