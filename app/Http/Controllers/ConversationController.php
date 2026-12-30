@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\PaginateDashboardListAction;
 use App\Actions\ResolveAgentWaitAction;
 use App\Models\Conversation;
 use App\Models\OptOut;
@@ -14,31 +15,37 @@ use Inertia\Response;
 
 class ConversationController extends Controller
 {
+    private const CONVERSATIONS_PER_PAGE = 15;
+
     private const MESSAGES_PER_PAGE = 50;
 
     /**
      * Display the Conversations, latest activity first, or only those that need
      * the User.
      */
-    public function index(Request $request): Response
+    public function index(Request $request, PaginateDashboardListAction $paginate): Response
     {
         $this->authorize('viewAny', Conversation::class);
 
-        return Inertia::render('conversations/Index', $this->listProps($request));
+        return Inertia::render('conversations/Index', $this->listProps($request, $paginate));
     }
 
     /**
      * Display one Conversation's history, newest first, a page at a time.
      * The polling reloads the latest page, so messages are matched by id.
      */
-    public function show(Request $request, Conversation $conversation, ResolveAgentWaitAction $resolveAgentWait): Response
-    {
+    public function show(
+        Request $request,
+        Conversation $conversation,
+        ResolveAgentWaitAction $resolveAgentWait,
+        PaginateDashboardListAction $paginate,
+    ): Response {
         $this->authorize('view', $conversation);
 
         $setting = $request->user()->agentSetting()->firstOrNew();
 
         return Inertia::render('conversations/Show', [
-            ...$this->listProps($request),
+            ...$this->listProps($request, $paginate),
             'agentWait' => $resolveAgentWait->execute($conversation, $setting),
             'conversation' => $conversation->load([
                 'lead' => fn (BelongsTo $query) => $query->withExists('activeCadence as has_active_cadence'),
@@ -63,17 +70,19 @@ class ConversationController extends Controller
      *
      * @return array{conversations: Closure, filters: array{attention: bool}}
      */
-    private function listProps(Request $request): array
+    private function listProps(Request $request, PaginateDashboardListAction $paginate): array
     {
         $onlyAttention = $request->boolean('attention');
 
         return [
-            'conversations' => fn () => Conversation::query()
-                ->when($onlyAttention, fn (Builder $query) => $query->needingAttention())
-                ->with(['lead:id,company_name', 'latestMessage', 'attentionRequest'])
-                ->latest('last_message_at')
-                ->latest('id')
-                ->paginate(15),
+            'conversations' => fn () => $paginate->execute(
+                Conversation::query()
+                    ->when($onlyAttention, fn (Builder $query) => $query->needingAttention())
+                    ->with(['lead:id,company_name', 'latestMessage', 'attentionRequest'])
+                    ->latest('last_message_at')
+                    ->latest('id'),
+                perPage: self::CONVERSATIONS_PER_PAGE,
+            ),
             'filters' => ['attention' => $onlyAttention],
         ];
     }
