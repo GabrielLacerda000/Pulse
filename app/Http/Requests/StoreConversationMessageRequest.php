@@ -31,6 +31,8 @@ class StoreConversationMessageRequest extends FormRequest
     {
         return [
             'content' => ['required', 'string', 'max:4096'],
+            // One per typed message, so that a repeated request sends once.
+            'submission_id' => ['nullable', 'string', 'max:64'],
         ];
     }
 }
