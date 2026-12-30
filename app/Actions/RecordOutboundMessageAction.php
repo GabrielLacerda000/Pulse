@@ -15,7 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Files a message a Campaign or Follow-up tried to send into its Conversation,
+ * Files a message a Campaign tried to send into its Conversation,
  * whether or not the gateway's echo got there first. A Conversation's own sends
  * are recorded beforehand instead, see RecordSendAttemptAction.
  */
