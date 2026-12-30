@@ -2,6 +2,8 @@
 import { Form, Head, Link } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import CampaignFormFields from '@/components/campaigns/CampaignFormFields.vue';
+import CardFooterBar from '@/components/CardFooterBar.vue';
+import FormCard from '@/components/FormCard.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
@@ -38,41 +40,39 @@ const messages = ref<string[]>([...props.campaign.messages]);
 <template>
     <Head :title="`Editar ${campaign.name}`" />
 
-    <PageFrame
-        :breadcrumbs="breadcrumbs"
-        title="Editar campanha"
-        :description="`Atualize os dados de ${campaign.name}`"
-        body-class="max-w-[944px]"
-    >
-        <Form
-            v-bind="update.form(campaign.id)"
-            class="overflow-hidden rounded-lg border bg-card"
-            v-slot="{ errors, processing }"
+    <PageFrame :breadcrumbs="breadcrumbs" body-class="max-w-[944px]">
+        <FormCard
+            title="Editar campanha"
+            :description="`Atualize os dados de ${campaign.name}.`"
+            :close-href="index()"
         >
-            <CampaignFormFields
-                v-model:selected-lead-ids="selectedLeadIds"
-                v-model:messages="messages"
-                :campaign="campaign"
-                :leads="leads"
-                :filter-options="filterOptions"
-                :excluded-leads-count="excludedLeadsCount"
-                :message-templates="messageTemplates"
-                :errors="errors"
-            />
-
-            <div
-                class="flex flex-wrap items-center justify-between gap-3 bg-secondary px-4 py-3.5 md:px-6"
+            <Form
+                v-bind="update.form(campaign.id)"
+                v-slot="{ errors, processing }"
             >
-                <Button as-child variant="link">
-                    <Link :href="index()">Cancelar</Link>
-                </Button>
-                <Button
-                    type="submit"
-                    :disabled="processing || selectedLeadIds.length === 0"
-                >
-                    Salvar alterações
-                </Button>
-            </div>
-        </Form>
+                <CampaignFormFields
+                    v-model:selected-lead-ids="selectedLeadIds"
+                    v-model:messages="messages"
+                    :campaign="campaign"
+                    :leads="leads"
+                    :filter-options="filterOptions"
+                    :excluded-leads-count="excludedLeadsCount"
+                    :message-templates="messageTemplates"
+                    :errors="errors"
+                />
+
+                <CardFooterBar class="justify-between">
+                    <Button as-child variant="outline">
+                        <Link :href="index()">Cancelar</Link>
+                    </Button>
+                    <Button
+                        type="submit"
+                        :disabled="processing || selectedLeadIds.length === 0"
+                    >
+                        Salvar alterações
+                    </Button>
+                </CardFooterBar>
+            </Form>
+        </FormCard>
     </PageFrame>
 </template>

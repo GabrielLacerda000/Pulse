@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { BellRing } from '@lucide/vue';
 import ConversationListRow from '@/components/conversations/ConversationListRow.vue';
 import DashboardSection from '@/components/dashboard/DashboardSection.vue';
 import type { Paginated, ConversationListItem } from '@/types';
@@ -15,6 +16,9 @@ defineEmits<{
 <template>
     <DashboardSection
         title="Precisam de você"
+        description="Conversas que o agente passou para você"
+        tone="attention"
+        :icon="BellRing"
         :count="conversations.total"
         :current-page="conversations.current_page"
         :last-page="conversations.last_page"

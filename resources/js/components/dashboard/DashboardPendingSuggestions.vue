@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Sparkles } from '@lucide/vue';
 import ConversationListRow from '@/components/conversations/ConversationListRow.vue';
 import DashboardSection from '@/components/dashboard/DashboardSection.vue';
 import type { Paginated, PendingSuggestion } from '@/types';
@@ -15,6 +16,8 @@ defineEmits<{
 <template>
     <DashboardSection
         title="Sugestões para aprovar"
+        description="Respostas escritas pelo agente"
+        :icon="Sparkles"
         :count="suggestions.total"
         :current-page="suggestions.current_page"
         :last-page="suggestions.last_page"

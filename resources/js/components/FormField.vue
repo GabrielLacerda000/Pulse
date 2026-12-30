@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
+import type { Component } from 'vue';
 import { Label } from '@/components/ui/label';
 
 /**
@@ -14,6 +15,8 @@ const props = defineProps<{
     for?: string;
     hint?: string;
     error?: string;
+    /** Drawn inside the control, on the left. For single-line inputs. */
+    icon?: Component;
 }>();
 
 const generatedId = useId();
@@ -32,7 +35,15 @@ const describedBy = computed(
 <template>
     <div class="flex flex-col gap-1.5">
         <Label :for="id" class="text-sm font-semibold">{{ label }}</Label>
-        <slot :id="id" :invalid="invalid" :described-by="describedBy" />
+        <div v-if="icon" class="relative [&_input]:pl-10">
+            <component
+                :is="icon"
+                class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+            />
+            <slot :id="id" :invalid="invalid" :described-by="describedBy" />
+        </div>
+        <slot v-else :id="id" :invalid="invalid" :described-by="describedBy" />
         <p
             v-if="hint"
             :id="hintId"

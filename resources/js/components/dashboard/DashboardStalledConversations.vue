@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Hourglass } from '@lucide/vue';
 import ConversationListRow from '@/components/conversations/ConversationListRow.vue';
 import ConversationMessagePreview from '@/components/conversations/ConversationMessagePreview.vue';
 import DashboardSection from '@/components/dashboard/DashboardSection.vue';
@@ -17,6 +18,8 @@ defineEmits<{
 <template>
     <DashboardSection
         :title="`Conversas paradas há ${afterDays} dias ou mais`"
+        description="Sem mensagens novas no período"
+        :icon="Hourglass"
         :count="conversations.total"
         :current-page="conversations.current_page"
         :last-page="conversations.last_page"

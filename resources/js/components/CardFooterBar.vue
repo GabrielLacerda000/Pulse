@@ -12,7 +12,7 @@ const props = defineProps<{
     <div
         :class="
             cn(
-                'flex flex-wrap justify-end gap-2 border-t bg-secondary px-4 py-3.5 md:px-6',
+                'flex flex-wrap justify-end gap-2.5 border-t px-6 py-4',
                 props.class,
             )
         "

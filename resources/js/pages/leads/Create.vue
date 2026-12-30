@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
+import { Check } from '@lucide/vue';
+import CardFooterBar from '@/components/CardFooterBar.vue';
+import FormCard from '@/components/FormCard.vue';
 import LeadFormFields from '@/components/leads/LeadFormFields.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
@@ -23,35 +26,34 @@ defineOptions({
 <template>
     <Head title="Novo lead" />
 
-    <PageFrame
-        :breadcrumbs="breadcrumbs"
-        title="Novo lead"
-        description="Cadastre um lead manualmente. O status inicial será Novo."
-        body-class="max-w-4xl"
-    >
-        <Form
-            v-bind="store.form()"
-            :transform="
-                (data) => ({
-                    ...data,
-                    phone: toSubmittedPhone(data.phone as string),
-                })
-            "
-            class="overflow-hidden rounded-lg border bg-card"
-            v-slot="{ errors, processing }"
+    <PageFrame :breadcrumbs="breadcrumbs" body-class="max-w-4xl">
+        <FormCard
+            title="Criar lead"
+            description="Preencha os dados da empresa para adicioná-la ao pipeline."
+            :close-href="index()"
         >
-            <LeadFormFields :errors="errors" />
-
-            <div
-                class="flex justify-end gap-2 bg-secondary px-4 py-3.5 md:px-6"
+            <Form
+                v-bind="store.form()"
+                :transform="
+                    (data) => ({
+                        ...data,
+                        phone: toSubmittedPhone(data.phone as string),
+                    })
+                "
+                v-slot="{ errors, processing }"
             >
-                <Button as-child variant="outline">
-                    <Link :href="index()">Cancelar</Link>
-                </Button>
-                <Button type="submit" :disabled="processing">
-                    Salvar lead
-                </Button>
-            </div>
-        </Form>
+                <LeadFormFields :errors="errors" />
+
+                <CardFooterBar>
+                    <Button as-child variant="outline">
+                        <Link :href="index()">Cancelar</Link>
+                    </Button>
+                    <Button type="submit" :disabled="processing">
+                        <Check aria-hidden="true" />
+                        Salvar lead
+                    </Button>
+                </CardFooterBar>
+            </Form>
+        </FormCard>
     </PageFrame>
 </template>

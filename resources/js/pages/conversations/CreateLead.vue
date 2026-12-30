@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Form, Head, Link } from '@inertiajs/vue3';
+import { Check } from '@lucide/vue';
 import CardFooterBar from '@/components/CardFooterBar.vue';
+import FormCard from '@/components/FormCard.vue';
 import LeadFormFields from '@/components/leads/LeadFormFields.vue';
 import PageFrame from '@/components/PageFrame.vue';
 import { Button } from '@/components/ui/button';
@@ -31,33 +33,39 @@ defineOptions({
 <template>
     <Head title="Novo contato" />
 
-    <PageFrame
-        :breadcrumbs="breadcrumbs"
-        title="Novo contato"
-        description="O contato será vinculado a esta conversa. O status inicial será Novo."
-        body-class="max-w-4xl"
-    >
-        <Form
-            v-bind="store.form(props.conversation.id)"
-            :transform="
-                (data) => ({
-                    ...data,
-                    phone: toSubmittedPhone(data.phone as string),
-                })
-            "
-            class="overflow-hidden rounded-lg border bg-card"
-            v-slot="{ errors, processing }"
+    <PageFrame :breadcrumbs="breadcrumbs" body-class="max-w-4xl">
+        <FormCard
+            title="Novo contato"
+            description="O contato será vinculado a esta conversa."
+            :close-href="show(props.conversation.id)"
         >
-            <LeadFormFields :lead="{ phone: props.phone }" :errors="errors" />
+            <Form
+                v-bind="store.form(props.conversation.id)"
+                :transform="
+                    (data) => ({
+                        ...data,
+                        phone: toSubmittedPhone(data.phone as string),
+                    })
+                "
+                v-slot="{ errors, processing }"
+            >
+                <LeadFormFields
+                    :lead="{ phone: props.phone }"
+                    :errors="errors"
+                />
 
-            <CardFooterBar>
-                <Button as-child variant="outline">
-                    <Link :href="show(props.conversation.id)">Cancelar</Link>
-                </Button>
-                <Button type="submit" :disabled="processing">
-                    Salvar contato
-                </Button>
-            </CardFooterBar>
-        </Form>
+                <CardFooterBar>
+                    <Button as-child variant="outline">
+                        <Link :href="show(props.conversation.id)"
+                            >Cancelar</Link
+                        >
+                    </Button>
+                    <Button type="submit" :disabled="processing">
+                        <Check aria-hidden="true" />
+                        Salvar contato
+                    </Button>
+                </CardFooterBar>
+            </Form>
+        </FormCard>
     </PageFrame>
 </template>
