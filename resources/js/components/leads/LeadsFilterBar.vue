@@ -56,8 +56,8 @@ function clearFilters() {
 </script>
 
 <template>
-    <div class="grid items-center gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <div class="relative">
+    <div class="flex flex-wrap items-center gap-3">
+        <div class="relative w-full max-w-xs">
             <Search
                 class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
             />
@@ -74,6 +74,7 @@ function clearFilters() {
             v-maska="phoneMaskOptions"
             type="search"
             placeholder="Buscar por telefone..."
+            class="w-full max-w-xs"
         />
 
         <Select
@@ -86,7 +87,7 @@ function clearFilters() {
                             : (value as LeadFilters['status']))
             "
         >
-            <SelectTrigger class="w-full min-w-0">
+            <SelectTrigger>
                 <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -108,7 +109,7 @@ function clearFilters() {
                     (category = value === ALL_VALUE ? '' : (value as string))
             "
         >
-            <SelectTrigger class="w-full min-w-0">
+            <SelectTrigger>
                 <SelectValue placeholder="Categoria" />
             </SelectTrigger>
             <SelectContent>
@@ -129,7 +130,7 @@ function clearFilters() {
                 (value) => (city = value === ALL_VALUE ? '' : (value as string))
             "
         >
-            <SelectTrigger class="w-full min-w-0">
+            <SelectTrigger>
                 <SelectValue placeholder="Cidade" />
             </SelectTrigger>
             <SelectContent>
@@ -148,7 +149,7 @@ function clearFilters() {
             v-if="hasActiveFilters"
             variant="ghost"
             size="sm"
-            class="justify-self-start text-muted-foreground"
+            class="text-muted-foreground"
             @click="clearFilters"
         >
             <X class="size-4" />
