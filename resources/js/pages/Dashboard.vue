@@ -5,7 +5,13 @@ import type {
     RequestPayload,
 } from '@inertiajs/core';
 import { Head, Link, router, usePage, usePoll } from '@inertiajs/vue3';
-import { BellRing, Plus } from '@lucide/vue';
+import {
+    BellRing,
+    CalendarClock,
+    Plus,
+    Sparkles,
+    TriangleAlert,
+} from '@lucide/vue';
 import { computed } from 'vue';
 import DashboardAttentionRequests from '@/components/dashboard/DashboardAttentionRequests.vue';
 import DashboardFailedFollowUps from '@/components/dashboard/DashboardFailedFollowUps.vue';
@@ -60,13 +66,23 @@ const breadcrumbs = [{ title: 'Dashboard', href: dashboard() }];
 const summary = computed(() => [
     {
         label: 'Precisam de você',
+        icon: BellRing,
         value: props.attentionRequests.total,
         attention: props.attentionRequests.total > 0,
     },
-    { label: 'Sugestões para aprovar', value: props.suggestions.total },
-    { label: 'Follow-ups de hoje', value: props.followUps.length },
+    {
+        label: 'Sugestões para aprovar',
+        icon: Sparkles,
+        value: props.suggestions.total,
+    },
+    {
+        label: 'Follow-ups de hoje',
+        icon: CalendarClock,
+        value: props.followUps.length,
+    },
     {
         label: 'Follow-ups com falha',
+        icon: TriangleAlert,
         value: props.failedFollowUps.length,
         danger: props.failedFollowUps.length > 0,
     },
@@ -259,58 +275,78 @@ function turnPage(list: PaginatedList, number: number) {
 
         <DashboardPipeline :columns="pipeline" />
 
-        <h2
+        <section
             id="precisa-de-voce"
-            class="mt-4 text-[22px] leading-7 font-[650] tracking-tight"
+            class="mt-4 flex scroll-mt-4 flex-col gap-2"
+            aria-labelledby="precisa-de-voce-title"
         >
-            O que precisa de você
-        </h2>
-        <dl
-            class="grid grid-cols-2 gap-y-4 border-y py-4 lg:grid-cols-4"
-            aria-label="Resumo"
-        >
-            <div
-                v-for="item in summary"
-                :key="item.label"
-                class="flex flex-col gap-0.5 pr-4"
+            <header class="mb-2">
+                <h2 id="precisa-de-voce-title" class="text-lg font-semibold">
+                    O que precisa de você
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                    Pendências e envios de agora
+                </p>
+            </header>
+
+            <dl
+                class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4"
+                aria-label="Resumo"
             >
-                <dt class="text-sm text-muted-foreground">{{ item.label }}</dt>
-                <dd
-                    :class="[
-                        'text-[40px] leading-[46px] font-bold tracking-tight',
-                        item.attention && 'text-attention',
-                        item.danger && 'text-danger',
-                    ]"
+                <div
+                    v-for="item in summary"
+                    :key="item.label"
+                    class="flex flex-col gap-2 rounded-lg border bg-card p-4"
                 >
-                    {{ item.value }}
-                </dd>
+                    <dt
+                        class="flex items-center justify-between gap-2 text-sm text-muted-foreground"
+                    >
+                        {{ item.label }}
+                        <component
+                            :is="item.icon"
+                            class="size-5"
+                            :stroke-width="1.75"
+                            aria-hidden="true"
+                        />
+                    </dt>
+                    <dd
+                        :class="[
+                            'text-[32px] leading-9 font-bold tracking-tight',
+                            item.attention && 'text-attention',
+                            item.danger && 'text-danger',
+                        ]"
+                    >
+                        {{ item.value }}
+                    </dd>
+                </div>
+            </dl>
+
+            <div class="grid gap-2 lg:auto-cols-fr lg:grid-flow-col">
+                <DashboardWhatsAppStatus
+                    v-if="page.props.ownsWhatsAppConnection"
+                    :whatsapp="whatsapp"
+                />
+                <DashboardRunningSend :running-send="runningSend" />
             </div>
-        </dl>
 
-        <div class="grid gap-4 md:grid-cols-2">
-            <DashboardWhatsAppStatus
-                v-if="page.props.ownsWhatsAppConnection"
-                :whatsapp="whatsapp"
-            />
-            <DashboardRunningSend :running-send="runningSend" />
-        </div>
-
-        <div class="grid items-start gap-4 lg:grid-cols-2">
-            <DashboardAttentionRequests
-                :conversations="attentionRequests"
-                @change="turnPage('attentionRequests', $event)"
-            />
-            <DashboardPendingSuggestions
-                :suggestions="suggestions"
-                @change="turnPage('suggestions', $event)"
-            />
-            <DashboardFollowUps :follow-ups="followUps" />
-            <DashboardFailedFollowUps :follow-ups="failedFollowUps" />
-            <DashboardStalledConversations
-                :conversations="stalledConversations"
-                :after-days="stalledAfterDays"
-                @change="turnPage('stalledConversations', $event)"
-            />
-        </div>
+            <div class="grid gap-2 lg:grid-cols-2">
+                <DashboardAttentionRequests
+                    :conversations="attentionRequests"
+                    @change="turnPage('attentionRequests', $event)"
+                />
+                <DashboardPendingSuggestions
+                    :suggestions="suggestions"
+                    @change="turnPage('suggestions', $event)"
+                />
+                <DashboardFollowUps :follow-ups="followUps" />
+                <DashboardFailedFollowUps :follow-ups="failedFollowUps" />
+                <DashboardStalledConversations
+                    class="lg:col-span-2"
+                    :conversations="stalledConversations"
+                    :after-days="stalledAfterDays"
+                    @change="turnPage('stalledConversations', $event)"
+                />
+            </div>
+        </section>
     </PageFrame>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { TriangleAlert } from '@lucide/vue';
 import DashboardSection from '@/components/dashboard/DashboardSection.vue';
 import { PULSE_WPP_ERROR_CODE_LABELS } from '@/constants/pulseWppErrorCode';
 import { show as showLead } from '@/routes/leads';
@@ -13,13 +14,16 @@ defineProps<{
 <template>
     <DashboardSection
         title="Follow-ups com falha"
+        description="Envios que não saíram"
+        tone="danger"
+        :icon="TriangleAlert"
         :count="followUps.length"
         empty-message="Nenhuma falha pendente."
     >
         <li
             v-for="followUp in followUps"
             :key="followUp.id"
-            class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
+            class="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-sm"
         >
             <div class="min-w-0">
                 <Link

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { Deferred, Link } from '@inertiajs/vue3';
+import { MessageCircle } from '@lucide/vue';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
     WHATSAPP_STATUS_DOT_CLASSES,
@@ -15,34 +17,45 @@ defineProps<{
 </script>
 
 <template>
-    <section class="flex flex-col gap-2 rounded-lg border bg-card p-4">
-        <div class="flex items-center justify-between gap-2">
-            <h2 class="text-base font-semibold">WhatsApp</h2>
-            <Link :href="show()" class="text-sm font-medium hover:underline">
-                Gerenciar conexão
-            </Link>
-        </div>
+    <section
+        class="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4"
+    >
+        <span
+            class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-action-text"
+        >
+            <MessageCircle
+                class="size-[18px]"
+                :stroke-width="1.75"
+                aria-hidden="true"
+            />
+        </span>
+        <div class="min-w-0 flex-1">
+            <h3 class="text-base font-semibold">WhatsApp</h3>
 
-        <Deferred data="whatsapp">
-            <template #fallback>
-                <Skeleton class="h-5 w-40" />
-            </template>
+            <Deferred data="whatsapp">
+                <template #fallback>
+                    <Skeleton class="h-5 w-40" />
+                </template>
 
-            <p class="flex items-center gap-2 text-sm">
-                <span
-                    class="size-2.5 shrink-0 rounded-full"
-                    :class="
+                <p class="flex items-center gap-2 text-sm">
+                    <span
+                        class="size-2.5 shrink-0 rounded-full"
+                        :class="
+                            whatsapp
+                                ? WHATSAPP_STATUS_DOT_CLASSES[whatsapp.status]
+                                : 'bg-destructive'
+                        "
+                    />
+                    {{
                         whatsapp
-                            ? WHATSAPP_STATUS_DOT_CLASSES[whatsapp.status]
-                            : 'bg-destructive'
-                    "
-                />
-                {{
-                    whatsapp
-                        ? WHATSAPP_STATUS_LABELS[whatsapp.status]
-                        : 'Não foi possível consultar a conexão'
-                }}
-            </p>
-        </Deferred>
+                            ? WHATSAPP_STATUS_LABELS[whatsapp.status]
+                            : 'Não foi possível consultar a conexão'
+                    }}
+                </p>
+            </Deferred>
+        </div>
+        <Button as-child variant="outline" size="sm">
+            <Link :href="show()">Gerenciar conexão</Link>
+        </Button>
     </section>
 </template>
