@@ -81,6 +81,8 @@ function visit(filter: Filter, pageNumber = 1) {
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            // A poll asked for with the old filter would put it back.
+            onSuccess: () => router.cancelAll({ sync: false, prefetch: false }),
         },
     );
 }

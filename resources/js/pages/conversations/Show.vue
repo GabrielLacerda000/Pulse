@@ -123,8 +123,16 @@ function scrollToLatest() {
 // end or wrote it: loading older ones, or reading them, must not.
 watch(
     () => messages.value.at(-1)?.id,
-    async () => {
-        if (isNearEnd || messages.value.at(-1)?.author === 'user') {
+    async (_, previousId) => {
+        // One update can bring theirs after the User's own.
+        const previousAt = messages.value.findIndex(
+            (message) => message.id === previousId,
+        );
+        const added = messages.value.slice(
+            previousAt === -1 ? -1 : previousAt + 1,
+        );
+
+        if (isNearEnd || added.some((message) => message.author === 'user')) {
             await nextTick();
             scrollToLatest();
         }
