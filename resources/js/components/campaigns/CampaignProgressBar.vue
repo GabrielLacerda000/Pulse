@@ -23,11 +23,17 @@ const percentage = () =>
                     v-if="progress.unconfirmed"
                     >, {{ progress.unconfirmed }} não confirmadas</template
                 ><template v-if="progress.skipped > progress.repeated"
-                    >, {{ progress.skipped - progress.repeated }} ignoradas por
-                    opt-out</template
+                    >, {{ progress.skipped - progress.repeated }}
+                    {{
+                        progress.skipped - progress.repeated === 1
+                            ? 'ignorada'
+                            : 'ignoradas'
+                    }}
+                    por opt-out</template
                 ><template v-if="progress.repeated"
-                    >, {{ progress.repeated }} ignoradas por número
-                    repetido</template
+                    >, {{ progress.repeated }}
+                    {{ progress.repeated === 1 ? 'ignorada' : 'ignoradas' }}
+                    por número repetido</template
                 ></span
             >
             <span class="text-muted-foreground">{{ percentage() }}%</span>

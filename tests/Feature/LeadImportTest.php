@@ -213,6 +213,7 @@ describe('as an authenticated user', function () {
         expect($lead->status)->toBe(LeadStatus::NEW);
         expect($lead->city)->toBe('Recife');
         expect($lead->score)->toBe(80);
+        expect($lead->website)->toBe('https://nova.com.br');
     });
 
     test('importing a spreadsheet links the Conversations of the imported Leads', function () {

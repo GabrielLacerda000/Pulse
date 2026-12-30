@@ -22,7 +22,7 @@ usePoll(5000, { only: ['conversations', 'unreadCount'] });
 
     <div class="flex min-h-0 flex-1 gap-2">
         <ConversationListPanel
-            class="w-full min-[900px]:w-[300px] min-[900px]:shrink-0"
+            class="w-full min-[900px]:w-[330px] min-[900px]:shrink-0"
             :conversations="props.conversations"
             :filters="props.filters"
             :unread-count="props.unreadCount"

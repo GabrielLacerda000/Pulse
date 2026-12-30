@@ -107,7 +107,7 @@ function visit(filter: Filter, pageNumber = 1) {
                     v-for="option in filterOptions"
                     :key="option.value"
                     type="button"
-                    class="min-h-9 rounded-md px-2.5 text-sm font-semibold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="min-h-9 rounded-md px-2 text-[13px] font-semibold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :class="
                         activeFilter === option.value
                             ? 'bg-card text-foreground shadow-[0_0_0_1px_var(--input)]'

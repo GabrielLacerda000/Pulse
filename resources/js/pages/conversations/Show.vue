@@ -148,7 +148,7 @@ watch(
     <div class="flex min-h-0 flex-1 gap-2">
         <!-- Below 900px one column shows at a time: here, the messages. -->
         <ConversationListPanel
-            class="hidden w-[300px] shrink-0 min-[900px]:flex"
+            class="hidden w-[330px] shrink-0 min-[900px]:flex"
             :conversations="props.conversations"
             :filters="props.filters"
             :unread-count="props.unreadCount"

@@ -63,6 +63,7 @@ final class ParseLeadImportAction
 
     public function __construct(
         private readonly NormalizePhoneAction $normalizePhone,
+        private readonly NormalizeWebsiteAction $normalizeWebsite,
     ) {}
 
     /**
@@ -178,7 +179,7 @@ final class ParseLeadImportAction
             'category' => $this->nullableString($row['categoria'] ?? null),
             'phone' => $phone,
             'email' => $this->nullableString($row['e_mail'] ?? null),
-            'website' => $this->nullableString($row['site'] ?? null),
+            'website' => $this->normalizeWebsite->execute($this->nullableString($row['site'] ?? null)),
             'has_website' => $this->toBoolean($row['tem_site'] ?? null),
             'instagram' => $instagram,
             'facebook' => $this->nullableString($row['facebook'] ?? null),
