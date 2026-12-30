@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CampaignRecipientSkipReason;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\CampaignStatus;
 use App\Models\Scopes\CampaignOwnerScope;
@@ -136,9 +137,10 @@ class Campaign extends Model
 
     /**
      * The recipient send counters plus the campaign's own status, as
-     * shown on the Campaign page.
+     * shown on the Campaign page. `repeated` counts the skipped recipients
+     * left out for having a number already in the Campaign.
      *
-     * @return array{sent: int, failed: int, skipped: int, pending: int, total: int, status: CampaignStatus}
+     * @return array{sent: int, failed: int, skipped: int, repeated: int, pending: int, total: int, status: CampaignStatus}
      */
     public function progressCounts(): array
     {
@@ -157,6 +159,9 @@ class Campaign extends Model
             'sent' => $sent,
             'failed' => $failed,
             'skipped' => $skipped,
+            'repeated' => $this->recipients()
+                ->where('skip_reason', CampaignRecipientSkipReason::REPEATED_NUMBER)
+                ->count(),
             'pending' => $pending,
             'total' => $sent + $failed + $skipped + $pending,
             'status' => $this->status,

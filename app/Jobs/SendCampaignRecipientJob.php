@@ -9,6 +9,7 @@ use App\Actions\RenderMessageTemplateAction;
 use App\Concerns\LogsStructuredEvents;
 use App\Concerns\RetriesOnDatabaseLock;
 use App\Concerns\RunsAsOwner;
+use App\Enums\CampaignRecipientSkipReason;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\CampaignStatus;
 use App\Enums\MessageAuthor;
@@ -118,7 +119,10 @@ final class SendCampaignRecipientJob implements ShouldQueue
         $campaign = $this->recipient->campaign;
 
         if ($this->recipient->isOptedOut($campaign->user_id)) {
-            $this->recordOutcome(['status' => CampaignRecipientStatus::SKIPPED]);
+            $this->recordOutcome([
+                'status' => CampaignRecipientStatus::SKIPPED,
+                'skip_reason' => CampaignRecipientSkipReason::OPT_OUT,
+            ]);
             $this->logEvent('campaign.recipient.skipped', $this->recipientLogContext());
             $this->dispatchNextOrFinalize($campaign);
 

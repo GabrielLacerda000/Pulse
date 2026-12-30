@@ -19,8 +19,13 @@ const percentage = () =>
         <div class="flex items-center justify-between gap-4 text-sm">
             <span class="font-semibold"
                 >{{ progress.sent + progress.failed }} de
-                {{ progress.total }} mensagens<template v-if="progress.skipped"
-                    >, {{ progress.skipped }} ignoradas por opt-out</template
+                {{ progress.total }} mensagens<template
+                    v-if="progress.skipped > progress.repeated"
+                    >, {{ progress.skipped - progress.repeated }} ignoradas por
+                    opt-out</template
+                ><template v-if="progress.repeated"
+                    >, {{ progress.repeated }} ignoradas por número
+                    repetido</template
                 ></span
             >
             <span class="text-muted-foreground">{{ percentage() }}%</span>
