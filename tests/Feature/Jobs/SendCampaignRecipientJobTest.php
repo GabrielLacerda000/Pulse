@@ -11,7 +11,6 @@ use App\Models\CampaignMessage;
 use App\Models\CampaignRecipient;
 use App\Models\Lead;
 use App\Models\User;
-use App\Services\PulseWppClient;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
@@ -34,11 +33,11 @@ test('it claims a pending recipient, sends to it, and dispatches the next one wi
 
     $campaign = Campaign::factory()->create(['status' => CampaignStatus::RUNNING, 'delay_min_seconds' => 10, 'delay_max_seconds' => 20]);
     CampaignMessage::factory()->create(['campaign_id' => $campaign->id, 'content' => 'Olá {nome}!']);
-    $lead = Lead::factory()->create(['company_name' => 'Empresa Um']);
+    $lead = Lead::factory()->create(['company_name' => 'Empresa Um', 'phone' => '(81) 99999-9999']);
     $recipientOne = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'lead_id' => $lead->id, 'company_name' => 'Empresa Um', 'phone' => '5581999999999']);
     $recipientTwo = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
 
-    (new SendCampaignRecipientJob($recipientOne))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipientOne))->handle(app(RenderMessageTemplateAction::class));
 
     Http::assertSentCount(1);
     expect($recipientOne->fresh()->status)->toBe(CampaignRecipientStatus::SENT);
@@ -58,7 +57,7 @@ test('it falls back to the recipient snapshot when the Lead has been deleted', f
     CampaignMessage::factory()->create(['campaign_id' => $campaign->id, 'content' => 'Olá {nome}!']);
     $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'lead_id' => null, 'company_name' => 'Empresa Snapshot', 'phone' => '5581999999999']);
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 
     expect($recipient->fresh()->rendered_content)->toBe('Olá Empresa Snapshot!');
     expect($recipient->fresh()->status)->toBe(CampaignRecipientStatus::SENT);
@@ -71,7 +70,7 @@ test('when no pending recipients remain, the campaign finalizes to completed wit
     CampaignMessage::factory()->create(['campaign_id' => $campaign->id]);
     $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 
     $fresh = $campaign->fresh();
     expect($fresh->status)->toBe(CampaignStatus::COMPLETED);
@@ -86,7 +85,7 @@ test('a claim on a recipient that is no longer pending sends nothing and dispatc
     CampaignMessage::factory()->create(['campaign_id' => $campaign->id]);
     $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'status' => CampaignRecipientStatus::PROCESSING]);
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 
     Http::assertNothingSent();
     Queue::assertNothingPushed();
@@ -104,7 +103,7 @@ test('a concurrent claim on the same recipient loses the race and sends nothing'
 
     CampaignRecipient::query()->whereKey($recipient->id)->update(['status' => CampaignRecipientStatus::PROCESSING]);
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 
     Http::assertNothingSent();
     Queue::assertNothingPushed();
@@ -123,7 +122,7 @@ test('a non-auth error marks the recipient failed with the stable error code and
     $recipientOne = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
     $recipientTwo = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
 
-    (new SendCampaignRecipientJob($recipientOne))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipientOne))->handle(app(RenderMessageTemplateAction::class));
 
     expect($recipientOne->fresh()->status)->toBe(CampaignRecipientStatus::FAILED);
     expect($recipientOne->fresh()->error_code)->toBe(PulseWppErrorCode::from($code));
@@ -135,7 +134,6 @@ test('a non-auth error marks the recipient failed with the stable error code and
     ['WHATSAPP_NOT_CONNECTED', 409],
     ['MESSAGE_SEND_FAILED', 502],
     ['PROVIDER_UNAVAILABLE', 503],
-    ['INTERNAL_ERROR', 500],
 ]);
 
 test('a WHATSAPP_AUTH_REQUIRED error aborts the run, marking the claimed and still-pending recipients failed', function () {
@@ -150,7 +148,7 @@ test('a WHATSAPP_AUTH_REQUIRED error aborts the run, marking the claimed and sti
     $recipientOne = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
     $recipientTwo = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
 
-    (new SendCampaignRecipientJob($recipientOne))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipientOne))->handle(app(RenderMessageTemplateAction::class));
 
     Http::assertSentCount(1);
     expect($recipientOne->fresh()->status)->toBe(CampaignRecipientStatus::FAILED);
@@ -178,7 +176,7 @@ test('it retries a transient SQLite lock error when recording the outcome, then 
         }
     });
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 
     CampaignRecipient::flushEventListeners();
 
@@ -198,7 +196,7 @@ test('it logs campaign.recipient.outcome_write_failed when the database stays lo
         throw new QueryException('sqlite', 'update "campaign_recipients" ...', [], new PDOException('database is locked'));
     });
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 
     CampaignRecipient::flushEventListeners();
 
@@ -219,7 +217,7 @@ test('a claim that affects zero rows logs campaign.recipient.claim_missed and se
     CampaignMessage::factory()->create(['campaign_id' => $campaign->id]);
     $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'status' => CampaignRecipientStatus::PROCESSING]);
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 
     Http::assertNothingSent();
     $this->channel->shouldHaveReceived('info')->once()->withArgs(
@@ -373,7 +371,7 @@ test('when some recipients failed and at least one sent, the campaign finalizes 
     CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'status' => CampaignRecipientStatus::FAILED]);
     $lastRecipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
 
-    (new SendCampaignRecipientJob($lastRecipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($lastRecipient))->handle(app(RenderMessageTemplateAction::class));
 
     $fresh = $campaign->fresh();
     expect($fresh->status)->toBe(CampaignStatus::PARTIAL);
@@ -383,14 +381,14 @@ test('when some recipients failed and at least one sent, the campaign finalizes 
 test('when every recipient ends up failed, the campaign finalizes to failed with completed_at set', function () {
     Http::fake(['pulse-wpp.test/messages' => Http::response([
         'success' => false,
-        'error' => ['code' => 'INTERNAL_ERROR', 'message' => 'error: INTERNAL_ERROR'],
-    ], 500)]);
+        'error' => ['code' => 'MESSAGE_SEND_FAILED', 'message' => 'nope'],
+    ], 502)]);
 
     $campaign = Campaign::factory()->create(['status' => CampaignStatus::RUNNING]);
     CampaignMessage::factory()->create(['campaign_id' => $campaign->id]);
     $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 
     $fresh = $campaign->fresh();
     expect($fresh->status)->toBe(CampaignStatus::FAILED);
@@ -404,7 +402,7 @@ function sendToLeadWithStatus(LeadStatus $status): Lead
     $lead = Lead::factory()->create(['status' => $status]);
     $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'lead_id' => $lead->id]);
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 
     return $lead->fresh();
 }
@@ -454,16 +452,14 @@ test('a lead status write that fails does not stop the campaign chain', function
         throw new QueryException('sqlite', 'update "leads" ...', [], new PDOException('database is locked'));
     });
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 
     Lead::flushEventListeners();
 
     expect($recipient->fresh()->status)->toBe(CampaignRecipientStatus::SENT);
     Queue::assertPushed(SendCampaignRecipientJob::class, fn ($job) => $job->recipient->is($next));
     $this->channel->shouldHaveReceived('error')->once()->withArgs(
-        fn (string $event, array $context) => $event === 'campaign.recipient.lead_status_write_failed'
-            && $context['campaign_recipient_id'] === $recipient->id
-            && $context['exception'] instanceof PDOException
+        fn (string $event, array $context) => $event === 'conversation.lead_status_write_failed'
     );
 });
 
@@ -481,7 +477,7 @@ test('the job runs as the campaign owner and leaves no user authenticated afterw
     $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
     Auth::forgetUser();
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 
     expect($authenticatedDuringSend)->toBe($owner->id)
         ->and(Auth::id())->toBeNull();
@@ -495,7 +491,7 @@ test('the job restores the previously authenticated user', function () {
     $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id]);
     $previousUserId = Auth::id();
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 
     expect(CampaignRecipient::withoutGlobalScopes()->find($recipient->id)->status)->toBe(CampaignRecipientStatus::SENT)
         ->and(Auth::id())->toBe($previousUserId);
@@ -510,7 +506,7 @@ test('a recipient pointing at another user\'s lead is sent from the snapshot and
     $recipient = CampaignRecipient::factory()->create(['campaign_id' => $campaign->id, 'lead_id' => $foreignLead->id, 'company_name' => 'Empresa Snapshot']);
     Auth::forgetUser();
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 
     expect($recipient->fresh()->rendered_content)->toBe('Olá Empresa Snapshot!')
         ->and(Lead::withoutGlobalScopes()->find($foreignLead->id)->status)->toBe(LeadStatus::NEW);

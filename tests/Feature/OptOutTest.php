@@ -80,7 +80,7 @@ function draftCampaignFor(array $leads): Campaign
 
 function sendToRecipient(CampaignRecipient $recipient): void
 {
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 }
 
 function sentMessageCount(): int

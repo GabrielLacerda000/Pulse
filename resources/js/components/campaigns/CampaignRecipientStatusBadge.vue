@@ -1,11 +1,18 @@
 <script setup lang="ts">
-import { Ban, Check, Clock, Send, X } from '@lucide/vue';
+import { Ban, Check, CircleHelp, Clock, Send, X } from '@lucide/vue';
 import type { Component } from 'vue';
-import { CAMPAIGN_RECIPIENT_STATUS_LABELS } from '@/constants/campaignRecipientStatus';
-import type { CampaignRecipientStatus } from '@/types';
+import {
+    CAMPAIGN_RECIPIENT_SKIP_REASON_LABELS,
+    CAMPAIGN_RECIPIENT_STATUS_LABELS,
+} from '@/constants/campaignRecipientStatus';
+import type {
+    CampaignRecipientSkipReason,
+    CampaignRecipientStatus,
+} from '@/types';
 
 defineProps<{
     status: CampaignRecipientStatus;
+    skipReason?: CampaignRecipientSkipReason | null;
 }>();
 
 const STATUS_STYLES: Record<
@@ -16,6 +23,7 @@ const STATUS_STYLES: Record<
     processing: { icon: Send, class: 'text-action-text' },
     sent: { icon: Check, class: 'text-success' },
     failed: { icon: X, class: 'text-danger' },
+    unconfirmed: { icon: CircleHelp, class: 'text-attention' },
     skipped: { icon: Ban, class: 'text-attention' },
 };
 </script>
@@ -31,5 +39,10 @@ const STATUS_STYLES: Record<
             aria-hidden="true"
         />
         {{ CAMPAIGN_RECIPIENT_STATUS_LABELS[status] }}
+        <template v-if="status === 'skipped'">
+            ({{
+                CAMPAIGN_RECIPIENT_SKIP_REASON_LABELS[skipReason ?? 'opt_out']
+            }})
+        </template>
     </span>
 </template>

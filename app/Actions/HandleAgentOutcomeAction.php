@@ -10,6 +10,7 @@ use App\Enums\MessageAuthor;
 use App\Enums\MessageStatus;
 use App\Enums\OptOutSource;
 use App\Enums\ResponseMode;
+use App\Jobs\RaiseUnconfirmedReplyAttentionJob;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\OptOut;
@@ -129,21 +130,22 @@ final class HandleAgentOutcomeAction
     }
 
     /**
-     * The User is told of a message the Lead did not get, and of one that went
-     * out leaving no record, since both would otherwise go unnoticed.
+     * The User is told of a message the Lead did not get, and of one they may
+     * not have got, since both would otherwise go unnoticed.
      */
     private function send(Conversation $conversation, string $content): Message
     {
         $message = $this->sendMessage->execute($conversation, $content, MessageAuthor::AGENT);
 
-        $trigger = match (true) {
-            // A request already open, as in a hand-over, keeps its own reason.
-            $message->status === MessageStatus::FAILED => $conversation->attentionRequest()->exists() ? null : AttentionTrigger::SEND_FAILED,
-            ! $message->exists => AttentionTrigger::UNRECORDED_REPLY,
-            default => null,
-        };
+        // Asked for later, and only if no report has confirmed it by then.
+        if ($message->status === MessageStatus::UNCONFIRMED && $message->exists) {
+            RaiseUnconfirmedReplyAttentionJob::dispatch($conversation->id, $message->id)
+                ->delay(now()->addMinutes(RaiseUnconfirmedReplyAttentionJob::DELAY_MINUTES));
+        }
 
-        if ($trigger !== null) {
+        // A request already open, as in a hand-over, keeps its own reason.
+        if ($message->status === MessageStatus::FAILED && ! $conversation->attentionRequest()->exists()) {
+            $trigger = AttentionTrigger::SEND_FAILED;
             $this->requestAttention->execute($conversation, $trigger->reason(), $trigger);
         }
 

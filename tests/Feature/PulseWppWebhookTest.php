@@ -4,6 +4,7 @@ use App\Enums\CampaignRecipientStatus;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageDirection;
 use App\Enums\MessageStatus;
+use App\Enums\ResponseMode;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Conversation;
@@ -12,12 +13,14 @@ use App\Models\Message;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use Monolog\Handler\NullHandler;
 
 /**
@@ -287,25 +290,29 @@ describe('matching Leads', function () {
 
 describe('echo of a message Pulse sent', function () {
     beforeEach(function () {
-        Http::fake(['pulse-wpp.test/messages' => Http::response(['success' => true, 'messageId' => '3EB0SENT'])]);
-
+        // The gateway reports the message under the id Pulse gave it.
+        $this->echoOf = fn (string $messageId, string $origin = 'gatewayApi') => gatewayEvent(['messageId' => $messageId, 'direction' => 'outbound', 'origin' => $origin, 'text' => 'Bom dia!']);
         $this->conversation = Conversation::factory()->create(['user_id' => $this->owner->id, 'phone' => '5582999998888']);
-        $this->echoEvent = gatewayEvent(['messageId' => '3EB0SENT', 'direction' => 'outbound', 'origin' => 'gatewayApi', 'text' => 'Bom dia!']);
         $this->reply = fn () => $this->actingAs($this->owner)
             ->post(route('conversations.messages.store', $this->conversation), ['content' => 'Bom dia!'])
             ->assertRedirect();
     });
 
     test('arriving after the send response is not duplicated', function () {
+        Http::fake(['pulse-wpp.test/messages' => Http::response(['success' => true, 'messageId' => '3EB0SENT'])]);
         ($this->reply)();
 
-        deliverToWebhook($this->echoEvent)->assertSuccessful();
+        deliverToWebhook(($this->echoOf)(Message::sole()->whatsapp_message_id))->assertSuccessful();
 
         expect(Message::sole()->author)->toBe(MessageAuthor::USER);
     });
 
-    test('arriving before the send response is claimed by the sender', function (string $origin) {
-        deliverToWebhook([...$this->echoEvent, 'origin' => $origin])->assertSuccessful();
+    test('arriving before the send response does not add a second message', function (string $origin) {
+        Http::fake(['pulse-wpp.test/messages' => function (Request $request) use ($origin) {
+            deliverToWebhook(($this->echoOf)($request['messageId'], $origin))->assertSuccessful();
+
+            return Http::response(['success' => true, 'messageId' => $request['messageId']]);
+        }]);
 
         ($this->reply)();
 
@@ -349,5 +356,115 @@ describe('logging', function () {
         Message::creating(fn () => throw new QueryException('sqlite', 'insert into ...', ['segredo'], new PDOException('database is locked')));
 
         deliverToWebhook(gatewayEvent())->assertStatus(503);
+    });
+});
+
+describe('Unread Conversations', function () {
+    /** @return list<bool> Whether each Conversation of the list is unread. */
+    function listedAsUnread(): array
+    {
+        $page = test()->actingAs(test()->owner)->get(route('conversations.index'))->viewData('page');
+
+        return array_column($page['props']['conversations']['data'], 'is_unread');
+    }
+
+    function openConversation(): void
+    {
+        test()->actingAs(test()->owner)->get(route('conversations.show', Conversation::sole()))->assertSuccessful();
+    }
+
+    /** The webhook comes from the gateway, which has no session. */
+    function deliverAsGateway(array $overrides = []): void
+    {
+        auth()->logout();
+
+        deliverToWebhook(gatewayEvent($overrides))->assertSuccessful();
+    }
+
+    test('an inbound message in a manual Conversation shows as unread until opened', function () {
+        Conversation::factory()->create([
+            'user_id' => $this->owner->id,
+            'phone' => '5582999998888',
+            'response_mode' => ResponseMode::MANUAL,
+        ]);
+
+        deliverAsGateway();
+
+        expect(listedAsUnread())->toBe([true]);
+
+        openConversation();
+
+        expect(listedAsUnread())->toBe([false]);
+    });
+
+    test('a Conversation open on screen stays read while it polls', function () {
+        deliverAsGateway();
+        openConversation();
+
+        deliverAsGateway(['text' => 'Ainda aí?']);
+        openConversation();
+
+        expect(listedAsUnread())->toBe([false]);
+    });
+
+    test('a reply typed on the phone marks it read', function () {
+        deliverAsGateway(['timestamp' => '2026-09-21T14:00:00.000Z']);
+
+        deliverAsGateway(['direction' => 'outbound', 'timestamp' => '2026-09-21T14:05:00.000Z']);
+
+        expect(listedAsUnread())->toBe([false]);
+    });
+
+    test('a message written after the phone reply stays unread when the gateway reports it first', function () {
+        deliverAsGateway(['timestamp' => '2026-09-21T14:00:00.000Z']);
+        deliverAsGateway(['timestamp' => '2026-09-21T14:10:00.000Z']);
+
+        deliverAsGateway(['direction' => 'outbound', 'timestamp' => '2026-09-21T14:05:00.000Z']);
+
+        expect(listedAsUnread())->toBe([true]);
+    });
+
+    test('an automated greeting does not mark it unread', function () {
+        Lead::factory()->create(['user_id' => $this->owner->id, 'phone' => '5582999998888']);
+        deliverAsGateway();
+
+        $this->actingAs($this->owner)->put(route('conversations.messages.automated-greeting.update', [
+            Conversation::sole(), Message::sole(),
+        ]))->assertRedirect();
+
+        expect(listedAsUnread())->toBe([false]);
+    });
+
+    test('the filter lists only unread Conversations, and their count is on the page', function () {
+        deliverAsGateway();
+        openConversation();
+        deliverAsGateway(['phone' => '5582988887777']);
+        Conversation::factory()->create(['user_id' => $this->owner->id]);
+        Message::factory()->create(['conversation_id' => Conversation::factory()->create()->id]);
+        $unread = Conversation::query()->where('phone', '5582988887777')->sole();
+
+        $this->actingAs($this->owner);
+
+        $this->get(route('conversations.index'))->assertInertia(fn (Assert $page) => $page
+            ->has('conversations.data', 3)
+            ->where('unreadCount', 1)
+            ->where('filters.unread', false));
+
+        $this->get(route('conversations.index', ['unread' => 1]))->assertInertia(fn (Assert $page) => $page
+            ->has('conversations.data', 1)
+            ->where('conversations.data.0.id', $unread->id)
+            ->where('unreadCount', 1)
+            ->where('filters.unread', true));
+    });
+
+    test('no Conversation that existed before the change shows as unread', function () {
+        $migration = require glob(database_path('migrations/*_add_read_message_id_to_conversations_table.php'))[0];
+        $migration->down();
+        deliverAsGateway();
+        deliverAsGateway(['phone' => '5582988887777']);
+
+        $migration->up();
+
+        expect(listedAsUnread())->toBe([false, false]);
     });
 });

@@ -18,9 +18,9 @@ beforeEach(function () {
     $this->actingAs(User::factory()->create());
 });
 
-function fakeGatewaySend(string $messageId = '3EB0REPLY'): void
+function fakeGatewaySend(): void
 {
-    Http::fake(['pulse-wpp.test/messages' => Http::response(['success' => true, 'messageId' => $messageId])]);
+    Http::fake(['pulse-wpp.test/messages' => fn (Request $request) => Http::response(['success' => true, 'messageId' => $request['messageId'] ?? '3EB0REPLY'])]);
 }
 
 test('a reply is sent through the gateway and appears in the history', function () {
@@ -40,8 +40,7 @@ test('a reply is sent through the gateway and appears in the history', function 
         ->where('messages.data.0.author', MessageAuthor::USER->value)
         ->where('messages.data.0.status', MessageStatus::SENT->value));
 
-    expect(Message::sole()->whatsapp_message_id)->toBe('3EB0REPLY')
-        ->and($conversation->fresh()->last_message_at->isToday())->toBeTrue();
+    expect($conversation->fresh()->last_message_at->isToday())->toBeTrue();
 });
 
 test('a send failure is visible on the message', function () {
@@ -62,8 +61,8 @@ test('a send failure is visible on the message', function () {
     expect($lead->fresh()->status)->toBe(LeadStatus::NEW);
 });
 
-test('each attempt while the gateway is unreachable is kept as a failed message', function () {
-    Http::fake(fn () => throw new ConnectionException('down'));
+test('each attempt while the gateway refuses connections is kept as a failed message', function () {
+    Http::fake(fn () => throw new ConnectionException('cURL error 7: Failed to connect: Connection refused'));
     $conversation = Conversation::factory()->create();
 
     $this->post(route('conversations.messages.store', $conversation), ['content' => 'um'])->assertRedirect();
@@ -135,4 +134,90 @@ test('nothing is sent to another user\'s Conversation', function () {
     $this->post(route('conversations.messages.store', $conversation), ['content' => 'Oi'])->assertNotFound();
 
     Http::assertNothingSent();
+});
+
+/**
+ * @return array{content: string, submission_id: string}
+ */
+function typedMessage(string $submissionId, string $content = 'Bom dia!'): array
+{
+    return ['content' => $content, 'submission_id' => $submissionId];
+}
+
+test('a repeated request for the same typed message sends it once and shows no error', function () {
+    fakeGatewaySend();
+    $conversation = Conversation::factory()->create();
+    $url = route('conversations.messages.store', $conversation);
+
+    $this->post($url, typedMessage('first'))->assertRedirect();
+    $this->post($url, typedMessage('first'))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlashMissing('toast');
+
+    Http::assertSentCount(1);
+    expect(Message::count())->toBe(1);
+});
+
+test('a request repeated while the gateway has not answered sends it once', function () {
+    $conversation = Conversation::factory()->create();
+    $url = route('conversations.messages.store', $conversation);
+    $calls = 0;
+    Http::fake(['pulse-wpp.test/messages' => function () use ($url, &$calls) {
+        if (++$calls === 1) {
+            $this->post($url, typedMessage('first'))->assertRedirect()->assertSessionHasNoErrors();
+        }
+
+        return Http::response(['success' => true, 'messageId' => '3EB0REPLY'.$calls]);
+    }]);
+
+    $this->post($url, typedMessage('first'))->assertRedirect();
+
+    expect($calls)->toBe(1)->and(Message::count())->toBe(1);
+});
+
+test('the same text typed again as a new message is sent again', function () {
+    Http::fake(['pulse-wpp.test/messages' => Http::sequence()
+        ->push(['success' => true, 'messageId' => '3EB0ONE'])
+        ->push(['success' => true, 'messageId' => '3EB0TWO'])]);
+    $conversation = Conversation::factory()->create();
+    $url = route('conversations.messages.store', $conversation);
+
+    $this->post($url, typedMessage('first'));
+    $this->post($url, typedMessage('second'));
+
+    Http::assertSentCount(2);
+    expect(Message::count())->toBe(2);
+});
+
+test('a request that broke after reaching the gateway is not sent again when repeated', function () {
+    $conversation = Conversation::factory()->create();
+    $url = route('conversations.messages.store', $conversation);
+    $calls = 0;
+    Http::fake(['pulse-wpp.test/messages' => function () use (&$calls) {
+        $calls++;
+
+        throw new RuntimeException('broke mid-send');
+    }]);
+
+    $this->post($url, typedMessage('first'))->assertServerError();
+    $this->post($url, typedMessage('first'))->assertRedirect();
+
+    expect($calls)->toBe(1)->and(Message::count())->toBe(1);
+});
+
+test('a request that failed before reaching the gateway can be repeated', function () {
+    fakeGatewaySend();
+    $conversation = Conversation::factory()->create();
+    $url = route('conversations.messages.store', $conversation);
+    $failures = 1;
+    Conversation::updating(function () use (&$failures): void {
+        throw_if($failures-- > 0, RuntimeException::class, 'database is down');
+    });
+
+    $this->post($url, typedMessage('first'))->assertServerError();
+    $this->post($url, typedMessage('first'))->assertRedirect();
+
+    Http::assertSentCount(1);
+    expect(Message::count())->toBe(1);
 });

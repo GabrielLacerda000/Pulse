@@ -32,6 +32,8 @@ use Illuminate\Support\Facades\Auth;
  * @property string|null $attention_reason
  * @property int|null $attention_message_id
  * @property LeadStatus|null $lead_status_before_reply
+ * @property int|null $read_message_id
+ * @property int|null $opened_by_message_id The send attempt it was opened for, if it was.
  */
 #[ScopedBy([ConversationOwnerScope::class])]
 class Conversation extends Model
@@ -61,6 +63,8 @@ class Conversation extends Model
         'attention_reason',
         'attention_message_id',
         'lead_status_before_reply',
+        'read_message_id',
+        'opened_by_message_id',
     ];
 
     /**
@@ -71,6 +75,8 @@ class Conversation extends Model
         'attention_requested_at',
         'attention_reason',
         'attention_message_id',
+        'read_message_id',
+        'opened_by_message_id',
     ];
 
     protected function casts(): array
@@ -80,6 +86,7 @@ class Conversation extends Model
             'response_mode' => ResponseMode::class,
             'attention_requested_at' => 'datetime',
             'lead_status_before_reply' => LeadStatus::class,
+            'opened_by_message_id' => 'integer',
         ];
     }
 
@@ -195,7 +202,7 @@ class Conversation extends Model
         $query->whereNotNull('conversations.attention_requested_at')
             ->whereDoesntHave('messages', fn (Builder $query) => $query
                 ->where('author', MessageAuthor::USER)
-                ->where('status', MessageStatus::SENT)
+                ->whereIn('status', MessageStatus::countingAsSent())
                 ->whereColumn('messages.id', '>', 'conversations.attention_message_id'));
     }
 
@@ -209,6 +216,32 @@ class Conversation extends Model
         return $this->hasOne(self::class, 'id', 'id')
             ->needingAttention()
             ->select(['conversations.id', 'conversations.attention_reason as reason']);
+    }
+
+    /**
+     * The User has seen everything the Conversation has so far.
+     */
+    public function markAsRead(): void
+    {
+        $this->markReadUpTo($this->messages()->max('id'));
+    }
+
+    /**
+     * The User answered from the phone. What the other side wrote after that
+     * is still unseen, even when the gateway reported it first.
+     */
+    public function markReadByPhoneReply(Message $reply): void
+    {
+        $firstWrittenAfter = $this->replies()->where('sent_at', '>', $reply->sent_at)->min('id');
+
+        $this->markReadUpTo($firstWrittenAfter === null ? $reply->id : min($reply->id, $firstWrittenAfter - 1));
+    }
+
+    private function markReadUpTo(?int $messageId): void
+    {
+        if ($messageId > $this->read_message_id) {
+            $this->update(['read_message_id' => $messageId]);
+        }
     }
 
     /**
@@ -274,6 +307,16 @@ class Conversation extends Model
     public function replies(): HasMany
     {
         return $this->messages()->replies();
+    }
+
+    /**
+     * Replies the User has not seen, in any Response mode.
+     *
+     * @return HasMany<Message, $this>
+     */
+    public function unreadReplies(): HasMany
+    {
+        return $this->replies()->whereRaw('messages.id > coalesce(conversations.read_message_id, 0)');
     }
 
     /**

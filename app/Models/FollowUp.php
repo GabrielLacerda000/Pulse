@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasSendAttempt;
 use App\Enums\FollowUpStatus;
 use App\Enums\PulseWppErrorCode;
 use App\Models\Scopes\FollowUpOwnerScope;
@@ -26,13 +27,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $content
  * @property FollowUpStatus $status
  * @property PulseWppErrorCode|null $error_code
- * @property CarbonImmutable|null $sent_at
+ * @property CarbonImmutable|null $sent_at When it was handed to the gateway.
+ * @property int|null $message_id The message of the attempt, so null means the gateway was not called.
  */
 #[ScopedBy([FollowUpOwnerScope::class])]
 class FollowUp extends Model
 {
     /** @use HasFactory<FollowUpFactory> */
-    use HasFactory;
+    use HasFactory, HasSendAttempt;
 
     protected $fillable = [
         'follow_up_batch_id',
@@ -45,6 +47,7 @@ class FollowUp extends Model
         'status',
         'error_code',
         'sent_at',
+        'message_id',
     ];
 
     protected function casts(): array
@@ -68,7 +71,7 @@ class FollowUp extends Model
     {
         return $query
             ->whereHas('batch', fn (Builder $query) => $query->where('user_id', $userId))
-            ->where('status', FollowUpStatus::SENT)
+            ->whereIn('status', FollowUpStatus::countingAsSent())
             ->where('sent_at', '>=', self::startOfBusinessDay());
     }
 
@@ -82,14 +85,14 @@ class FollowUp extends Model
     {
         return $query
             ->whereHas('batch', fn (Builder $query) => $query->where('user_id', $userId))
-            ->whereIn('status', [FollowUpStatus::SENT, FollowUpStatus::FAILED])
+            ->whereIn('status', [...FollowUpStatus::countingAsSent(), FollowUpStatus::FAILED])
             ->where('updated_at', '>=', self::startOfBusinessDay());
     }
 
     /**
      * In UTC, as timestamps are stored.
      */
-    private static function startOfBusinessDay(): CarbonImmutable
+    public static function startOfBusinessDay(): CarbonImmutable
     {
         return now()->toImmutable()->setTimezone((string) config('app.business_timezone'))->startOfDay()->utc();
     }

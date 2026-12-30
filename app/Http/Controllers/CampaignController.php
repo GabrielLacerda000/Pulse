@@ -37,6 +37,7 @@ class CampaignController extends Controller
                     'recipients',
                     'recipients as sent_count' => fn ($query) => $query->where('status', CampaignRecipientStatus::SENT),
                     'recipients as failed_count' => fn ($query) => $query->where('status', CampaignRecipientStatus::FAILED),
+                    'recipients as unconfirmed_count' => fn ($query) => $query->where('status', CampaignRecipientStatus::UNCONFIRMED),
                 ])
                 ->latest()
                 ->paginate(15),
@@ -99,7 +100,7 @@ class CampaignController extends Controller
             'recipients' => $campaign->recipients()
                 ->search($filters['search'] ?? null)
                 ->filterStatus($filters['status'] ?? null)
-                ->paginate(15, ['id', 'lead_id', 'company_name', 'phone', 'status', 'error_code', 'rendered_content'])
+                ->paginate(15, ['id', 'lead_id', 'company_name', 'phone', 'status', 'error_code', 'skip_reason', 'rendered_content'])
                 ->withQueryString(),
             'filters' => $filters,
             'startBlockedReason' => $guard->blockedReason((int) Auth::id()),

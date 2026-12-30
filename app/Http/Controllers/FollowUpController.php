@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\HasInterruptedSendTodayAction;
 use App\Actions\ListDueFollowUpsAction;
 use App\Http\Requests\StoreFollowUpBatchRequest;
 use App\Models\FollowUpBatch;
@@ -16,8 +17,11 @@ class FollowUpController extends Controller
     /**
      * Display today's and overdue Follow-ups.
      */
-    public function index(ListDueFollowUpsAction $listDueFollowUps, SendGuard $guard): Response
-    {
+    public function index(
+        ListDueFollowUpsAction $listDueFollowUps,
+        SendGuard $guard,
+        HasInterruptedSendTodayAction $hasInterruptedSendToday,
+    ): Response {
         $userId = (int) Auth::id();
 
         return Inertia::render('follow-ups/Index', [
@@ -29,6 +33,7 @@ class FollowUpController extends Controller
             ],
             'dailyLimit' => FollowUpSetting::forUser($userId)->daily_limit,
             'blockedReason' => $guard->blockedReason($userId),
+            'wasSendInterruptedToday' => $hasInterruptedSendToday->execute($userId),
             'runningBatch' => $guard->runningFollowUpBatch($userId)?->progressCounts(),
         ]);
     }

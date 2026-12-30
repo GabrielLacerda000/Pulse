@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { useConversationDisplay } from '@/composables/useConversationDisplay';
+import { useUnconfirmedState } from '@/composables/useUnconfirmedState';
 import { MESSAGE_AUTHOR_LABELS } from '@/constants/messageAuthor';
 import { PULSE_WPP_ERROR_CODE_LABELS } from '@/constants/pulseWppErrorCode';
 import type { Message } from '@/types';
@@ -36,6 +37,8 @@ const metaClass = computed(() =>
 const authorLabel = computed(() =>
     props.message.author ? MESSAGE_AUTHOR_LABELS[props.message.author] : null,
 );
+
+const unconfirmedState = useUnconfirmedState(() => props.message);
 
 const failureNotice = computed(() => {
     if (props.message.status !== 'failed') {
@@ -78,6 +81,21 @@ const failureNotice = computed(() => {
                 class="mt-1 rounded-sm bg-danger-soft px-1.5 text-right text-xs font-medium text-danger"
             >
                 {{ failureNotice }}
+            </p>
+            <p
+                v-if="unconfirmedState === 'sending'"
+                class="mt-1 text-right text-xs font-medium"
+                :class="metaClass"
+                role="status"
+            >
+                Enviando…
+            </p>
+            <p
+                v-else-if="unconfirmedState === 'unconfirmed'"
+                class="mt-1 rounded-sm bg-attention-soft px-1.5 text-xs font-medium text-attention"
+                role="status"
+            >
+                Pode ter sido entregue. Confira no WhatsApp antes de reenviar.
             </p>
             <p class="mt-1 text-right text-xs" :class="metaClass">
                 {{ formatBubbleTime(props.message.sent_at) }}

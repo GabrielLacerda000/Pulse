@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Actions\BrazilianPhoneVariantsAction;
+use App\Concerns\HasSendAttempt;
+use App\Enums\CampaignRecipientSkipReason;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\PulseWppErrorCode;
 use App\Models\Scopes\CampaignOwnerScope;
@@ -16,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CampaignRecipient extends Model
 {
     /** @use HasFactory<CampaignRecipientFactory> */
-    use HasFactory;
+    use HasFactory, HasSendAttempt;
 
     protected $fillable = [
         'campaign_id',
@@ -27,6 +30,8 @@ class CampaignRecipient extends Model
         'rendered_content',
         'status',
         'error_code',
+        'skip_reason',
+        'message_id',
     ];
 
     protected function casts(): array
@@ -34,6 +39,7 @@ class CampaignRecipient extends Model
         return [
             'status' => CampaignRecipientStatus::class,
             'error_code' => PulseWppErrorCode::class,
+            'skip_reason' => CampaignRecipientSkipReason::class,
         ];
     }
 
@@ -62,6 +68,22 @@ class CampaignRecipient extends Model
     public function isOptedOut(int $userId): bool
     {
         return OptOut::covers($userId, $this->phone, $this->lead?->whatsapp_phone);
+    }
+
+    /**
+     * Whether the Lead has left the snapshot's number, by a Phone correction, a
+     * number change or removing it. Nothing is sent there any more.
+     */
+    public function isForAbandonedPhone(): bool
+    {
+        if ($this->lead === null) {
+            return false;
+        }
+
+        $phone = $this->lead->whatsapp_phone;
+
+        return $phone === null
+            || ! in_array($this->phone, (new BrazilianPhoneVariantsAction)->execute($phone), true);
     }
 
     /**

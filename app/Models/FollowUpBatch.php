@@ -75,7 +75,7 @@ class FollowUpBatch extends Model
     }
 
     /**
-     * @return array{sent: int, failed: int, skipped: int, pending: int, total: int}
+     * @return array{sent: int, failed: int, unconfirmed: int, skipped: int, pending: int, total: int}
      */
     public function progressCounts(): array
     {
@@ -89,6 +89,7 @@ class FollowUpBatch extends Model
         return [
             'sent' => $count(FollowUpStatus::SENT),
             'failed' => $count(FollowUpStatus::FAILED),
+            'unconfirmed' => $count(FollowUpStatus::UNCONFIRMED),
             'skipped' => $count(FollowUpStatus::SKIPPED),
             'pending' => $count(FollowUpStatus::PENDING) + $count(FollowUpStatus::PROCESSING),
             'total' => (int) $counts->sum(),

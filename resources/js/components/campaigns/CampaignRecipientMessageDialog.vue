@@ -53,6 +53,14 @@ const errorLabel = computed(
             <p v-if="errorLabel" class="text-sm text-danger">
                 Motivo da falha: {{ errorLabel }}
             </p>
+
+            <p
+                v-if="recipient.status === 'unconfirmed'"
+                class="text-sm text-attention"
+            >
+                A mensagem pode ter sido entregue. Confira no WhatsApp antes de
+                enviar de novo.
+            </p>
         </DialogContent>
     </Dialog>
 </template>

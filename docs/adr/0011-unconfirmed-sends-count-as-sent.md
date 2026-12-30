@@ -19,6 +19,13 @@ counts it as sent: an approved draft does not come back, the Cadence advances
 and a Campaign does not offer it for retry. Only the User may send it again. It
 becomes sent if the gateway later reports it.
 
+This covers an isolated doubtful send, not a gateway that stopped confirming.
+After 3 unconfirmed sends in a row a Campaign or a Follow-up batch stops: the
+Campaign marks the rest as failed, so it can be retried, the batch leaves the
+rest due, and automatic sending waits for the next day. The Attention request
+for an unconfirmed Agent reply is raised only if the message is still
+unconfirmed a couple of minutes later.
+
 To tell which message the report is about, Pulse chooses the WhatsApp message id
 and passes it to the gateway with the send.
 

@@ -12,7 +12,8 @@ import type { ConversationListItem, Paginated } from '@/types';
 
 const props = defineProps<{
     conversations: Paginated<ConversationListItem>;
-    filters: { attention: boolean };
+    filters: { attention: boolean; unread: boolean };
+    unreadCount: number;
     activeId?: number;
 }>();
 
@@ -28,6 +29,10 @@ const listQuery = computed(() => {
         query.attention = 1;
     }
 
+    if (props.filters.unread) {
+        query.unread = 1;
+    }
+
     if (props.conversations.current_page > 1) {
         query.page = props.conversations.current_page;
     }
@@ -35,24 +40,49 @@ const listQuery = computed(() => {
     return query;
 });
 
+type Filter = 'all' | 'unread' | 'attention';
+
+const activeFilter = computed<Filter>(() => {
+    if (props.filters.unread) {
+        return 'unread';
+    }
+
+    return props.filters.attention ? 'attention' : 'all';
+});
+
 const { contentKey, contentClass } = useContentEnter(
-    () => `${props.filters.attention}|${props.conversations.current_page}`,
+    () => `${activeFilter.value}|${props.conversations.current_page}`,
 );
 
-const filterOptions = [
-    { label: 'Todas', attention: false },
-    { label: 'Precisam de você', attention: true },
-];
+const filterOptions = computed(
+    (): { value: Filter; label: string; count?: number }[] => [
+        { value: 'all', label: 'Todas' },
+        { value: 'unread', label: 'Não lidas', count: props.unreadCount },
+        {
+            value: 'attention',
+            label: 'Precisam de você',
+            count: attentionCount.value,
+        },
+    ],
+);
 
-function visit(attention: boolean, pageNumber = 1) {
+const emptyMessages: Record<Filter, string> = {
+    all: 'Nenhuma conversa ainda.',
+    unread: 'Nenhuma conversa não lida.',
+    attention: 'Nenhuma conversa precisa de você.',
+};
+
+function visit(filter: Filter, pageNumber = 1) {
     router.get(
         props.activeId ? show.url(props.activeId) : index.url(),
-        { page: pageNumber, ...(attention ? { attention: 1 } : {}) },
+        { page: pageNumber, ...(filter === 'all' ? {} : { [filter]: 1 }) },
         {
-            only: ['conversations', 'filters'],
+            only: ['conversations', 'unreadCount', 'filters'],
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            // A poll asked for with the old filter would put it back.
+            onSuccess: () => router.cancelAll({ sync: false, prefetch: false }),
         },
     );
 }
@@ -69,26 +99,26 @@ function visit(attention: boolean, pageNumber = 1) {
                 <h1 class="text-h2 text-foreground">Conversas</h1>
             </div>
             <div
-                class="flex w-fit max-w-full gap-0.5 rounded-md bg-muted p-[3px]"
+                class="flex w-fit max-w-full flex-wrap gap-0.5 rounded-md bg-muted p-[3px]"
                 role="group"
                 aria-label="Filtrar conversas"
             >
                 <button
                     v-for="option in filterOptions"
-                    :key="option.label"
+                    :key="option.value"
                     type="button"
-                    class="min-h-9 rounded-md px-3 text-sm font-semibold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    class="min-h-9 rounded-md px-2 text-[13px] font-semibold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     :class="
-                        props.filters.attention === option.attention
+                        activeFilter === option.value
                             ? 'bg-card text-foreground shadow-[0_0_0_1px_var(--input)]'
                             : 'text-muted-foreground hover:text-foreground'
                     "
-                    :aria-pressed="props.filters.attention === option.attention"
-                    @click="visit(option.attention)"
+                    :aria-pressed="activeFilter === option.value"
+                    @click="visit(option.value)"
                 >
                     {{ option.label }}
-                    <template v-if="option.attention && attentionCount">
-                        {{ attentionCount }}
+                    <template v-if="option.count">
+                        {{ option.count }}
                     </template>
                 </button>
             </div>
@@ -100,11 +130,7 @@ function visit(attention: boolean, pageNumber = 1) {
                     v-if="props.conversations.data.length === 0"
                     class="px-4 py-8 text-center text-sm text-muted-foreground"
                 >
-                    {{
-                        props.filters.attention
-                            ? 'Nenhuma conversa precisa de você.'
-                            : 'Nenhuma conversa ainda.'
-                    }}
+                    {{ emptyMessages[activeFilter] }}
                 </p>
                 <ul v-else class="flex flex-col gap-0.5">
                     <li
@@ -118,9 +144,23 @@ function visit(attention: boolean, pageNumber = 1) {
                             :active="conversation.id === props.activeId"
                             :query="listQuery"
                         >
-                            <ConversationMessagePreview
-                                :message="conversation.latest_message"
-                            />
+                            <div class="flex items-center gap-2">
+                                <ConversationMessagePreview
+                                    class="min-w-0 flex-1"
+                                    :class="{
+                                        'font-semibold text-foreground':
+                                            conversation.is_unread,
+                                    }"
+                                    :message="conversation.latest_message"
+                                />
+                                <template v-if="conversation.is_unread">
+                                    <span
+                                        class="size-2 shrink-0 rounded-full bg-primary"
+                                        aria-hidden="true"
+                                    />
+                                    <span class="sr-only">Não lida</span>
+                                </template>
+                            </div>
                             <ConversationNeedsYouBadge
                                 v-if="conversation.attention_request"
                                 class="mt-1"
@@ -137,7 +177,7 @@ function visit(attention: boolean, pageNumber = 1) {
             class="flex-wrap gap-2 border-t border-border p-3"
             :current-page="props.conversations.current_page"
             :last-page="props.conversations.last_page"
-            @change="visit(props.filters.attention, $event)"
+            @change="visit(activeFilter, $event)"
         />
     </section>
 </template>

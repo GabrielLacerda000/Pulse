@@ -49,6 +49,12 @@ const retryLeadIds = computed(() =>
         .filter((leadId): leadId is number => leadId !== null),
 );
 
+const wasInterrupted = computed(() =>
+    props.failedRecipients.some(
+        (recipient) => recipient.error_code === 'SEND_INTERRUPTED',
+    ),
+);
+
 const breadcrumbs = [
     { title: 'Dashboard', href: dashboard() },
     { title: 'Campanhas', href: index() },
@@ -185,6 +191,16 @@ usePollWhile(() => props.campaign.status === 'running', 3000, {
                     </dd>
                     <dt class="text-sm text-muted-foreground">Falharam</dt>
                 </div>
+                <div v-if="progress.unconfirmed" class="flex flex-col">
+                    <dd
+                        class="text-[28px] leading-[34px] font-bold text-attention"
+                    >
+                        {{ progress.unconfirmed }}
+                    </dd>
+                    <dt class="text-sm text-muted-foreground">
+                        Não confirmadas
+                    </dt>
+                </div>
                 <div class="flex flex-col">
                     <dd
                         class="text-[28px] leading-[34px] font-bold text-muted-foreground"
@@ -201,6 +217,23 @@ usePollWhile(() => props.campaign.status === 'running', 3000, {
         </section>
 
         <section class="flex flex-col gap-3">
+            <p
+                v-if="wasInterrupted"
+                role="status"
+                class="text-sm font-semibold"
+            >
+                O envio parou porque o WhatsApp deixou de confirmar as
+                mensagens. Os destinatários não tentados podem ser reenviados.
+            </p>
+
+            <p
+                v-if="progress.unconfirmed"
+                class="text-sm text-muted-foreground"
+            >
+                As mensagens não confirmadas podem ter sido entregues. Confira
+                no WhatsApp antes de enviar de novo.
+            </p>
+
             <h2 class="text-lg leading-6 font-[650] tracking-tight">
                 Destinatários
             </h2>
@@ -227,7 +260,10 @@ usePollWhile(() => props.campaign.status === 'running', 3000, {
                     </p>
                 </template>
                 <template #cell-status="{ row }">
-                    <CampaignRecipientStatusBadge :status="row.status" />
+                    <CampaignRecipientStatusBadge
+                        :status="row.status"
+                        :skip-reason="row.skip_reason"
+                    />
                 </template>
                 <template #cell-error_code="{ row }">
                     {{

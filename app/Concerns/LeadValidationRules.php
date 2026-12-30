@@ -2,8 +2,19 @@
 
 namespace App\Concerns;
 
+use App\Actions\NormalizeWebsiteAction;
+
 trait LeadValidationRules
 {
+    protected function prepareForValidation(): void
+    {
+        $website = $this->input('website');
+
+        if (is_string($website)) {
+            $this->merge(['website' => app(NormalizeWebsiteAction::class)->execute($website)]);
+        }
+    }
+
     /**
      * Get the validation rules used to validate a lead's manual fields.
      *

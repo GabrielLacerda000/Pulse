@@ -97,7 +97,7 @@ onMounted(() => {
                 v-for="tab in tabs"
                 :key="tab.value"
                 type="button"
-                class="relative inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                class="relative inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
                 :class="
                     (status || '') === tab.value
                         ? ['text-foreground', !highlight && 'bg-foreground/10']

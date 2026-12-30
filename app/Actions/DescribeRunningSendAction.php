@@ -45,6 +45,7 @@ final class DescribeRunningSendAction
             failed: $progress['failed'],
             pending: $progress['pending'],
             total: $progress['total'],
+            unconfirmed: $progress['unconfirmed'],
         );
     }
 
@@ -66,6 +67,7 @@ final class DescribeRunningSendAction
             failed: $progress['failed'],
             pending: $progress['pending'],
             total: $progress['total'],
+            unconfirmed: $progress['unconfirmed'],
         );
     }
 }

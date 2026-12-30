@@ -13,6 +13,11 @@ const props = defineProps<{
     suggestion: Suggestion;
 }>();
 
+/** The User approved the draft. Emitted on submit: success unmounts this. */
+const emit = defineEmits<{
+    send: [];
+}>();
+
 // Key this component by suggestion id: polling must not overwrite an edit.
 const content = ref<string>(props.suggestion.content);
 
@@ -27,6 +32,7 @@ function discard() {
         :options="{ preserveScroll: true }"
         v-slot="{ errors, processing }"
         class="space-y-3 rounded-lg border border-input p-3.5"
+        @start="emit('send')"
     >
         <Label for="suggestion_content">Resposta sugerida</Label>
         <Textarea

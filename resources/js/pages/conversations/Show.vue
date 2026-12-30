@@ -2,7 +2,7 @@
 import { Head, InfiniteScroll, Link, usePoll } from '@inertiajs/vue3';
 import { ArrowLeft, PanelRight } from '@lucide/vue';
 import { useMediaQuery } from '@vueuse/core';
-import { computed, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import ConversationAgentWait from '@/components/conversations/ConversationAgentWait.vue';
 import ConversationAttentionAlert from '@/components/conversations/ConversationAttentionAlert.vue';
 import ConversationAvatar from '@/components/conversations/ConversationAvatar.vue';
@@ -35,7 +35,8 @@ const props = defineProps<{
     agentWait: AgentWait | null;
     conversation: ConversationDetail;
     conversations: Paginated<ConversationListItem>;
-    filters: { attention: boolean };
+    filters: { attention: boolean; unread: boolean };
+    unreadCount: number;
     /** The latest page, newest first; older ones arrive on scrolling up. */
     messages: { data: Message[] };
     suggestion: Suggestion | null;
@@ -53,17 +54,20 @@ const hasDetailsColumn = useMediaQuery('(min-width: 1200px)');
 const { conversationTitle, formatDayHeading, formatPhoneDisplay } =
     useConversationDisplay();
 
-usePoll(5000, {
+usePoll(5000, () => ({
     only: [
         'agentWait',
         'conversation',
         'conversations',
+        'unreadCount',
         'messages',
         'suggestion',
         'isOptedOut',
         'responseMode',
     ],
-});
+    // So that a poll in a background tab does not mark the messages as read.
+    headers: { 'X-Tab-Hidden': document.hidden ? '1' : '0' },
+}));
 
 const { messages, patchMessage } = useMessageHistory(() => props.messages.data);
 
@@ -95,12 +99,47 @@ function showScrollbar() {
 
 const history = useTemplateRef<HTMLDivElement>('history');
 
+/** How far from the end still counts as following the Conversation. */
+const NEAR_END_PX = 100;
+
+/**
+ * Updated on scrolling only, so a panel that shrinks the history, such as a
+ * suggestion, does not count as the User moving away from the end.
+ */
+let isNearEnd = true;
+
+function handleScroll() {
+    const element = history.value!;
+
+    isNearEnd =
+        element.scrollHeight - element.scrollTop - element.clientHeight <=
+        NEAR_END_PX;
+    showScrollbar();
+}
+
 function scrollToLatest() {
     history.value?.scrollTo({ top: history.value.scrollHeight });
 }
 
-// Only a new message moves the view: loading older ones must not.
-watch(() => messages.value.at(-1)?.id, scrollToLatest, { flush: 'post' });
+// Only a new message moves the view, and only when the User was following the
+// end or wrote it: loading older ones, or reading them, must not.
+watch(
+    () => messages.value.at(-1)?.id,
+    async (_, previousId) => {
+        // One update can bring theirs after the User's own.
+        const previousAt = messages.value.findIndex(
+            (message) => message.id === previousId,
+        );
+        const added = messages.value.slice(
+            previousAt === -1 ? -1 : previousAt + 1,
+        );
+
+        if (isNearEnd || added.some((message) => message.author === 'user')) {
+            await nextTick();
+            scrollToLatest();
+        }
+    },
+);
 </script>
 
 <template>
@@ -109,9 +148,10 @@ watch(() => messages.value.at(-1)?.id, scrollToLatest, { flush: 'post' });
     <div class="flex min-h-0 flex-1 gap-2">
         <!-- Below 900px one column shows at a time: here, the messages. -->
         <ConversationListPanel
-            class="hidden w-[300px] shrink-0 min-[900px]:flex"
+            class="hidden w-[330px] shrink-0 min-[900px]:flex"
             :conversations="props.conversations"
             :filters="props.filters"
+            :unread-count="props.unreadCount"
             :active-id="props.conversation.id"
         />
 
@@ -188,7 +228,7 @@ watch(() => messages.value.at(-1)?.id, scrollToLatest, { flush: 'post' });
                 ref="history"
                 class="scrollbar-subtle min-h-0 flex-1 overflow-y-auto p-4"
                 :class="{ 'is-scrolling': isScrolling }"
-                @scroll.passive="showScrollbar"
+                @scroll.passive="handleScroll"
             >
                 <InfiniteScroll
                     :key="props.conversation.id"
@@ -252,6 +292,7 @@ watch(() => messages.value.at(-1)?.id, scrollToLatest, { flush: 'post' });
                     v-if="props.suggestion && !hasDetailsColumn"
                     :key="props.suggestion.id"
                     :suggestion="props.suggestion"
+                    @send="scrollToLatest"
                 />
 
                 <div
@@ -281,6 +322,7 @@ watch(() => messages.value.at(-1)?.id, scrollToLatest, { flush: 'post' });
                         v-if="props.suggestion"
                         :key="props.suggestion.id"
                         :suggestion="props.suggestion"
+                        @send="scrollToLatest"
                     />
                     <p v-else class="text-sm text-muted-foreground">
                         Nenhuma resposta sugerida agora. Quando o Agente

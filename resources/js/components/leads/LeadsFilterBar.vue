@@ -87,7 +87,7 @@ function clearFilters() {
                             : (value as LeadFilters['status']))
             "
         >
-            <SelectTrigger size="sm">
+            <SelectTrigger>
                 <SelectValue placeholder="Status" />
             </SelectTrigger>
             <SelectContent>
@@ -109,7 +109,7 @@ function clearFilters() {
                     (category = value === ALL_VALUE ? '' : (value as string))
             "
         >
-            <SelectTrigger size="sm">
+            <SelectTrigger>
                 <SelectValue placeholder="Categoria" />
             </SelectTrigger>
             <SelectContent>
@@ -130,7 +130,7 @@ function clearFilters() {
                 (value) => (city = value === ALL_VALUE ? '' : (value as string))
             "
         >
-            <SelectTrigger size="sm">
+            <SelectTrigger>
                 <SelectValue placeholder="Cidade" />
             </SelectTrigger>
             <SelectContent>

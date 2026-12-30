@@ -12,6 +12,16 @@ enum FollowUpStatus: string
     case PROCESSING = 'processing';
     case SENT = 'sent';
     case FAILED = 'failed';
+    /** Handed to WhatsApp without Pulse learning whether it went out (ADR 0011). */
+    case UNCONFIRMED = 'unconfirmed';
     /** Never attempted: no longer due by its turn, or the batch was aborted. */
     case SKIPPED = 'skipped';
+
+    /**
+     * @return list<self>
+     */
+    public static function countingAsSent(): array
+    {
+        return [self::SENT, self::UNCONFIRMED];
+    }
 }

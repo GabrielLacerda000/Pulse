@@ -125,7 +125,12 @@ const { contentKey, contentClass } = useContentEnter(
             </template>
             <template #cell-progress="{ row }">
                 <ProgressMeter
-                    :value="percentOf(row.sent_count, row.recipients_count)"
+                    :value="
+                        percentOf(
+                            row.sent_count + row.unconfirmed_count,
+                            row.recipients_count,
+                        )
+                    "
                     :failed-value="
                         percentOf(row.failed_count, row.recipients_count)
                     "
@@ -134,8 +139,15 @@ const { contentKey, contentClass } = useContentEnter(
                 <span
                     class="mt-1 block text-[13px] font-medium text-muted-foreground"
                 >
-                    {{ row.sent_count + row.failed_count }} de
-                    {{ row.recipients_count }} mensagens
+                    {{
+                        row.sent_count +
+                        row.failed_count +
+                        row.unconfirmed_count
+                    }}
+                    de {{ row.recipients_count }} mensagens<template
+                        v-if="row.unconfirmed_count"
+                        >, {{ row.unconfirmed_count }} não confirmadas</template
+                    >
                 </span>
             </template>
             <template #cell-created_at="{ row }">

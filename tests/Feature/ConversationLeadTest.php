@@ -5,6 +5,7 @@ use App\Enums\LeadStatus;
 use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\LeadCadence;
+use App\Models\Message;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -90,6 +91,35 @@ describe('as a user', function () {
             ->and($conversation->fresh()->lead_id)->toBe($lead->id);
     });
 
+    test('a Lead created from a Conversation the other side wrote in starts in conversation, outside the Cadence', function () {
+        $conversation = Conversation::factory()->create(['phone' => '5582999999999']);
+        Message::factory()->create(['conversation_id' => $conversation->id]);
+
+        $this->post(route('conversations.lead.store', $conversation), ['company_name' => 'Padaria Central', 'phone' => '82999999999']);
+
+        expect(Lead::query()->sole()->status)->toBe(LeadStatus::CONVERSATION)
+            ->and(LeadCadence::query()->count())->toBe(0);
+    });
+
+    test('an automated greeting is not an answer', function () {
+        $conversation = Conversation::factory()->create(['phone' => '5582999999999']);
+        Message::factory()->create(['conversation_id' => $conversation->id, 'is_automated_greeting' => true]);
+
+        $this->post(route('conversations.lead.store', $conversation), ['company_name' => 'Padaria Central', 'phone' => '82999999999']);
+
+        expect(Lead::query()->sole()->status)->toBe(LeadStatus::NEW);
+    });
+
+    test('a reply later marked as an automated greeting takes the new Lead back to new', function () {
+        $conversation = Conversation::factory()->create(['phone' => '5582999999999']);
+        $message = Message::factory()->create(['conversation_id' => $conversation->id]);
+        $this->post(route('conversations.lead.store', $conversation), ['company_name' => 'Padaria Central', 'phone' => '82999999999']);
+
+        $this->put(route('conversations.messages.automated-greeting.update', [$conversation, $message]));
+
+        expect(Lead::query()->sole()->status)->toBe(LeadStatus::NEW);
+    });
+
     test('an invalid Lead leaves the Conversation without one', function () {
         $conversation = Conversation::factory()->create();
 
@@ -112,6 +142,23 @@ describe('as a user', function () {
         $this->assertDatabaseCount('leads', 1);
         expect($conversation->fresh()->lead_id)->toBe($lead->id);
     });
+
+    test('a number that already has a Lead links it instead of creating another', function (string $method, string $route) {
+        $conversation = Conversation::factory()->create(['phone' => '558188887777']);
+        $lead = Lead::factory()->create(['company_name' => 'Padaria Central', 'phone' => null]);
+        // Stored before Leads were linked on save.
+        Lead::query()->whereKey($lead->id)->update(['phone' => '(81) 98888-7777', 'normalized_phone' => '5581988887777']);
+
+        $this->{$method}(route($route, $conversation), ['company_name' => 'Outra'])
+            ->assertRedirect(route('conversations.show', $conversation))
+            ->assertInertiaFlash('toast', ['type' => 'info', 'message' => 'Este número já é do lead Padaria Central. A conversa foi vinculada a ele.']);
+
+        $this->assertDatabaseCount('leads', 1);
+        expect($conversation->fresh()->lead_id)->toBe($lead->id);
+    })->with([
+        'opening the form' => ['get', 'conversations.lead.create'],
+        'saving the form' => ['post', 'conversations.lead.store'],
+    ]);
 
     test('another user\'s Conversation is not found', function () {
         $conversation = Conversation::factory()->create(['user_id' => User::factory()->create()->id]);

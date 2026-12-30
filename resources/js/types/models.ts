@@ -94,7 +94,10 @@ export type CampaignStatus =
     'draft' | 'running' | 'completed' | 'partial' | 'failed';
 
 export type CampaignRecipientStatus =
-    'pending' | 'processing' | 'sent' | 'failed' | 'skipped';
+    'pending' | 'processing' | 'sent' | 'failed' | 'unconfirmed' | 'skipped';
+
+export type CampaignRecipientSkipReason =
+    'opt_out' | 'repeated_number' | 'phone_changed';
 
 export type Campaign = {
     id: number;
@@ -105,6 +108,7 @@ export type Campaign = {
     recipients_count: number;
     sent_count: number;
     failed_count: number;
+    unconfirmed_count: number;
     created_at: string;
     updated_at: string;
 };
@@ -120,9 +124,11 @@ export type PulseWppErrorCode =
     | 'WHATSAPP_NOT_CONNECTED'
     | 'WHATSAPP_AUTH_REQUIRED'
     | 'MESSAGE_SEND_FAILED'
+    | 'MESSAGE_SEND_UNCONFIRMED'
     | 'PROVIDER_UNAVAILABLE'
     | 'PROVIDER_UNREACHABLE'
     | 'NOT_GATEWAY_OWNER'
+    | 'SEND_INTERRUPTED'
     | 'INTERNAL_ERROR';
 
 export type CampaignRecipient = {
@@ -132,18 +138,21 @@ export type CampaignRecipient = {
     phone: string;
     status: CampaignRecipientStatus;
     error_code: PulseWppErrorCode | null;
+    skip_reason: CampaignRecipientSkipReason | null;
     rendered_content: string;
 };
 
 export type CampaignRecipientFilters = {
     search?: string;
-    status?: 'pending' | 'sent' | 'failed' | 'skipped' | '';
+    status?: 'pending' | 'sent' | 'failed' | 'unconfirmed' | 'skipped' | '';
 };
 
 export type CampaignProgress = {
     sent: number;
     failed: number;
+    unconfirmed: number;
     skipped: number;
+    repeated: number;
     pending: number;
     total: number;
     status: CampaignStatus;
@@ -246,7 +255,7 @@ export type MessageType = 'text' | 'audio' | 'image' | 'other';
 
 export type MessageAuthor = 'user' | 'agent' | 'campaign' | 'follow_up';
 
-export type MessageStatus = 'sent' | 'failed';
+export type MessageStatus = 'sent' | 'failed' | 'unconfirmed';
 
 export type Message = {
     id: number;
@@ -281,6 +290,8 @@ export type ConversationDetail = Omit<Conversation, 'lead'> & {
 
 export type ConversationListItem = Conversation & {
     latest_message: Message | null;
+    /** Only the Conversation list says it. */
+    is_unread?: boolean;
 };
 
 export type Suggestion = {
@@ -315,6 +326,7 @@ export type DueFollowUp = {
 export type FollowUpBatchProgress = {
     sent: number;
     failed: number;
+    unconfirmed: number;
     skipped: number;
     pending: number;
     total: number;
@@ -336,6 +348,7 @@ export type RunningSend = {
     campaign_name: string | null;
     sent: number;
     failed: number;
+    unconfirmed: number;
     pending: number;
     total: number;
 };

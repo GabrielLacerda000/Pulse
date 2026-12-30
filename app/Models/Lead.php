@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Actions\EndCadenceAction;
+use App\Actions\LinkLeadConversationsAction;
 use App\Actions\NormalizePhoneAction;
 use App\Enums\CadenceStatus;
 use App\Enums\LeadStatus;
@@ -36,8 +37,8 @@ class Lead extends Model
     use HasFactory;
 
     /**
-     * The model events below write the status history and end the Cadence, so
-     * the save and everything they write are committed together or not at all.
+     * The model events below write the status history, end the Cadence and link
+     * Conversations, so the save and everything they write are committed together or not at all.
      *
      * @param  array<string, mixed>  $options
      */
@@ -65,6 +66,8 @@ class Lead extends Model
         // The history starts with the status the Lead was created in.
         static::created(function (Lead $lead): void {
             $lead->recordStatusChange(null);
+
+            app(LinkLeadConversationsAction::class)->execute($lead);
         });
 
         // Here so that every way of moving a Lead through the pipeline counts.
@@ -81,6 +84,10 @@ class Lead extends Model
         });
 
         static::updated(function (Lead $lead): void {
+            if ($lead->wasChanged('phone')) {
+                app(LinkLeadConversationsAction::class)->execute($lead);
+            }
+
             if (! $lead->wasChanged('status')) {
                 return;
             }

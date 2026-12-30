@@ -15,6 +15,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
+use Throwable;
 
 final class PulseWppClient
 {
@@ -104,18 +105,29 @@ final class PulseWppClient
     /**
      * Must run as the User sending.
      *
+     * @param  string|null  $messageId  The WhatsApp id the message is to get, so
+     *                                  its report can be matched (ADR 0011).
+     *
      * @throws PulseWppException
      */
-    public function sendMessage(string $phone, string $message): SendMessageResultData
+    public function sendMessage(string $phone, string $message, ?string $messageId = null): SendMessageResultData
     {
         if (! $this->ownsConnection((int) Auth::id())) {
             throw new PulseWppException(PulseWppErrorCode::NOT_GATEWAY_OWNER, self::NOT_OWNER_MESSAGE);
         }
 
-        return SendMessageResultData::from($this->post('/messages', [
+        $response = $this->post('/messages', [
             'phone' => $phone,
             'message' => $message,
-        ])->json());
+            ...($messageId === null ? [] : ['messageId' => $messageId]),
+        ]);
+
+        try {
+            return SendMessageResultData::from($response->json());
+        } catch (Throwable) {
+            // The gateway accepted the request, so the message may have gone out.
+            throw new PulseWppException(PulseWppErrorCode::INTERNAL_ERROR, 'Resposta inesperada do servidor do WhatsApp.', isOutcomeUnknown: true);
+        }
     }
 
     private function get(string $endpoint): Response
@@ -171,8 +183,8 @@ final class PulseWppClient
     {
         try {
             return $request();
-        } catch (ConnectionException) {
-            throw PulseWppException::unreachable();
+        } catch (ConnectionException $exception) {
+            throw PulseWppException::unreachable($exception);
         }
     }
 

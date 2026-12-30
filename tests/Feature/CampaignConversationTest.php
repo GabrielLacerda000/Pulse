@@ -6,7 +6,6 @@ use App\Enums\CampaignStatus;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageDirection;
 use App\Enums\MessageStatus;
-use App\Enums\PulseWppErrorCode;
 use App\Jobs\SendCampaignRecipientJob;
 use App\Models\Campaign;
 use App\Models\CampaignMessage;
@@ -15,7 +14,6 @@ use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\Message;
 use App\Models\User;
-use App\Services\PulseWppClient;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -33,6 +31,8 @@ function campaignRecipientFor(?Lead $lead, string $phone = '5582999998888'): Cam
 {
     $campaign = Campaign::factory()->create(['status' => CampaignStatus::RUNNING]);
     CampaignMessage::factory()->create(['campaign_id' => $campaign->id, 'content' => 'Olá {nome}!']);
+    // A recipient is snapshotted with its Lead's number.
+    $lead?->update(['phone' => '+'.$phone]);
 
     return CampaignRecipient::factory()->create([
         'campaign_id' => $campaign->id,
@@ -44,7 +44,7 @@ function campaignRecipientFor(?Lead $lead, string $phone = '5582999998888'): Cam
 
 function runCampaignJob(CampaignRecipient $recipient): void
 {
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 }
 
 test('a Campaign send is recorded in the Conversation with Campaign as author', function () {
@@ -63,7 +63,7 @@ test('a Campaign send is recorded in the Conversation with Campaign as author', 
         ->and($message->direction)->toBe(MessageDirection::OUTBOUND)
         ->and($message->author)->toBe(MessageAuthor::CAMPAIGN)
         ->and($message->status)->toBe(MessageStatus::SENT)
-        ->and($message->whatsapp_message_id)->toBe('3EB0CAMPAIGN');
+        ->and($message->whatsapp_message_id)->toStartWith('3EB0');
 });
 
 test('a Campaign send joins the existing Conversation with the number', function () {
@@ -105,7 +105,7 @@ test('a rejected Campaign send shows as failed in an existing Conversation', fun
         ->and($lead->fresh()->status)->toBe($lead->status);
 })->with(['MESSAGE_SEND_FAILED', 'WHATSAPP_AUTH_REQUIRED']);
 
-test('a Campaign job that dies mid-send shows as failed in an existing Conversation', function () {
+test('a Campaign job that dies mid-send shows as unconfirmed in the Conversation', function () {
     Queue::fake();
     Http::fake(['pulse-wpp.test/messages' => fn () => throw new RuntimeException('timeout')]);
     $conversation = Conversation::factory()->create(['phone' => '5582999998888']);
@@ -116,29 +116,31 @@ test('a Campaign job that dies mid-send shows as failed in an existing Conversat
 
     $message = $conversation->messages()->sole();
 
-    expect($message->status)->toBe(MessageStatus::FAILED)
-        ->and($message->error_code)->toBe(PulseWppErrorCode::INTERNAL_ERROR)
+    expect($message->status)->toBe(MessageStatus::UNCONFIRMED)
+        ->and($message->error_code)->toBeNull()
         ->and($message->content)->toBe('Olá Padaria Central!');
 });
 
-test('a history write that fails does not stop the campaign chain nor log the message', function () {
+test('a message that cannot be recorded is not sent, nor logged, and the chain goes on', function () {
     Queue::fake();
     Http::fake(['pulse-wpp.test/messages' => Http::response(['success' => true, 'messageId' => '3EB0CAMPAIGN'])]);
     $recipient = campaignRecipientFor(Lead::factory()->create(['company_name' => 'Segredo']));
     $next = CampaignRecipient::factory()->create(['campaign_id' => $recipient->campaign_id]);
 
     Message::creating(function (): void {
-        throw new QueryException('sqlite', 'insert into "messages" ...', ['Olá Segredo!'], new PDOException('database is locked'));
+        throw new QueryException('sqlite', 'insert into "messages" ...', ['Olá Segredo!'], new PDOException('disk I/O error'));
     });
 
     runCampaignJob($recipient);
 
     Message::flushEventListeners();
 
-    expect($recipient->fresh()->status)->toBe(CampaignRecipientStatus::SENT);
+    Http::assertNothingSent();
+    expect($recipient->fresh()->status)->toBe(CampaignRecipientStatus::FAILED)
+        ->and(Conversation::count())->toBe(0);
     Queue::assertPushed(SendCampaignRecipientJob::class, fn ($job) => $job->recipient->is($next));
     $this->channel->shouldHaveReceived('error')->once()->withArgs(
-        fn (string $event, array $context) => $event === 'campaign.recipient.conversation_write_failed'
+        fn (string $event, array $context) => $event === 'campaign.recipient.record_failed'
             && $context['campaign_recipient_id'] === $recipient->id
             && ! isset($context['exception'])
             && ! str_contains((string) json_encode($context), 'Segredo')

@@ -534,3 +534,22 @@ describe('as an authenticated user', function () {
         expect($lead->user_id)->toBe(auth()->id());
     });
 });
+
+test('a website typed without a scheme is saved with https', function () {
+    $user = User::factory()->create();
+    $lead = Lead::factory()->create(['user_id' => $user->id, 'website' => 'exemplo.com.br']);
+
+    $this->actingAs($user)
+        ->put(route('leads.update', $lead), ['company_name' => $lead->company_name, 'website' => 'www.exemplo.com.br/contato'])
+        ->assertSessionHasNoErrors();
+
+    expect($lead->fresh()->website)->toBe('https://www.exemplo.com.br/contato');
+});
+
+test('a website that is not an address is still refused', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post(route('leads.store'), ['company_name' => 'Empresa', 'website' => 'não tem'])
+        ->assertSessionHasErrors('website');
+});
