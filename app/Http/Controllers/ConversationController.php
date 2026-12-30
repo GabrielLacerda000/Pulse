@@ -18,7 +18,7 @@ class ConversationController extends Controller
 
     /**
      * Display the Conversations, latest activity first, or only those that need
-     * the User.
+     * the User or are unread.
      */
     public function index(Request $request): Response
     {
@@ -34,6 +34,9 @@ class ConversationController extends Controller
     public function show(Request $request, Conversation $conversation, ResolveAgentWaitAction $resolveAgentWait): Response
     {
         $this->authorize('view', $conversation);
+
+        // On every load, so one open on screen stays read while it polls.
+        $conversation->markAsRead();
 
         $setting = $request->user()->agentSetting()->firstOrNew();
 
@@ -61,20 +64,24 @@ class ConversationController extends Controller
     /**
      * The Conversation list, shown on its own and beside an open Conversation.
      *
-     * @return array{conversations: Closure, filters: array{attention: bool}}
+     * @return array{conversations: Closure, unreadCount: Closure, filters: array{attention: bool, unread: bool}}
      */
     private function listProps(Request $request): array
     {
         $onlyAttention = $request->boolean('attention');
+        $onlyUnread = $request->boolean('unread');
 
         return [
             'conversations' => fn () => Conversation::query()
                 ->when($onlyAttention, fn (Builder $query) => $query->needingAttention())
+                ->when($onlyUnread, fn (Builder $query) => $query->whereHas('unreadReplies'))
                 ->with(['lead:id,company_name', 'latestMessage', 'attentionRequest'])
+                ->withExists('unreadReplies as is_unread')
                 ->latest('last_message_at')
                 ->latest('id')
                 ->paginate(15),
-            'filters' => ['attention' => $onlyAttention],
+            'unreadCount' => fn () => Conversation::query()->whereHas('unreadReplies')->count(),
+            'filters' => ['attention' => $onlyAttention, 'unread' => $onlyUnread],
         ];
     }
 }

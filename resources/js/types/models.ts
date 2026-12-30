@@ -281,6 +281,8 @@ export type ConversationDetail = Omit<Conversation, 'lead'> & {
 
 export type ConversationListItem = Conversation & {
     latest_message: Message | null;
+    /** Only the Conversation list says it. */
+    is_unread?: boolean;
 };
 
 export type Suggestion = {
