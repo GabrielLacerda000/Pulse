@@ -31,7 +31,7 @@ final class ListStalledConversationsAction
             ->whereHas('replies')
             // A rejected send never reached the Lead, so it is not activity.
             ->whereDoesntHave('messages', fn (Builder $query) => $query
-                ->where('status', MessageStatus::SENT)
+                ->whereIn('status', MessageStatus::countingAsSent())
                 ->where('sent_at', '>', $cutoff))
             ->with(['lead:id,company_name', 'latestMessage'])
             ->oldest('last_message_at')

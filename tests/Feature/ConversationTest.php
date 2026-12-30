@@ -75,6 +75,39 @@ describe('as a user', function () {
             ->where('filters.attention', true));
     });
 
+    test('a page past the last shows the last one, so the filter is not empty while a Conversation waits', function () {
+        $open = Conversation::factory()->create();
+        $waiting = Conversation::factory()->create([
+            'attention_requested_at' => now(),
+            'attention_reason' => 'quer remarcar',
+        ]);
+
+        $pages = [
+            route('conversations.index', ['attention' => 1, 'page' => 2]),
+            route('conversations.show', [$open, 'attention' => 1, 'page' => 2]),
+        ];
+
+        foreach ($pages as $url) {
+            $this->get($url)->assertInertia(fn (Assert $page) => $page
+                ->has('conversations.data', 1)
+                ->where('conversations.data.0.id', $waiting->id)
+                ->where('conversations.current_page', 1));
+        }
+    });
+
+    test('a page past the last of the unread filter shows the last one', function () {
+        Conversation::factory()->create();
+        $unread = Conversation::factory()->create();
+        Message::factory()->for($unread)->create(['direction' => MessageDirection::INBOUND]);
+
+        $this->get(route('conversations.index', ['unread' => 1, 'page' => 2]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('conversations.data', 1)
+                ->where('conversations.data.0.id', $unread->id)
+                ->where('conversations.data.0.is_unread', true)
+                ->where('conversations.current_page', 1));
+    });
+
     test('a long history opens on its latest messages and pages back to the older ones', function () {
         $conversation = Conversation::factory()->create();
 

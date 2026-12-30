@@ -7,8 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
- * One page of a dashboard list. Each list has its own page name, so turning one
- * leaves the others where they are.
+ * One page of a list that empties as the User works through it. Each dashboard
+ * list has its own page name, so turning one leaves the others where they are.
  */
 final class PaginateDashboardListAction
 {
@@ -23,14 +23,14 @@ final class PaginateDashboardListAction
      * @param  Builder<TModel>  $query
      * @return LengthAwarePaginator<int, TModel>
      */
-    public function execute(Builder $query, string $pageName): LengthAwarePaginator
+    public function execute(Builder $query, string $pageName = 'page', int $perPage = self::PER_PAGE): LengthAwarePaginator
     {
-        $page = $query->clone()->paginate(self::PER_PAGE, pageName: $pageName);
+        $page = $query->clone()->paginate($perPage, pageName: $pageName);
 
         if ($page->isNotEmpty() || $page->currentPage() === 1) {
             return $page;
         }
 
-        return $query->paginate(self::PER_PAGE, pageName: $pageName, page: $page->lastPage());
+        return $query->paginate($perPage, pageName: $pageName, page: $page->lastPage());
     }
 }

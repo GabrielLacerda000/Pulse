@@ -93,7 +93,18 @@ class Message extends Model
     }
 
     /**
-     * Outbound messages that reached the other side and were not the Agent's.
+     * Sent, or unconfirmed: what every automatic rule treats as sent.
+     *
+     * @param  Builder<Message>  $query
+     */
+    #[Scope]
+    protected function countedAsSent(Builder $query): void
+    {
+        $query->whereIn($query->qualifyColumn('status'), MessageStatus::countingAsSent());
+    }
+
+    /**
+     * Outbound messages that count as sent and were not the Agent's.
      *
      * @param  Builder<Message>  $query
      */
@@ -101,7 +112,7 @@ class Message extends Model
     protected function sentByOthersThanTheAgent(Builder $query): void
     {
         $query->where('direction', MessageDirection::OUTBOUND)
-            ->where('status', MessageStatus::SENT)
+            ->countedAsSent()
             ->where(fn (Builder $query) => $query
                 ->whereNull('author')
                 ->orWhere('author', '!=', MessageAuthor::AGENT));

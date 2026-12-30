@@ -4,7 +4,6 @@ namespace App\Actions;
 
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\MessageDirection;
-use App\Enums\MessageStatus;
 use App\Models\CampaignRecipient;
 use App\Models\Lead;
 use App\Models\Message;
@@ -25,7 +24,7 @@ final class LeadContactHistoryAction
     {
         $messages = Message::query()
             ->where('direction', MessageDirection::OUTBOUND)
-            ->where('status', MessageStatus::SENT)
+            ->countedAsSent()
             // A message typed on the phone names no Lead, only its Conversation does.
             ->where(fn (Builder $query) => $query
                 ->where('lead_id', $lead->id)

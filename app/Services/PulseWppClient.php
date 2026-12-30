@@ -104,9 +104,12 @@ final class PulseWppClient
     /**
      * Must run as the User sending.
      *
+     * @param  string|null  $messageId  The WhatsApp id the message is to get, so
+     *                                  its report can be matched (ADR 0011).
+     *
      * @throws PulseWppException
      */
-    public function sendMessage(string $phone, string $message): SendMessageResultData
+    public function sendMessage(string $phone, string $message, ?string $messageId = null): SendMessageResultData
     {
         if (! $this->ownsConnection((int) Auth::id())) {
             throw new PulseWppException(PulseWppErrorCode::NOT_GATEWAY_OWNER, self::NOT_OWNER_MESSAGE);
@@ -115,6 +118,7 @@ final class PulseWppClient
         return SendMessageResultData::from($this->post('/messages', [
             'phone' => $phone,
             'message' => $message,
+            ...($messageId === null ? [] : ['messageId' => $messageId]),
         ])->json());
     }
 
@@ -171,8 +175,8 @@ final class PulseWppClient
     {
         try {
             return $request();
-        } catch (ConnectionException) {
-            throw PulseWppException::unreachable();
+        } catch (ConnectionException $exception) {
+            throw PulseWppException::unreachable($exception);
         }
     }
 

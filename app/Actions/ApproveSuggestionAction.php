@@ -14,7 +14,8 @@ use App\Models\Suggestion;
 /**
  * Sends a draft the User approved, edited or not. It stays the Agent's message:
  * one authored by the User would make the Conversation manual. A draft whose
- * send fails comes back, so the text is not lost.
+ * send fails comes back, so the text is not lost;
+ * one whose send is unconfirmed does not, so it is not sent twice.
  */
 final class ApproveSuggestionAction
 {
@@ -39,7 +40,7 @@ final class ApproveSuggestionAction
         $message = $this->sendMessage->execute($conversation, $content, MessageAuthor::AGENT);
 
         // So the Lead is not confirmed to twice.
-        if ($suggestion->is_opt_out_confirmation && $message->status === MessageStatus::SENT) {
+        if ($suggestion->is_opt_out_confirmation && $message->status->countsAsSent()) {
             OptOut::query()
                 ->forPhones($conversation->user_id, $conversation->phone)
                 ->update(['confirmed_at' => now()]);

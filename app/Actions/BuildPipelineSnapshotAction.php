@@ -4,7 +4,6 @@ namespace App\Actions;
 
 use App\Data\PipelineCardData;
 use App\Enums\LeadStatus;
-use App\Enums\MessageStatus;
 use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\Message;
@@ -71,7 +70,7 @@ final class BuildPipelineSnapshotAction
                 ->orWhere(fn (Builder $query) => $query
                     ->whereNull('messages.lead_id')
                     ->whereIn('messages.conversation_id', Conversation::query()->whereIn('lead_id', $leadIds)->select('id'))))
-            ->where('messages.status', MessageStatus::SENT)
+            ->countedAsSent()
             ->where('messages.is_automated_greeting', false)
             ->toBase()
             ->selectRaw("messages.id, {$lead} as card_lead_id, row_number() over (partition by {$lead} order by messages.sent_at desc, messages.id desc) as position");
