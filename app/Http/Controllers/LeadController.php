@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\CreateLeadAction;
 use App\Actions\DescribeLeadCadenceAction;
 use App\Actions\RenderMessageTemplateAction;
+use App\Actions\UpdateLeadAction;
 use App\Actions\UpdateLeadStatusAction;
 use App\Data\LeadData;
 use App\Enums\LeadStatus;
@@ -94,11 +95,15 @@ class LeadController extends Controller
     /**
      * Update the specified lead in storage.
      */
-    public function update(UpdateLeadRequest $request, Lead $lead): RedirectResponse
+    public function update(UpdateLeadRequest $request, Lead $lead, UpdateLeadAction $action): RedirectResponse
     {
         $this->authorize('update', $lead);
 
-        $lead->update($request->validated());
+        $action->execute(
+            $lead,
+            $request->safe()->except('phone_correction'),
+            $request->boolean('phone_correction', true),
+        );
 
         return to_route('leads.show', $lead);
     }
