@@ -96,6 +96,8 @@ export type CampaignStatus =
 export type CampaignRecipientStatus =
     'pending' | 'processing' | 'sent' | 'failed' | 'skipped';
 
+export type CampaignRecipientSkipReason = 'opt_out' | 'repeated_number';
+
 export type Campaign = {
     id: number;
     name: string;
@@ -133,6 +135,7 @@ export type CampaignRecipient = {
     phone: string;
     status: CampaignRecipientStatus;
     error_code: PulseWppErrorCode | null;
+    skip_reason: CampaignRecipientSkipReason | null;
     rendered_content: string;
 };
 
@@ -145,6 +148,7 @@ export type CampaignProgress = {
     sent: number;
     failed: number;
     skipped: number;
+    repeated: number;
     pending: number;
     total: number;
     status: CampaignStatus;
