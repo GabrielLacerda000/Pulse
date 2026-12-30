@@ -34,7 +34,7 @@ function remove() {
     >
         <template #trigger>
             <IconButton label="Excluir">
-                <Trash2 class="size-5 text-destructive" />
+                <Trash2 class="size-5 text-danger" />
             </IconButton>
         </template>
         Tem certeza que deseja excluir

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Pencil, Plus } from '@lucide/vue';
+import { MessageSquareText, Pencil, Plus } from '@lucide/vue';
 import type { DataTableColumn } from '@/components/DataTable.vue';
 import DataTable from '@/components/DataTable.vue';
 import IconButton from '@/components/IconButton.vue';
@@ -26,9 +26,9 @@ defineOptions({
 });
 
 const columns: DataTableColumn[] = [
-    { key: 'name', label: 'Nome', class: 'w-56 font-semibold' },
-    { key: 'content', label: 'Mensagem', class: 'max-w-md' },
-    { key: 'actions', label: 'Ações', srOnlyLabel: true, class: 'w-28' },
+    { key: 'name', label: 'Nome do modelo', class: 'w-64 min-w-56 pl-5' },
+    { key: 'content', label: 'Prévia da mensagem', class: 'min-w-72' },
+    { key: 'actions', label: 'Ações', class: 'w-32 pr-5 text-right' },
 ];
 
 function goToPage(page: number) {
@@ -62,14 +62,29 @@ function goToPage(page: number) {
             :columns="columns"
             :rows="props.messageTemplates.data"
             row-key="id"
+            :row-class="() => 'h-[76px]'"
         >
+            <template #cell-name="{ row }">
+                <div class="flex items-center gap-3">
+                    <span
+                        class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent text-action-text"
+                    >
+                        <MessageSquareText class="size-4" aria-hidden="true" />
+                    </span>
+                    <span class="font-semibold wrap-anywhere">
+                        {{ row.name }}
+                    </span>
+                </div>
+            </template>
             <template #cell-content="{ row }">
-                <p class="line-clamp-2 text-muted-foreground">
+                <p
+                    class="line-clamp-2 text-[13px] leading-5 wrap-anywhere text-muted-foreground"
+                >
                     {{ row.content }}
                 </p>
             </template>
             <template #cell-actions="{ row }">
-                <div class="flex items-center justify-end gap-1">
+                <div class="flex items-center justify-end gap-2">
                     <IconButton label="Editar" as-child>
                         <Link :href="edit(row.id)">
                             <Pencil class="size-5" />
@@ -83,19 +98,24 @@ function goToPage(page: number) {
                     Nenhum modelo de mensagem cadastrado.
                 </p>
             </template>
+            <template #footer>
+                <div class="flex min-h-8 items-center justify-between gap-4">
+                    <p class="text-xs text-muted-foreground">
+                        {{ props.messageTemplates.total }}
+                        {{
+                            props.messageTemplates.total === 1
+                                ? 'modelo'
+                                : 'modelos'
+                        }}
+                    </p>
+                    <LeadsPagination
+                        class="grow"
+                        :current-page="props.messageTemplates.current_page"
+                        :last-page="props.messageTemplates.last_page"
+                        @change="goToPage"
+                    />
+                </div>
+            </template>
         </DataTable>
-
-        <div class="flex items-center justify-between gap-4">
-            <p class="text-sm text-muted-foreground">
-                {{ props.messageTemplates.total }}
-                {{ props.messageTemplates.total === 1 ? 'modelo' : 'modelos' }}
-            </p>
-            <LeadsPagination
-                class="grow"
-                :current-page="props.messageTemplates.current_page"
-                :last-page="props.messageTemplates.last_page"
-                @change="goToPage"
-            />
-        </div>
     </PageFrame>
 </template>
