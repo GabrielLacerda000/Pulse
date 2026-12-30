@@ -3,6 +3,7 @@
 use App\Actions\ImportLeadsAction;
 use App\Actions\ParseLeadImportAction;
 use App\Enums\LeadStatus;
+use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -212,6 +213,18 @@ describe('as an authenticated user', function () {
         expect($lead->status)->toBe(LeadStatus::NEW);
         expect($lead->city)->toBe('Recife');
         expect($lead->score)->toBe(80);
+    });
+
+    test('importing a spreadsheet links the Conversations of the imported Leads', function () {
+        $conversation = Conversation::factory()->create(['phone' => '558199990000']);
+        $file = fakeLeadsSpreadsheet([
+            ['Clínica Nova', 'Clínica odontológica', '81999990000', 'nova@exemplo.com', 'nova.com.br', 'Sim', '@nova', 'Não', 'Recife', 'PE', 'Novo', 'Com site', '80', '4.5', '20', 'google_maps', 'https://maps.example/nova', '2026-01-10'],
+        ]);
+
+        $this->post(route('leads.import.preview'), ['file' => $file]);
+        $this->post(route('leads.import.store'));
+
+        expect($conversation->fresh()->lead_id)->toBe(Lead::query()->sole()->id);
     });
 
     test('re-importing a row for a lead with an advanced status preserves that status', function () {
