@@ -5,8 +5,7 @@ namespace App\Jobs;
 use App\Actions\AdvanceCadenceAction;
 use App\Actions\ApplySentMessageAction;
 use App\Actions\DeliverSendAttemptAction;
-use App\Actions\FindOrCreateConversationAction;
-use App\Actions\RecordSendAttemptAction;
+use App\Actions\RecordSendAttemptToNumberAction;
 use App\Actions\RemoveConversationOpenedForFailedSendAction;
 use App\Concerns\LogsStructuredEvents;
 use App\Concerns\RetriesOnDatabaseLock;
@@ -16,7 +15,6 @@ use App\Enums\FollowUpStatus;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageStatus;
 use App\Enums\PulseWppErrorCode;
-use App\Models\Conversation;
 use App\Models\FollowUp;
 use App\Models\FollowUpBatch;
 use App\Models\FollowUpSetting;
@@ -116,7 +114,18 @@ final class SendFollowUpJob implements ShouldQueue
             return;
         }
 
-        [$conversation, $message] = $this->recordAttempt($lead);
+        try {
+            [$conversation, $message] = app(RecordSendAttemptToNumberAction::class)
+                ->execute($this->followUp, $this->followUp->content, MessageAuthor::FOLLOW_UP, $lead);
+        } catch (Throwable $exception) {
+            // The exception itself is not logged: it carries the message content.
+            $this->logEvent('follow_up.record_failed', [...$this->logContext(), 'exception_class' => $exception::class], 'error');
+            $this->recordFailure(null, PulseWppErrorCode::INTERNAL_ERROR);
+            $this->dispatchNextOrFinalize();
+
+            return;
+        }
+
         $message = app(DeliverSendAttemptAction::class)->execute($conversation, $message);
 
         if ($message->status === MessageStatus::FAILED) {
@@ -127,24 +136,6 @@ final class SendFollowUpJob implements ShouldQueue
 
         $this->settleAsCountingAsSent($lead, $message, now()->toImmutable());
         $this->dispatchNextOrFinalize();
-    }
-
-    /**
-     * All or nothing: a Follow-up is linked to its message exactly when the
-     * gateway may be called for it.
-     *
-     * @return array{Conversation, Message}
-     */
-    private function recordAttempt(Lead $lead): array
-    {
-        return $this->retryOnDatabaseLock(fn (): array => DB::transaction(function () use ($lead): array {
-            $conversation = app(FindOrCreateConversationAction::class)->execute($this->followUp->phone);
-            $message = app(RecordSendAttemptAction::class)->execute($conversation, $this->followUp->content, MessageAuthor::FOLLOW_UP, $lead);
-
-            FollowUp::query()->whereKey($this->followUp->id)->update(['message_id' => $message->id]);
-
-            return [$conversation, $message];
-        }));
     }
 
     /**

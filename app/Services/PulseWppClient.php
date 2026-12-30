@@ -15,6 +15,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
+use Throwable;
 
 final class PulseWppClient
 {
@@ -115,11 +116,18 @@ final class PulseWppClient
             throw new PulseWppException(PulseWppErrorCode::NOT_GATEWAY_OWNER, self::NOT_OWNER_MESSAGE);
         }
 
-        return SendMessageResultData::from($this->post('/messages', [
+        $response = $this->post('/messages', [
             'phone' => $phone,
             'message' => $message,
             ...($messageId === null ? [] : ['messageId' => $messageId]),
-        ])->json());
+        ]);
+
+        try {
+            return SendMessageResultData::from($response->json());
+        } catch (Throwable) {
+            // The gateway accepted the request, so the message may have gone out.
+            throw new PulseWppException(PulseWppErrorCode::INTERNAL_ERROR, 'Resposta inesperada do servidor do WhatsApp.', isOutcomeUnknown: true);
+        }
     }
 
     private function get(string $endpoint): Response

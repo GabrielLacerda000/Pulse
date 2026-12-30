@@ -11,7 +11,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
  */
 final class ListConversationsNeedingAttentionAction
 {
-    public function __construct(private readonly PaginateDashboardListAction $paginate) {}
+    public function __construct(private readonly PaginateListAction $paginate) {}
 
     /**
      * @return LengthAwarePaginator<int, Conversation>

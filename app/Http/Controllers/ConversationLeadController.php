@@ -67,7 +67,7 @@ class ConversationLeadController extends Controller
 
         $conversation->update(['lead_id' => $lead->id]);
 
-        Inertia::flash('toast', ['type' => 'info', 'message' => __('Este número já é o contato :name. A conversa foi vinculada a ele.', ['name' => $lead->company_name])]);
+        Inertia::flash('toast', ['type' => 'info', 'message' => __('Este número já é do lead :name. A conversa foi vinculada a ele.', ['name' => $lead->company_name])]);
 
         return true;
     }

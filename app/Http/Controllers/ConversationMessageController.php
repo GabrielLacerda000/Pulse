@@ -31,11 +31,19 @@ class ConversationMessageController extends Controller
             return back();
         }
 
+        $latestMessageId = (int) $conversation->messages()->max('id');
+
         try {
             $message = $action->execute($conversation, $request->string('content')->toString(), MessageAuthor::USER);
         } catch (Throwable $exception) {
-            // The action only throws before calling the gateway, so it may be tried again.
-            if ($submission !== null) {
+            // With a reply recorded the gateway may have been called, so the
+            // identifier is kept: only what certainly was not sent is tried again.
+            $isRecorded = $conversation->messages()
+                ->where('author', MessageAuthor::USER)
+                ->where('id', '>', $latestMessageId)
+                ->exists();
+
+            if ($submission !== null && ! $isRecorded) {
                 Cache::forget($submission);
             }
 

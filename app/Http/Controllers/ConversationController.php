@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\PaginateDashboardListAction;
+use App\Actions\PaginateListAction;
 use App\Actions\ResolveAgentWaitAction;
 use App\Models\Conversation;
 use App\Models\OptOut;
@@ -23,7 +23,7 @@ class ConversationController extends Controller
      * Display the Conversations, latest activity first, or only those that need
      * the User or are unread.
      */
-    public function index(Request $request, PaginateDashboardListAction $paginate): Response
+    public function index(Request $request, PaginateListAction $paginate): Response
     {
         $this->authorize('viewAny', Conversation::class);
 
@@ -38,7 +38,7 @@ class ConversationController extends Controller
         Request $request,
         Conversation $conversation,
         ResolveAgentWaitAction $resolveAgentWait,
-        PaginateDashboardListAction $paginate,
+        PaginateListAction $paginate,
     ): Response {
         $this->authorize('view', $conversation);
 
@@ -73,7 +73,7 @@ class ConversationController extends Controller
      *
      * @return array{conversations: Closure, unreadCount: Closure, filters: array{attention: bool, unread: bool}}
      */
-    private function listProps(Request $request, PaginateDashboardListAction $paginate): array
+    private function listProps(Request $request, PaginateListAction $paginate): array
     {
         $onlyAttention = $request->boolean('attention');
         $onlyUnread = $request->boolean('unread');

@@ -42,7 +42,7 @@ final class ConfirmSentMessageAction
 
             CampaignRecipient::query()
                 ->where('message_id', $message->id)
-                ->where('status', CampaignRecipientStatus::UNCONFIRMED)
+                ->reportedSent()
                 ->update(['status' => CampaignRecipientStatus::SENT]);
             FollowUp::query()->where('message_id', $message->id)->reportedSent()->update(['status' => FollowUpStatus::SENT]);
 

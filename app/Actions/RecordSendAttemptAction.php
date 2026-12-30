@@ -53,6 +53,10 @@ final class RecordSendAttemptAction
                 $conversation->update(['lead_id' => $data->lead_id]);
             }
 
+            if ($conversation->wasRecentlyCreated) {
+                $conversation->update(['opened_by_message_id' => $message->id]);
+            }
+
             return $message;
         }));
     }

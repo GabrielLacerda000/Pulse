@@ -83,6 +83,7 @@ test('a send of unknown outcome leaves the message unconfirmed', function (Closu
     'timeout' => [connectionError('cURL error 28: Operation timed out after 30001 milliseconds')],
     'connect timeout' => [connectionError('cURL error 28: Connection timed out after 10001 milliseconds')],
     'dropped connection' => [connectionError('cURL error 52: Empty reply from server')],
+    'a 2xx that is not the expected answer' => [fn () => Http::response('<h1>It works</h1>', 200)],
 ]);
 
 test('a send that certainly did not happen is failed', function (Closure $gateway) {
@@ -219,4 +220,50 @@ test('an unconfirmed message counts as sent on the dashboard', function () {
     $this->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
         ->has('stalledConversations.data', 0)
         ->where('recentActivity', fn ($activity) => collect($activity)->contains('type', 'message_sent')));
+});
+
+/**
+ * The request dies while the gateway is being called: nothing after the call
+ * runs. The worker then gets to whatever was queued before it.
+ */
+function replyDyingMidSend(Closure $gateway): Lead
+{
+    config(['queue.default' => 'database']);
+    Http::fake(['pulse-wpp.test/messages' => $gateway]);
+    $lead = Lead::factory()->create(['status' => LeadStatus::NEW]);
+    $conversation = Conversation::factory()->create(['lead_id' => $lead->id]);
+
+    test()->post(route('conversations.messages.store', $conversation), ['content' => 'Bom dia!']);
+
+    return $lead;
+}
+
+test('a reply whose request died while sending still counts as sent for the Lead', function () {
+    $lead = replyDyingMidSend(fn () => throw new RuntimeException('killed'));
+
+    $this->travel(10)->minutes();
+    $this->artisan('queue:work', ['--stop-when-empty' => true, '--memory' => 1024])->assertSuccessful();
+    $this->actingAs(User::query()->sole());
+
+    expect($lead->fresh()->status)->toBe(LeadStatus::CONTACTED)
+        ->and(LeadCadence::query()->where('lead_id', $lead->id)->value('first_contact_at'))->not->toBeNull();
+});
+
+test('nothing is applied to the Lead while the send may still be under way', function () {
+    $lead = replyDyingMidSend(fn () => throw new RuntimeException('killed'));
+
+    $this->artisan('queue:work', ['--stop-when-empty' => true, '--memory' => 1024])->assertSuccessful();
+    $this->actingAs(User::query()->sole());
+
+    expect($lead->fresh()->status)->toBe(LeadStatus::NEW);
+});
+
+test('a reply that certainly failed is never applied to the Lead', function () {
+    $lead = replyDyingMidSend(gatewayError('MESSAGE_SEND_FAILED', 502));
+
+    $this->travel(10)->minutes();
+    $this->artisan('queue:work', ['--stop-when-empty' => true, '--memory' => 1024])->assertSuccessful();
+    $this->actingAs(User::query()->sole());
+
+    expect($lead->fresh()->status)->toBe(LeadStatus::NEW);
 });

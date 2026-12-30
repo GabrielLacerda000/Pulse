@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\Auth;
  * @property int|null $attention_message_id
  * @property LeadStatus|null $lead_status_before_reply
  * @property int|null $read_message_id
+ * @property int|null $opened_by_message_id The send attempt it was opened for, if it was.
  */
 #[ScopedBy([ConversationOwnerScope::class])]
 class Conversation extends Model
@@ -63,6 +64,7 @@ class Conversation extends Model
         'attention_message_id',
         'lead_status_before_reply',
         'read_message_id',
+        'opened_by_message_id',
     ];
 
     /**
@@ -74,6 +76,7 @@ class Conversation extends Model
         'attention_reason',
         'attention_message_id',
         'read_message_id',
+        'opened_by_message_id',
     ];
 
     protected function casts(): array
@@ -83,6 +86,7 @@ class Conversation extends Model
             'response_mode' => ResponseMode::class,
             'attention_requested_at' => 'datetime',
             'lead_status_before_reply' => LeadStatus::class,
+            'opened_by_message_id' => 'integer',
         ];
     }
 

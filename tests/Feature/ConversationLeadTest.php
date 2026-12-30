@@ -151,7 +151,7 @@ describe('as a user', function () {
 
         $this->{$method}(route($route, $conversation), ['company_name' => 'Outra'])
             ->assertRedirect(route('conversations.show', $conversation))
-            ->assertInertiaFlash('toast', ['type' => 'info', 'message' => 'Este número já é o contato Padaria Central. A conversa foi vinculada a ele.']);
+            ->assertInertiaFlash('toast', ['type' => 'info', 'message' => 'Este número já é do lead Padaria Central. A conversa foi vinculada a ele.']);
 
         $this->assertDatabaseCount('leads', 1);
         expect($conversation->fresh()->lead_id)->toBe($lead->id);

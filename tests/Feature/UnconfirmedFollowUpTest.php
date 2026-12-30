@@ -15,8 +15,10 @@ use App\Models\LeadCadence;
 use App\Models\Message;
 use App\Models\User;
 use App\Services\PulseWppClient;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -229,4 +231,31 @@ test('a certain failure to a number without a Conversation leaves none', functio
     expect(FollowUp::query()->sole()->status)->toBe(FollowUpStatus::FAILED)
         ->and(Conversation::query()->count())->toBe(0)
         ->and(Message::query()->count())->toBe(0);
+});
+
+test('a certain failure keeps a Conversation that was there before, even an empty one', function () {
+    gatewaySending('MESSAGE_SEND_FAILED', 422);
+    $conversation = Conversation::factory()->create(['phone' => '5582999998888']);
+
+    startFollowUpBatch(leadDueForFollowUp());
+
+    expect(FollowUp::query()->sole()->status)->toBe(FollowUpStatus::FAILED)
+        ->and(Conversation::query()->sole()->is($conversation))->toBeTrue()
+        ->and(Message::query()->sole()->status)->toBe(MessageStatus::FAILED);
+});
+
+test('an attempt that cannot be recorded fails, sends nothing and logs no content', function () {
+    gatewaySending();
+    Message::creating(fn (Message $message) => throw new QueryException('sqlite', 'insert into "messages" ...', [$message->content], new PDOException('disk I/O error')));
+    $log = Log::spy();
+    $log->shouldReceive('channel')->andReturnSelf();
+
+    startFollowUpBatch(leadDueForFollowUp());
+
+    Http::assertSentCount(1); // The status check.
+    expect(FollowUp::query()->sole()->status)->toBe(FollowUpStatus::FAILED)
+        ->and(Conversation::query()->count())->toBe(0);
+    $log->shouldHaveReceived('error')->once()->withArgs(fn (string $event, array $context) => $event === 'follow_up.record_failed'
+        && ! isset($context['exception'])
+        && ! str_contains((string) json_encode($context), 'Padaria'));
 });

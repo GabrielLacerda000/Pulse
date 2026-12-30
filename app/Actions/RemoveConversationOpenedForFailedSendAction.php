@@ -7,9 +7,9 @@ use App\Models\Message;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Removes a Conversation that only holds an attempt that certainly failed, with
- * that message: it was opened for it. One with anything else is left alone.
- * Must run as the Conversation's owner.
+ * Removes the Conversation opened for an attempt that certainly failed, with its
+ * message. One that was there before the attempt, empty or not, or that has
+ * anything else by now, is left alone. Must run as the Conversation's owner.
  */
 final class RemoveConversationOpenedForFailedSendAction
 {
@@ -22,7 +22,7 @@ final class RemoveConversationOpenedForFailedSendAction
         DB::transaction(function () use ($message): void {
             $conversation = $message->conversation()->first();
 
-            if ($conversation === null || $conversation->messages()->whereKeyNot($message->id)->exists()) {
+            if ($conversation?->opened_by_message_id !== $message->id || $conversation->messages()->whereKeyNot($message->id)->exists()) {
                 return;
             }
 

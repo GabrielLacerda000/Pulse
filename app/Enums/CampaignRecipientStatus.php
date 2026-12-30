@@ -10,7 +10,7 @@ enum CampaignRecipientStatus: string
     case FAILED = 'failed';
     /** May have gone out, see MessageStatus::UNCONFIRMED. Never retried. */
     case UNCONFIRMED = 'unconfirmed';
-    /** Never attempted: the number opted out. */
+    /** Never attempted, see CampaignRecipientSkipReason. */
     case SKIPPED = 'skipped';
 
     /**

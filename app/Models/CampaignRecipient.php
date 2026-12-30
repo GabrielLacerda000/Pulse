@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasSendAttempt;
 use App\Enums\CampaignRecipientSkipReason;
 use App\Enums\CampaignRecipientStatus;
 use App\Enums\PulseWppErrorCode;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class CampaignRecipient extends Model
 {
     /** @use HasFactory<CampaignRecipientFactory> */
-    use HasFactory;
+    use HasFactory, HasSendAttempt;
 
     protected $fillable = [
         'campaign_id',
@@ -58,16 +59,6 @@ class CampaignRecipient extends Model
     public function lead(): BelongsTo
     {
         return $this->belongsTo(Lead::class);
-    }
-
-    /**
-     * The message of the send attempt. Null when none was made.
-     *
-     * @return BelongsTo<Message, $this>
-     */
-    public function message(): BelongsTo
-    {
-        return $this->belongsTo(Message::class);
     }
 
     /**

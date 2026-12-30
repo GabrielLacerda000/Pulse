@@ -4,8 +4,7 @@ namespace App\Jobs;
 
 use App\Actions\ApplySentMessageAction;
 use App\Actions\DeliverSendAttemptAction;
-use App\Actions\FindOrCreateConversationAction;
-use App\Actions\RecordSendAttemptAction;
+use App\Actions\RecordSendAttemptToNumberAction;
 use App\Actions\RemoveConversationOpenedForFailedSendAction;
 use App\Actions\RenderMessageTemplateAction;
 use App\Concerns\LogsStructuredEvents;
@@ -19,7 +18,6 @@ use App\Enums\MessageStatus;
 use App\Enums\PulseWppErrorCode;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
-use App\Models\Conversation;
 use App\Models\Lead;
 use App\Models\Message;
 use Illuminate\Bus\Queueable;
@@ -130,7 +128,10 @@ final class SendCampaignRecipientJob implements ShouldQueue
                 'status' => CampaignRecipientStatus::SKIPPED,
                 'skip_reason' => CampaignRecipientSkipReason::OPT_OUT,
             ]);
-            $this->logEvent('campaign.recipient.skipped', $this->recipientLogContext());
+            $this->logEvent('campaign.recipient.skipped', [
+                ...$this->recipientLogContext(),
+                'reason' => CampaignRecipientSkipReason::OPT_OUT->value,
+            ]);
             $this->dispatchNextOrFinalize($campaign);
 
             return;
@@ -143,7 +144,8 @@ final class SendCampaignRecipientJob implements ShouldQueue
         $this->snapshotContent($message->id, $rendered);
 
         try {
-            [$conversation, $attempt] = $this->recordAttempt($rendered);
+            [$conversation, $attempt] = app(RecordSendAttemptToNumberAction::class)
+                ->execute($this->recipient, $rendered, MessageAuthor::CAMPAIGN, $this->recipient->lead);
         } catch (Throwable $exception) {
             // The exception itself is not logged: it carries the message content.
             $this->logEvent('campaign.recipient.record_failed', [
@@ -162,9 +164,7 @@ final class SendCampaignRecipientJob implements ShouldQueue
 
         if ($errorCode === PulseWppErrorCode::WHATSAPP_AUTH_REQUIRED) {
             $this->abortForAuthRequired($campaign, $errorCode);
-            if ($conversation->wasRecentlyCreated) {
-                $this->removeConversationOpenedForIt($attempt);
-            }
+            $this->removeConversationOpenedForIt($attempt);
 
             return;
         }
@@ -180,10 +180,7 @@ final class SendCampaignRecipientJob implements ShouldQueue
                 'error_code' => $errorCode,
             ], 'warning');
 
-            // One that was already there stays, even with nothing else in it.
-            if ($conversation->wasRecentlyCreated) {
-                $this->removeConversationOpenedForIt($attempt);
-            }
+            $this->removeConversationOpenedForIt($attempt);
         } else {
             $this->logEvent($status === CampaignRecipientStatus::SENT ? 'campaign.recipient.sent' : 'campaign.recipient.unconfirmed', [
                 ...$this->recipientLogContext(),
@@ -192,24 +189,6 @@ final class SendCampaignRecipientJob implements ShouldQueue
         }
 
         $this->dispatchNextOrFinalize($campaign);
-    }
-
-    /**
-     * Records the message to be sent and links the recipient to it, together:
-     * a recipient without one never reached the gateway.
-     *
-     * @return array{Conversation, Message}
-     */
-    private function recordAttempt(string $content): array
-    {
-        return $this->retryOnDatabaseLock(fn (): array => DB::transaction(function () use ($content): array {
-            $conversation = app(FindOrCreateConversationAction::class)->execute($this->recipient->phone);
-            $attempt = app(RecordSendAttemptAction::class)->execute($conversation, $content, MessageAuthor::CAMPAIGN, $this->recipient->lead);
-
-            CampaignRecipient::query()->whereKey($this->recipient->id)->update(['message_id' => $attempt->id]);
-
-            return [$conversation, $attempt];
-        }));
     }
 
     /**
@@ -223,14 +202,10 @@ final class SendCampaignRecipientJob implements ShouldQueue
         }
 
         try {
-            $this->retryOnDatabaseLock(function () use ($attempt): void {
-                if ($attempt->fresh()?->status === MessageStatus::SENT) {
-                    CampaignRecipient::query()
-                        ->whereKey($this->recipient->id)
-                        ->where('status', CampaignRecipientStatus::UNCONFIRMED)
-                        ->update(['status' => CampaignRecipientStatus::SENT]);
-                }
-            });
+            $this->retryOnDatabaseLock(fn () => CampaignRecipient::query()
+                ->whereKey($this->recipient->id)
+                ->reportedSent()
+                ->update(['status' => CampaignRecipientStatus::SENT]));
         } catch (PDOException $exception) {
             $this->logEvent('campaign.recipient.outcome_write_failed', [
                 ...$this->recipientLogContext(),

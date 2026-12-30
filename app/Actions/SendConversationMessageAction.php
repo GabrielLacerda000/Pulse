@@ -7,8 +7,11 @@ use App\Concerns\RetriesOnDatabaseLock;
 use App\Enums\MessageAuthor;
 use App\Enums\MessageStatus;
 use App\Enums\ResponseMode;
+use App\Jobs\ApplyInterruptedSendJob;
 use App\Models\Conversation;
+use App\Models\Lead;
 use App\Models\Message;
+use Illuminate\Support\Facades\DB;
 use PDOException;
 
 /**
@@ -43,7 +46,7 @@ final class SendConversationMessageAction
         }
 
         try {
-            $message = $this->recordAttempt->execute($conversation, $content, $author, $lead);
+            $message = $this->record($conversation, $content, $author, $lead);
         } catch (PDOException $exception) {
             // The exception itself is not logged: it carries message content (ADR 0005).
             $this->logEvent('conversation.message.record_failed', [
@@ -60,5 +63,23 @@ final class SendConversationMessageAction
         }
 
         return $this->deliverAttempt->execute($conversation, $message);
+    }
+
+    /**
+     * With what moves the Lead on should this die while sending, so neither is
+     * kept without the other.
+     */
+    private function record(Conversation $conversation, string $content, MessageAuthor $author, ?Lead $lead): Message
+    {
+        return $this->retryOnDatabaseLock(fn (): Message => DB::transaction(function () use ($conversation, $content, $author, $lead): Message {
+            $message = $this->recordAttempt->execute($conversation, $content, $author, $lead);
+
+            if ($message->lead_id !== null) {
+                ApplyInterruptedSendJob::dispatch($conversation->id, $message->id)
+                    ->delay(now()->addMinutes(ApplyInterruptedSendJob::DELAY_MINUTES));
+            }
+
+            return $message;
+        }));
     }
 }

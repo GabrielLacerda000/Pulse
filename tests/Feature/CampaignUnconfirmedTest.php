@@ -207,3 +207,18 @@ test('a report turns an interrupted send into a sent one', function () {
     expect($campaign->recipients()->sole()->status)->toBe(CampaignRecipientStatus::SENT)
         ->and(Message::count())->toBe(1);
 });
+
+test('an interrupted attempt that certainly failed keeps a Conversation that was there before', function () {
+    $conversation = Conversation::factory()->create(['phone' => '5582999998888']);
+    fakeCampaignGateway(fn () => throw new RuntimeException('killed'));
+    startCampaignTo(Lead::factory()->create(['phone' => '(82) 99999-8888']));
+    $job = Queue::pushed(SendCampaignRecipientJob::class)->sole();
+    rescue(fn () => $job->handle(app(RenderMessageTemplateAction::class)), report: false);
+    Message::sole()->update(['status' => MessageStatus::FAILED]);
+
+    (new SendCampaignRecipientJob($job->recipient->fresh()))->failed(new RuntimeException('killed'));
+    $this->actingAs(User::query()->sole());
+
+    expect(Conversation::query()->sole()->is($conversation))->toBeTrue()
+        ->and(Message::sole()->status)->toBe(MessageStatus::FAILED);
+});

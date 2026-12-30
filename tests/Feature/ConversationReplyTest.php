@@ -190,6 +190,22 @@ test('the same text typed again as a new message is sent again', function () {
     expect(Message::count())->toBe(2);
 });
 
+test('a request that broke after reaching the gateway is not sent again when repeated', function () {
+    $conversation = Conversation::factory()->create();
+    $url = route('conversations.messages.store', $conversation);
+    $calls = 0;
+    Http::fake(['pulse-wpp.test/messages' => function () use (&$calls) {
+        $calls++;
+
+        throw new RuntimeException('broke mid-send');
+    }]);
+
+    $this->post($url, typedMessage('first'))->assertServerError();
+    $this->post($url, typedMessage('first'))->assertRedirect();
+
+    expect($calls)->toBe(1)->and(Message::count())->toBe(1);
+});
+
 test('a request that failed before reaching the gateway can be repeated', function () {
     fakeGatewaySend();
     $conversation = Conversation::factory()->create();

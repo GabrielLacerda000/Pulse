@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
- * One page of a list that empties as the User works through it. Each dashboard
- * list has its own page name, so turning one leaves the others where they are.
+ * One page of a list that can shrink under the User, as the dashboard's lists and
+ * the filtered Conversations do. Lists shown together need their own page names,
+ * so turning one leaves the others where they are.
  */
-final class PaginateDashboardListAction
+final class PaginateListAction
 {
     public const int PER_PAGE = 10;
 
