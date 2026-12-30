@@ -2,8 +2,10 @@
 
 namespace App\Actions;
 
+use App\Enums\CampaignRecipientStatus;
 use App\Enums\MessageDirection;
 use App\Enums\MessageStatus;
+use App\Models\CampaignRecipient;
 use App\Models\Message;
 use Illuminate\Support\Facades\DB;
 
@@ -35,6 +37,12 @@ final class ConfirmSentMessageAction
             }
 
             $message->update(['status' => MessageStatus::SENT, 'webhook_event_id' => $eventId]);
+
+            CampaignRecipient::query()
+                ->where('message_id', $message->id)
+                ->where('status', CampaignRecipientStatus::UNCONFIRMED)
+                ->update(['status' => CampaignRecipientStatus::SENT]);
+
             $this->applySentMessage->execute($message->conversation()->firstOrFail(), $message);
 
             return $message;

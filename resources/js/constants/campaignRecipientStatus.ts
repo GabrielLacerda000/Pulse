@@ -11,6 +11,7 @@ export const CAMPAIGN_RECIPIENT_STATUS_LABELS: Record<
     processing: 'Enviando',
     sent: 'Enviada',
     failed: 'Falhou',
+    unconfirmed: 'Não confirmada',
     skipped: 'Ignorada',
 };
 

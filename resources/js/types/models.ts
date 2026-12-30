@@ -94,7 +94,7 @@ export type CampaignStatus =
     'draft' | 'running' | 'completed' | 'partial' | 'failed';
 
 export type CampaignRecipientStatus =
-    'pending' | 'processing' | 'sent' | 'failed' | 'skipped';
+    'pending' | 'processing' | 'sent' | 'failed' | 'unconfirmed' | 'skipped';
 
 export type CampaignRecipientSkipReason = 'opt_out' | 'repeated_number';
 
@@ -107,6 +107,7 @@ export type Campaign = {
     recipients_count: number;
     sent_count: number;
     failed_count: number;
+    unconfirmed_count: number;
     created_at: string;
     updated_at: string;
 };
@@ -141,12 +142,13 @@ export type CampaignRecipient = {
 
 export type CampaignRecipientFilters = {
     search?: string;
-    status?: 'pending' | 'sent' | 'failed' | 'skipped' | '';
+    status?: 'pending' | 'sent' | 'failed' | 'unconfirmed' | 'skipped' | '';
 };
 
 export type CampaignProgress = {
     sent: number;
     failed: number;
+    unconfirmed: number;
     skipped: number;
     repeated: number;
     pending: number;
@@ -345,6 +347,7 @@ export type RunningSend = {
     failed: number;
     pending: number;
     total: number;
+    unconfirmed: number;
 };
 
 export type CompanyKnowledgeDocument = {

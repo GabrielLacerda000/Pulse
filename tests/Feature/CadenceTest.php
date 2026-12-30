@@ -16,7 +16,6 @@ use App\Models\LeadCadence;
 use App\Models\LeadStatusChange;
 use App\Models\Message;
 use App\Models\User;
-use App\Services\PulseWppClient;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
@@ -59,7 +58,7 @@ function sendCampaignTo(Lead $lead): void
         'phone' => '5582999998888',
     ]);
 
-    (new SendCampaignRecipientJob($recipient))->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+    (new SendCampaignRecipientJob($recipient))->handle(app(RenderMessageTemplateAction::class));
 }
 
 /**

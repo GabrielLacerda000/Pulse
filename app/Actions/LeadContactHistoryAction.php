@@ -34,7 +34,7 @@ final class LeadContactHistoryAction
 
         $recipients = CampaignRecipient::query()
             ->where('lead_id', $lead->id)
-            ->where('status', CampaignRecipientStatus::SENT);
+            ->whereIn('status', CampaignRecipientStatus::countingAsSent());
 
         $dates = collect([
             (clone $messages)->oldest('sent_at')->first()?->sent_at,

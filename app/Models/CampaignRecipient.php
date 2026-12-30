@@ -29,6 +29,7 @@ class CampaignRecipient extends Model
         'status',
         'error_code',
         'skip_reason',
+        'message_id',
     ];
 
     protected function casts(): array
@@ -57,6 +58,16 @@ class CampaignRecipient extends Model
     public function lead(): BelongsTo
     {
         return $this->belongsTo(Lead::class);
+    }
+
+    /**
+     * The message of the send attempt. Null when none was made.
+     *
+     * @return BelongsTo<Message, $this>
+     */
+    public function message(): BelongsTo
+    {
+        return $this->belongsTo(Message::class);
     }
 
     /**

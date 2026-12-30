@@ -7,7 +7,6 @@ use App\Models\Campaign;
 use App\Models\Lead;
 use App\Models\OptOut;
 use App\Models\User;
-use App\Services\PulseWppClient;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -43,7 +42,7 @@ function runCampaignTo(array $phones): Campaign
     ])->assertSessionHasNoErrors();
 
     for ($next = 0; $next < count($jobs = Queue::pushed(SendCampaignRecipientJob::class)); $next++) {
-        $jobs[$next]->handle(app(PulseWppClient::class), app(RenderMessageTemplateAction::class));
+        $jobs[$next]->handle(app(RenderMessageTemplateAction::class));
     }
 
     return Campaign::query()->sole();

@@ -74,7 +74,7 @@ final class MatchLeadByPhoneAction
 
         return $lastInHistory ?? CampaignRecipient::query()
             ->whereIn('lead_id', $leadIds)
-            ->where('status', CampaignRecipientStatus::SENT)
+            ->whereIn('status', CampaignRecipientStatus::countingAsSent())
             ->latest('updated_at')
             ->latest('id')
             ->value('lead_id');

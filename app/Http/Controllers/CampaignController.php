@@ -37,6 +37,7 @@ class CampaignController extends Controller
                     'recipients',
                     'recipients as sent_count' => fn ($query) => $query->where('status', CampaignRecipientStatus::SENT),
                     'recipients as failed_count' => fn ($query) => $query->where('status', CampaignRecipientStatus::FAILED),
+                    'recipients as unconfirmed_count' => fn ($query) => $query->where('status', CampaignRecipientStatus::UNCONFIRMED),
                 ])
                 ->latest()
                 ->paginate(15),
