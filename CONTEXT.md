@@ -35,7 +35,7 @@ One candidate message text in a Campaign's message pool, containing Variables th
 _Avoid_: template (a CampaignMessage is not a MessageTemplate and isn't reusable outside the campaign), variant
 
 **CampaignRecipient**:
-The record of one Lead's outcome within a Campaign: which CampaignMessage was drawn for them (with Variables already substituted, i.e. the exact text that was — or would be — sent), and a status: `pending` (not yet attempted), `sent`, `skipped` (never attempted because of an Opt-out), or `failed` (with the pulse-wpp error code, if the send was attempted and rejected). `processing` is an internal, non-user-facing state a recipient briefly holds while a send-job dispatch has claimed it — it exists only to make that claim atomic and prevent double-sends, and is folded into "pending" everywhere user-facing (progress count, summary, UI). One CampaignRecipient per Lead in the Lead snapshot. Drives both the live progress count and the final success/failure summary.
+The record of one Lead's outcome within a Campaign: which CampaignMessage was drawn for them (with Variables already substituted, i.e. the exact text that was — or would be — sent), and a status: `pending` (not yet attempted), `sent`, `skipped` (never attempted, because of an Opt-out or because another recipient of the Campaign has the same number), or `failed` (with the pulse-wpp error code, if the send was attempted and rejected). `processing` is an internal, non-user-facing state a recipient briefly holds while a send-job dispatch has claimed it — it exists only to make that claim atomic and prevent double-sends, and is folded into "pending" everywhere user-facing (progress count, summary, UI). One CampaignRecipient per Lead in the Lead snapshot. Drives both the live progress count and the final success/failure summary.
 _Avoid_: CampaignLead (drop the underlying Lead concept once it's in the campaign — call it a Recipient), send, delivery
 
 **Cadence**:
@@ -63,8 +63,19 @@ A Lead's request to stop being messaged, detected by the Agent or marked by the 
 _Avoid_: unsubscribe, block
 
 **Conversation**:
-The exchange of messages with one phone number. It may belong to a Lead; one that doesn't is never answered by the Agent.
+The exchange of messages with one phone number. It belongs to the Lead with that number, from the moment both exist; one that belongs to none is never answered by the Agent.
 _Avoid_: chat (fine as the name of the page), thread, ticket
+
+**Unread Conversation**:
+A Conversation that received a message the User has not seen, in any Response mode. Opening it or answering from the phone reads it; an automated greeting does not make it unread.
+_Avoid_: pending, new
+
+**Unconfirmed send**:
+A message handed to WhatsApp without Pulse learning whether it went out. Everything automatic counts it as sent; only the User may send it again. It becomes sent if WhatsApp later reports it.
+_Avoid_: failed, pending
+
+**Phone correction**:
+Changing a Lead's phone because the old number was never theirs: what was exchanged with that number stops counting for the Lead, including a reply. The opposite is a number change, where the Lead moved to a new number and keeps the history.
 
 **Agent**:
 The AI that replies to a Lead inside a Conversation, using the Company knowledge. It replies and asks for the User's attention; it does not move Leads through the pipeline.
