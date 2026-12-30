@@ -195,7 +195,7 @@ class Conversation extends Model
         $query->whereNotNull('conversations.attention_requested_at')
             ->whereDoesntHave('messages', fn (Builder $query) => $query
                 ->where('author', MessageAuthor::USER)
-                ->where('status', MessageStatus::SENT)
+                ->whereIn('status', MessageStatus::countingAsSent())
                 ->whereColumn('messages.id', '>', 'conversations.attention_message_id'));
     }
 

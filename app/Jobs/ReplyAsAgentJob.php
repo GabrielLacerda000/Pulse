@@ -142,7 +142,8 @@ class ReplyAsAgentJob implements ShouldQueue
     }
 
     /**
-     * Raises an Attention request if the Lead was left without an answer.
+     * Raises an Attention request if the Lead was left without an answer, or may
+     * have been.
      */
     private function askForTheUser(): void
     {
@@ -157,11 +158,15 @@ class ReplyAsAgentJob implements ShouldQueue
                 $conversation = Conversation::query()->findOrFail($this->conversationId);
                 $setting = $conversation->user()->firstOrFail()->agentSetting()->firstOrNew();
 
-                if (! $this->isLeftUnanswered($conversation, $setting)) {
+                $trigger = match (true) {
+                    $this->hasUnconfirmedReply($conversation) => AttentionTrigger::UNCONFIRMED_REPLY,
+                    $this->isLeftUnanswered($conversation, $setting) => AttentionTrigger::INTERRUPTED,
+                    default => null,
+                };
+
+                if ($trigger === null) {
                     return;
                 }
-
-                $trigger = AttentionTrigger::INTERRUPTED;
 
                 app(RequestAttentionAction::class)->execute($conversation, $trigger->reason(), $trigger);
             });
@@ -173,11 +178,24 @@ class ReplyAsAgentJob implements ShouldQueue
         }
     }
 
+    /**
+     * Whether the job died with a reply on its way, which counts as sent and so
+     * would otherwise go unnoticed.
+     */
+    private function hasUnconfirmedReply(Conversation $conversation): bool
+    {
+        return ! $conversation->attentionRequest()->exists() && $conversation->messages()
+            ->where('author', MessageAuthor::AGENT)
+            ->where('status', MessageStatus::UNCONFIRMED)
+            ->where('id', '>', $this->messageId)
+            ->exists();
+    }
+
     private function isLeftUnanswered(Conversation $conversation, AgentSetting $setting): bool
     {
         $hasAnswer = $conversation->suggestion()->exists() || $conversation->messages()
             ->where('direction', MessageDirection::OUTBOUND)
-            ->where('status', MessageStatus::SENT)
+            ->countedAsSent()
             ->where('id', '>', $this->messageId)
             ->exists();
 
@@ -523,7 +541,7 @@ class ReplyAsAgentJob implements ShouldQueue
     {
         return $conversation->messages()
             ->where('author', MessageAuthor::AGENT)
-            ->where('status', MessageStatus::SENT)
+            ->countedAsSent()
             ->where('sent_at', '>', now()->subHour())
             ->count() >= AttentionTrigger::HOURLY_REPLY_LIMIT;
     }

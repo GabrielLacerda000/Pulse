@@ -120,6 +120,7 @@ export type PulseWppErrorCode =
     | 'WHATSAPP_NOT_CONNECTED'
     | 'WHATSAPP_AUTH_REQUIRED'
     | 'MESSAGE_SEND_FAILED'
+    | 'MESSAGE_SEND_UNCONFIRMED'
     | 'PROVIDER_UNAVAILABLE'
     | 'PROVIDER_UNREACHABLE'
     | 'NOT_GATEWAY_OWNER'
@@ -246,7 +247,7 @@ export type MessageType = 'text' | 'audio' | 'image' | 'other';
 
 export type MessageAuthor = 'user' | 'agent' | 'campaign' | 'follow_up';
 
-export type MessageStatus = 'sent' | 'failed';
+export type MessageStatus = 'sent' | 'failed' | 'unconfirmed';
 
 export type Message = {
     id: number;

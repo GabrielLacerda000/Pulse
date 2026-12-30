@@ -3,7 +3,6 @@
 namespace App\Actions;
 
 use App\Enums\CampaignRecipientStatus;
-use App\Enums\MessageStatus;
 use App\Models\CampaignRecipient;
 use App\Models\Lead;
 use App\Models\Message;
@@ -68,7 +67,7 @@ final class MatchLeadByPhoneAction
     {
         $lastInHistory = Message::query()
             ->whereIn('lead_id', $leadIds)
-            ->where('status', MessageStatus::SENT)
+            ->countedAsSent()
             ->latest('sent_at')
             ->latest('id')
             ->value('lead_id');

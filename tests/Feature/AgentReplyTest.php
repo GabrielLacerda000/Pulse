@@ -325,15 +325,15 @@ describe('a busy database', function () {
             ->and(attentionReason())->toBeNull();
     });
 
-    test('a reply sent but never recorded raises an Attention request, without logging its text', function () {
+    test('a reply that cannot be recorded is not sent and asks for the User, without logging its text', function () {
         Log::shouldReceive('channel')->with('events')->andReturn($log = Mockery::spy());
         reportToAgent();
         lockDatabaseOnCreating(Message::class, direction: 'outbound');
 
         runAgentJob();
 
-        expect(messagesSentToGateway())->toHaveCount(1)
-            ->and(attentionReason())->toBe('O Agente enviou uma resposta que não ficou registrada na conversa.');
+        expect(messagesSentToGateway())->toBe([])
+            ->and(attentionReason())->toBe('A resposta do Agente não foi enviada pelo WhatsApp.');
         $log->shouldHaveReceived('error')->with('conversation.message.record_failed', Mockery::on(
             fn (array $context): bool => $context['conversation_id'] === theConversation()->id
                 && ! str_contains(json_encode($context), 'Entregamos'),
@@ -373,16 +373,85 @@ describe('a busy database', function () {
         expect(attentionReason())->toBeNull();
     });
 
-    test('a reply by the User that went out but was not recorded asks not to send it again', function () {
+    test('a reply by the User that cannot be recorded is not sent and the User is told', function () {
         reportToAgent();
         lockDatabaseOnCreating(Message::class, direction: 'outbound');
 
         $this->actingAs($this->owner)
             ->post(route('conversations.messages.store', theConversation()), ['content' => 'Eu respondo'])
             ->assertRedirect()
-            ->assertSessionHas('inertia.flash_data.toast.message', 'A mensagem foi enviada, mas não ficou registrada na conversa. Não envie de novo.');
+            ->assertSessionHas('inertia.flash_data.toast.message', 'Não foi possível enviar a mensagem.');
 
-        expect(messagesSentToGateway())->toBe(['Eu respondo']);
+        expect(messagesSentToGateway())->toBe([]);
+    });
+});
+
+/**
+ * Every send from here on ends without Pulse learning whether it went out.
+ *
+ * @return ArrayObject<int, string> What was handed to the gateway.
+ */
+function loseSendAnswers(): ArrayObject
+{
+    $handedOver = new ArrayObject;
+
+    Http::swap(new Factory);
+    Http::fake(['pulse-wpp.test/messages' => function ($request) use ($handedOver) {
+        $handedOver[] = $request['message'];
+
+        return Http::response(['success' => false, 'error' => ['code' => 'MESSAGE_SEND_UNCONFIRMED', 'message' => 'x']], 504);
+    }]);
+
+    return $handedOver;
+}
+
+const UNCONFIRMED_REASON = 'A resposta do Agente pode não ter sido enviada. Confira no WhatsApp antes de reenviar.';
+
+describe('unconfirmed send', function () {
+    test('an unconfirmed Agent reply asks for the User and is not sent again', function () {
+        fakeAgentOutcomes([], []);
+        $handedOver = loseSendAnswers();
+        reportToAgent();
+
+        runAgentJob();
+        runAgentJob();
+
+        expect($handedOver->getArrayCopy())->toBe(['Entregamos, sim!'])
+            ->and(attentionReason())->toBe(UNCONFIRMED_REASON);
+    });
+
+    test('a job that dies while its reply is on the way asks for the User to check it', function () {
+        reportToAgent();
+        Message::factory()->create(['conversation_id' => theConversation()->id, 'direction' => 'outbound', 'author' => MessageAuthor::AGENT, 'status' => MessageStatus::UNCONFIRMED]);
+
+        waitingAgentJobs()[0]->failed(new RuntimeException('timeout'));
+
+        expect(attentionReason())->toBe(UNCONFIRMED_REASON);
+    });
+
+    test('an approved draft whose send is unconfirmed does not come back', function () {
+        fakeAgentOutcomes();
+        $this->setting->update(['default_response_mode' => ResponseMode::SUGGESTION]);
+        reportToAgent();
+        runAgentJob();
+        loseSendAnswers();
+
+        $this->actingAs($this->owner)
+            ->post(route('suggestions.approval.store', Suggestion::query()->sole()), ['content' => 'Entregamos, sim!'])
+            ->assertInertiaFlashMissing('toast');
+
+        expect(Suggestion::query()->count())->toBe(0)
+            ->and(attentionReason())->toBeNull();
+    });
+
+    test('an unconfirmed Opt-out confirmation is not sent again', function () {
+        fakeOptOutOutcomes(CONFIRMATION, CONFIRMATION);
+        $handedOver = loseSendAnswers();
+
+        askToStop();
+        askToStop('Já pedi para parar');
+
+        expect($handedOver->getArrayCopy())->toBe([CONFIRMATION]);
     });
 });
 
@@ -465,7 +534,7 @@ describe('response mode', function () {
         // Replaces the fake from beforeEach, to report the echo mid-send.
         Http::swap(new Factory);
         Http::fake(['pulse-wpp.test/messages' => function ($request) use ($origin) {
-            $messageId = 'ECHO'.Str::random(12);
+            $messageId = $request['messageId'];
             reportToAgent(['messageId' => $messageId, 'direction' => 'outbound', 'origin' => $origin, 'text' => $request['message']]);
 
             return Http::response(['success' => true, 'messageId' => $messageId]);
@@ -816,9 +885,9 @@ describe('Attention request raised by the Agent', function () {
         fakeAgentOutcomes(['outcome' => 'needs_attention', 'reason' => 'Pediu uma pessoa']);
         Http::swap(new Factory);
         Http::fake(['pulse-wpp.test/messages' => function ($request) {
-            reportToAgent(['messageId' => 'ECHO1', 'direction' => 'outbound', 'text' => $request['message']]);
+            reportToAgent(['messageId' => $request['messageId'], 'direction' => 'outbound', 'text' => $request['message']]);
 
-            return Http::response(['success' => true, 'messageId' => 'ECHO1']);
+            return Http::response(['success' => true, 'messageId' => $request['messageId']]);
         }]);
         reportToAgent();
 

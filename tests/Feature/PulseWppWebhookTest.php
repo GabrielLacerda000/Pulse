@@ -12,6 +12,7 @@ use App\Models\Message;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -287,25 +288,29 @@ describe('matching Leads', function () {
 
 describe('echo of a message Pulse sent', function () {
     beforeEach(function () {
-        Http::fake(['pulse-wpp.test/messages' => Http::response(['success' => true, 'messageId' => '3EB0SENT'])]);
-
+        // The gateway reports the message under the id Pulse gave it.
+        $this->echoOf = fn (string $messageId, string $origin = 'gatewayApi') => gatewayEvent(['messageId' => $messageId, 'direction' => 'outbound', 'origin' => $origin, 'text' => 'Bom dia!']);
         $this->conversation = Conversation::factory()->create(['user_id' => $this->owner->id, 'phone' => '5582999998888']);
-        $this->echoEvent = gatewayEvent(['messageId' => '3EB0SENT', 'direction' => 'outbound', 'origin' => 'gatewayApi', 'text' => 'Bom dia!']);
         $this->reply = fn () => $this->actingAs($this->owner)
             ->post(route('conversations.messages.store', $this->conversation), ['content' => 'Bom dia!'])
             ->assertRedirect();
     });
 
     test('arriving after the send response is not duplicated', function () {
+        Http::fake(['pulse-wpp.test/messages' => Http::response(['success' => true, 'messageId' => '3EB0SENT'])]);
         ($this->reply)();
 
-        deliverToWebhook($this->echoEvent)->assertSuccessful();
+        deliverToWebhook(($this->echoOf)(Message::sole()->whatsapp_message_id))->assertSuccessful();
 
         expect(Message::sole()->author)->toBe(MessageAuthor::USER);
     });
 
-    test('arriving before the send response is claimed by the sender', function (string $origin) {
-        deliverToWebhook([...$this->echoEvent, 'origin' => $origin])->assertSuccessful();
+    test('arriving before the send response does not add a second message', function (string $origin) {
+        Http::fake(['pulse-wpp.test/messages' => function (Request $request) use ($origin) {
+            deliverToWebhook(($this->echoOf)($request['messageId'], $origin))->assertSuccessful();
+
+            return Http::response(['success' => true, 'messageId' => $request['messageId']]);
+        }]);
 
         ($this->reply)();
 
